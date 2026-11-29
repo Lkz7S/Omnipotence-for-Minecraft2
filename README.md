@@ -74,6 +74,18 @@ Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infini
 - **Alcance para bater:** "alcance 1000", "aumente meu reach para 500 blocos", "alcance infinito", "alcance normal". Acima de 64 blocos o mod faz o ataque por você (até onde você enxerga).
 - **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox do Steve 4", "hitbox normal". Muda só a caixa de colisão: nem a aparência nem a câmera mudam. Cliente e servidor conferem a hitbox o tempo todo (sem "puxão para trás"), e **hitbox pequena é difícil de acertar**: com hitbox 0.5 três de cada quatro ataques erram; com 0.2, quase todos.
 
+### ∞ Números literais e níveis acima do infinito
+O número que você pede é **exatamente** esse número: `dano 2000000000000000` fica 2000000000000000 (não vira "2e15" nem é arredondado), `1e1000` continua 1e1000 e `100^100^100` continua 100^100^100. Número gigante é gigante, mas **finito**: só `infinito` é infinito.
+
+Para dano (item na mão, espada pedida pronta ou a força do seu soco) existem quatro níveis:
+- **Finito** (qualquer número): dano normal, sem limite.
+- **∞ Infinito** (`dano infinito`): atravessa armadura, encantamentos, efeitos, totem, resistência finita, vida extra finita e **até o modo criativo**.
+- **ℵ Transfinito** (`dano transfinito`, `dano mais que infinito`): maior que o infinito. Se a resistência infinita, um chefe ou outro mod segurar o dano ou cancelar a morte, a vida é zerada e a morte acontece mesmo assim.
+- **Ω Infinito Absoluto** (`dano infinito absoluto`, `dano absoluto`): não é dano. A vida é escrita como 0 direto no código, a morte é forçada e a criatura some do mundo na hora (o Ender Dragon ainda libera o portal e o ovo). Jogadores vão direto para a tela de morte.
+
+Exemplos: `espada de diamante com dano transfinito`, `espada com dano infinito absoluto`, `força do soco absoluta`.
+A única coisa que resiste até ao Absoluto é um Onipotente imortal (a blindagem acima).
+
 ### ⚔ Sem limite de dano (nem de armadura)
 O mod tira o limite de 2048 do dano de ataque (e de armadura/resistência da armadura), como mods tipo AttributeFix.
 "dano 1e100" ou "dano infinito" vale de verdade, e a descrição do item mostra o valor real.
@@ -177,10 +189,18 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 - "apague o mundo": contagem de 5 segundos, todos são desconectados e **a pasta do mundo é apagada do computador**. Não tem volta.
 - Os dois pedem "confirmar". "cancelar" desiste (até durante a contagem).
 
-### Imortalidade absoluta
+### Imortalidade absoluta (blindada)
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
 Se você cair no vazio, é levado de volta para cima (se não houver chão, o mod cria uma plataforma de obsidiana).
 Para desligar: `vulnerável` ou "não quero mais ser invencível".
+
+Desde a 1.6 a imortalidade é **blindada por dentro do código do jogo** (mixins), contra outros mods que tentam matar "por fora do dano":
+- **Remoção:** `discard()`, `remove()`, `setRemoved()` e `die()` não funcionam em você.
+- **Vida:** `setHealth()` e a escrita direta em `DATA_HEALTH_ID` nunca deixam sua vida abaixo do máximo (nem com NaN).
+- **Teleporte:** só vale o que é seu: os seus comandos (`/tp` que você digitou), portais e blocos em que você entra, pérola do End, fruta do coro, renascer, desmontar, acordar e os poderes do próprio mod. `/tp` de outro jogador, do console ou de command block, `teleportTo()` e mudanças de dimensão forçadas por outros mods não acontecem; `setPos()`/`moveTo()` silenciosos são desfeitos no tick seguinte.
+- `diagnóstico` mostra se cada parte da blindagem está funcionando.
+
+O que ainda pode te tirar do jogo (não é morte): ser kickado/banido, o servidor fechar, "apague o mundo", um crash, ou outro mod que também use mixin com prioridade maior que a nossa.
 
 ---
 
@@ -225,7 +245,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.5.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.6.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
