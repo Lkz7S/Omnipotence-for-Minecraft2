@@ -21,9 +21,14 @@
   "item.onipotencia.omnipotence": "Omnipotence",
   "item.onipotencia.omnipotence.desc": "Use it to become Omnipotent. Forever.",
   "item.onipotencia.infinito": "Infinity",
-  "item.onipotencia.infinito.desc": "Right-click: make a wish",
+  "item.onipotencia.infinito.desc": "Right-click (or I key): make a wish",
   "tela.onipotencia.titulo": "∞ What do you wish for? ∞",
-  "tela.onipotencia.dica": "Commands, items, creatures or keywords (Portuguese): voar, invencivel, criativo",
-  "tela.onipotencia.exemplo": "e.g. diamond sword, voar, ajuda",
-  "tela.onipotencia.teclas": "Enter: wish   ·   ↑↓: history   ·   Esc: close"
+  "tela.onipotencia.dica": "Write anything: phrases (Portuguese), items, creatures, effects or commands",
+  "tela.onipotencia.exemplo": "e.g. diamond sword, voar, invencivel, ajuda",
+  "tela.onipotencia.teclas": "Enter: wish  ·  ↑↓: history  ·  Mouse wheel: scroll  ·  Esc: close",
+  "key.onipotencia.abrir": "Open the Infinity",
+  "key.categories.onipotencia": "Omnipotence",
+  "tela.onipotencia.boasvindas1": "∞ Welcome, Omnipotent one.",
+  "tela.onipotencia.boasvindas2": "Item and creature names work in your game language. Keywords are in Portuguese.",
+  "tela.onipotencia.boasvindas3": "Type \"ajuda\" to see everything you can ask for."
 }

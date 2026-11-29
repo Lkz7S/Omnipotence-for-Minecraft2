@@ -1,5 +1,6 @@
 package com.onipotencia.item;
 
+import com.onipotencia.Desejos;
 import com.onipotencia.ModAttachments;
 import com.onipotencia.network.AbrirTelaPayload;
 import net.minecraft.ChatFormatting;
@@ -18,22 +19,27 @@ import java.util.List;
 
 /**
  * Infinito: clique direito abre a tela de desejos (só para quem é Onipotente).
+ * A tecla I (configurável) também abre a tela, mesmo sem o item na mão.
  */
 public class InfinitoItem extends Item {
     public InfinitoItem(Properties properties) {
         super(properties);
     }
 
+    public static void tentarAbrir(ServerPlayer sp) {
+        if (ModAttachments.get(sp).onipotente()) {
+            PacketDistributor.sendToPlayer(sp, AbrirTelaPayload.INSTANCE);
+        } else {
+            Desejos.responder(sp, Component.literal("O Infinito não responde a mortais.")
+                    .withStyle(ChatFormatting.DARK_PURPLE));
+        }
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer sp) {
-            if (ModAttachments.get(sp).onipotente()) {
-                PacketDistributor.sendToPlayer(sp, AbrirTelaPayload.INSTANCE);
-            } else {
-                sp.displayClientMessage(Component.literal("O Infinito não responde a mortais.")
-                        .withStyle(ChatFormatting.DARK_PURPLE), true);
-            }
+            tentarAbrir(sp);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

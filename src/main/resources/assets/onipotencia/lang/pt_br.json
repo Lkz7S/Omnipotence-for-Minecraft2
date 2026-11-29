@@ -21,9 +21,14 @@
   "item.onipotencia.omnipotence": "Onipotência",
   "item.onipotencia.omnipotence.desc": "Use para se tornar Onipotente. Para sempre.",
   "item.onipotencia.infinito": "Infinito",
-  "item.onipotencia.infinito.desc": "Clique direito: fazer um desejo",
+  "item.onipotencia.infinito.desc": "Clique direito (ou tecla I): fazer um desejo",
   "tela.onipotencia.titulo": "∞ O que você deseja? ∞",
-  "tela.onipotencia.dica": "Comandos, itens, criaturas ou palavras como voar, invencível, criativo",
-  "tela.onipotencia.exemplo": "ex: voar, espada de diamante, invocar lobo 3, ajuda",
-  "tela.onipotencia.teclas": "Enter: desejar   ·   ↑↓: histórico   ·   Esc: fechar"
+  "tela.onipotencia.dica": "Escreva o que quiser: frases, itens, criaturas, efeitos ou comandos",
+  "tela.onipotencia.exemplo": "ex: voar e ficar invencível, espada de diamante encantada, invocar 3 lobos",
+  "tela.onipotencia.teclas": "Enter: desejar  ·  ↑↓: histórico  ·  Roda do mouse: rolar  ·  Esc: fechar",
+  "key.onipotencia.abrir": "Abrir o Infinito",
+  "key.categories.onipotencia": "Onipotência",
+  "tela.onipotencia.boasvindas1": "∞ Bem-vindo, Onipotente.",
+  "tela.onipotencia.boasvindas2": "Peça qualquer coisa: \"quero voar\", \"me dá 64 diamantes\", \"invocar lobo domado\", \"dia\", \"tp 0 100 0\"...",
+  "tela.onipotencia.boasvindas3": "Escreva \"ajuda\" para ver tudo que dá pra pedir."
 }

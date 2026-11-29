@@ -50,8 +50,21 @@ public class OmnipotenceItem extends Item {
 
             ModAttachments.set(sp, estado.comOnipotente(true));
             transformar(server, sp);
-            if (!sp.getAbilities().instabuild) stack.shrink(1);
+
+            boolean jaTem = sp.getInventory().hasAnyMatching(s -> s.is(ModItems.INFINITO.get()));
+            if (sp.getAbilities().instabuild) {
+                // Criativo: a Onipotência não é gasta, o Infinito vai para o inventário
+                darInfinito(sp);
+                return InteractionResultHolder.success(stack);
+            }
+            stack.shrink(1);
+            if (stack.isEmpty() && !jaTem) {
+                // A Onipotência se transforma no Infinito direto na sua mão.
+                // (Antes ele ia para o slot vazio da mão e o jogo apagava esse slot logo depois.)
+                return InteractionResultHolder.success(new ItemStack(ModItems.INFINITO.get()));
+            }
             darInfinito(sp);
+            return InteractionResultHolder.success(stack);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
@@ -81,7 +94,7 @@ public class OmnipotenceItem extends Item {
         sp.connection.send(new ClientboundSetTitleTextPacket(
                 Component.literal("∞ ONIPOTENTE ∞").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
         sp.connection.send(new ClientboundSetSubtitleTextPacket(
-                Component.literal("Use o Infinito e deseje qualquer coisa").withStyle(ChatFormatting.LIGHT_PURPLE)));
+                Component.literal("Use o Infinito (ou aperte I) e deseje qualquer coisa").withStyle(ChatFormatting.LIGHT_PURPLE)));
     }
 
     public static void darInfinito(ServerPlayer sp) {

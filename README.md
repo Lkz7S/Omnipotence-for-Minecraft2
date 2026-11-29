@@ -9,34 +9,48 @@ Mod para **Minecraft 1.21.1** com **NeoForge** que te transforma num deus.
    /give @s onipotencia:omnipotence
    ```
    Também está na aba "Onipotência" do criativo.
-2. Clique com o botão direito com ele na mão. Você se **transforma**: levita, cai um raio, aparecem partículas e "∞ ONIPOTENTE ∞" na tela.
-3. A transformação é **permanente**: continua mesmo se você morrer ou sair do mundo.
-4. Você recebe o **Infinito** (símbolo animado com as cores do arco-íris). Ele nunca se perde: se você morrer, volta para o inventário quando renascer.
+2. Clique com o botão direito com ele na mão. Você se **transforma**: levita, cai um raio, aparecem partículas e "∞ ONIPOTENTE ∞" na tela. A Onipotência vira o **Infinito** na sua mão.
+3. A transformação é **permanente**: continua mesmo se você sair do mundo.
+4. O **Infinito** (símbolo animado com as cores do arco-íris) nunca se perde. E mesmo sem ele, a **tecla I** abre a tela de desejos (dá pra trocar a tecla em Opções → Controles → Onipotência).
 
 ## O Infinito: a tela de desejos
 
-Clique direito com o Infinito abre uma tela parecida com o chat. **O que você escrever acontece.**
-Nenhum poder vem automático: você pede o que quiser.
+Clique direito com o Infinito (ou tecla **I**) abre um chat separado. **O que você escreve acontece**, e a resposta aparece ali mesmo.
+Nenhum poder vem automático: você pede o que quiser, do jeito que falaria.
 
-| Você escreve | Acontece |
+### Ele entende frases de verdade
+- **Frases inteiras:** "quero ficar invencível", "me deixa voar", "me leva pro nether", "faz ser dia"
+- **Negação:** "não quero mais voar", "para de chover", "tira a super velocidade", "sair do criativo"
+- **Vários pedidos de uma vez:** "parar de voar e me dá uma espada de diamante", "voar, invencível e 64 diamantes"
+- **Plural, números e erros pequenos:** "3 maçãs douradas", "dez pães", "um pack de esmeraldas", "invensivel", "espada de diamente"
+- **Qualidades:** "picareta encantada inquebrável", "espada suprema" (encantamentos nível 255), "lobo domado", "5 vacas bebê", "zumbi gigante"
+- Acentos e maiúsculas não importam.
+
+### Exemplos do que dá pra pedir
+
+| Tipo | Exemplos |
 |---|---|
-| `voar` / `parar de voar` | Liga/desliga o voo (continua ligado mesmo depois de morrer) |
-| `invencivel` / `vulneravel` | Liga/desliga a invencibilidade |
-| `criativo`, `sobrevivencia`, `espectador`, `aventura` | Muda o modo de jogo |
-| `curar`, `comida`, `xp`, `consertar` | Cura, enche a fome, +100 níveis, conserta os itens |
-| `super forca`, `super velocidade`, `super pulo`, `minerar rapido`, `visao noturna`, `respirar na agua`, `invisivel` | Efeitos infinitos |
-| `limpar efeitos` | Remove todos os efeitos |
-| `dia`, `noite`, `sol`, `chuva`, `tempestade` | Controla o tempo e o clima |
-| `raio`, `explosao`, `teleportar` | Acontece no ponto para onde você está olhando |
-| `matar monstros` | Julgamento Divino: mata todos os monstros num raio de 64 blocos |
-| `espada de diamante`, `diamante 64`, `64 diamantes` | Ganha o item (pelo nome que aparece no jogo) |
-| `invocar lobo 3`, `zumbi` | Invoca criaturas na sua frente |
-| `/time set day`, `give @s elytra`, qualquer comando | Executa com poder máximo, **mesmo sem cheats** |
-| `desativar` | Deixa de ser onipotente |
-| `ajuda` | Mostra a lista no chat |
+| **Poderes** | voar · parar de voar · voo rápido · invencível · vulnerável · gigante · gigante 10 · pequeno · tamanho normal · sem gravidade · alcance infinito · vida máxima 100 |
+| **Corpo** | curar · comida · xp 500 · super força · super velocidade · super pulo · minerar rápido · visão noturna · respirar debaixo d'água · invisível · brilhar · limpar efeitos |
+| **Qualquer efeito** | regeneração 5 · levitação · super regeneração · tirar lentidão · curar veneno |
+| **Itens** | espada de diamante · 64 diamantes · élitros · livro encantado · picareta encantada inquebrável |
+| **Item na mão** | encantar · encantar supremo · encantar com afiação 50 · afiação 10 · inquebrável · duplicar · encher · consertar |
+| **Criaturas** | invocar lobo domado · 3 lobos · zumbi gigante · 5 vacas bebê · dragão do end |
+| **Matar** | matar zumbis · matar monstros (Julgamento Divino) · matar tudo |
+| **Mundo** | dia · noite · meio-dia · meia-noite · parar o tempo · voltar o tempo · sol · chuva · tempestade |
+| **Regras** | pacífico · fácil · difícil · manter inventário · câmera lenta · acelerar o jogo · velocidade normal |
+| **Destruição** | raio · raio 10 · explosão 20 · chuva de meteoros · chuva de diamantes · chuva de porcos · colocar bloco de ouro |
+| **Viagem** | teleportar (para onde você olha) · tp 100 64 200 · nether · end · mundo normal · spawn · casa · subir · plataforma |
+| **Comandos** | qualquer comando, com ou sem `/`: `time set day`, `give @s elytra`, `effect give @s speed`... funciona **sem cheats** |
+| **Outros** | status · ajuda · desativar onipotência |
 
-Também entende prefixos como "quero voar", "me dá uma maçã dourada" ou "eu quero dia".
-Acentos não importam. **Setas ↑↓** navegam pelo histórico de desejos.
+Itens, criaturas, efeitos e encantamentos são achados **pelo nome que aparece no seu jogo** (português, inglês...).
+**Setas ↑↓** navegam pelo histórico e a **roda do mouse** rola a conversa.
+
+### Imortalidade absoluta
+Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
+Se você cair no vazio, é levado de volta para cima (se não houver chão, o mod cria uma plataforma de obsidiana).
+Para desligar: `vulnerável` ou "não quero mais ser invencível".
 
 ---
 
@@ -97,14 +111,16 @@ gradlew.bat runClient    (Windows)
 ```
 src/main/java/com/onipotencia/
   Onipotencia.java          classe principal do mod (registros e pacotes de rede)
-  Desejos.java              interpreta as palavras e comandos da tela de desejos
+  Desejos.java              o "cérebro": entende frases, negação, números e executa os poderes
   EstadoOnipotente.java     o que fica salvo no jogador (onipotente, voo, invencível)
   ModAttachments.java       salva esse estado (sobrevive à morte)
   ModItems.java             registro dos itens
   ModCreativeTabs.java      aba do criativo
   OnipotenciaEvents.java    voo, invencibilidade, Infinito ao renascer, poderes da Coroa
-  client/TelaDesejo.java    a tela do Infinito
-  client/Interpretador.java transforma nomes de itens/criaturas em /give e /summon
+  client/TelaDesejo.java    a tela do Infinito (chat com respostas)
+  client/ClientSetup.java   tecla I para abrir o Infinito
+  client/ClientHooks.java   recebe as respostas do servidor
+  client/Interpretador.java acha itens/criaturas/efeitos/encantamentos pelo nome e divide vários pedidos
   network/                  pacotes entre cliente e servidor
   item/OmnipotenceItem.java a transformação
   item/InfinitoItem.java    abre a tela de desejos
