@@ -15,6 +15,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -169,6 +170,24 @@ public final class OnipotenciaEvents {
         double dano = Poderes.lerDano(arma);
         if (dano < 0) return;
         event.setNewDamage((float) Math.min(dano, Float.MAX_VALUE));
+    }
+
+    // Se outro mod (ou um chefe) segurou o dano, o dano onipotente vence mesmo assim:
+    // quando o dano da arma passa da vida que a criatura tem, ela cai (o jogo cuida do totem e da morte).
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void danoAbsoluto(LivingDamageEvent.Post event) {
+        LivingEntity alvo = event.getEntity();
+        if (alvo.level().isClientSide() || alvo.isDeadOrDying()) return;
+        DamageSource fonte = event.getSource();
+        if (!(fonte.getEntity() instanceof Player atacante) || fonte.getDirectEntity() != atacante) return;
+        if (alvo instanceof Player outro && (imortal(outro) || outro.isCreative() || outro.isSpectator())) return;
+        double dano = Poderes.lerDano(atacante.getMainHandItem());
+        if (dano < 0) return;
+        double r = Poderes.resistencia(alvo);
+        double efetivo = r <= 1.0 ? dano : (Double.isInfinite(r) ? 0.0 : dano / r);
+        if (efetivo <= 0 || efetivo < alvo.getHealth() + alvo.getAbsorptionAmount()) return;
+        alvo.setAbsorptionAmount(0.0F);
+        alvo.setHealth(0.0F);
     }
 
     // Resistência N: o dano é dividido por N (infinita = nenhum dano)

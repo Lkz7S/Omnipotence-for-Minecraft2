@@ -1,6 +1,7 @@
 package com.onipotencia.client;
 
 import com.onipotencia.ModItems;
+import com.onipotencia.Onipotencia;
 import com.onipotencia.network.DesejoPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -131,6 +132,7 @@ public class TelaDesejo extends Screen {
         g.pose().popPose();
 
         g.drawCenteredString(this.font, this.title, centro, 58, COR_TITULO);
+        g.drawString(this.font, "v" + Onipotencia.VERSAO, this.width - this.font.width("v" + Onipotencia.VERSAO) - 6, 6, 0x606070);
         g.drawCenteredString(this.font, Component.translatable("tela.onipotencia.dica"), centro, 70, COR_DICA);
 
         // Conversa

@@ -24,7 +24,9 @@ Nenhum poder vem automático: você pede o que quiser, do jeito que falaria.
 - **Vários pedidos de uma vez:** "parar de voar e me dá uma espada de diamante", "voar, invencível e 64 diamantes"
 - **Plural, números e erros pequenos:** "3 maçãs douradas", "dez pães", "um pack de esmeraldas", "invensivel", "espada de diamente"
 - **Qualidades:** "picareta encantada inquebrável", "espada suprema" (encantamentos nível 255), "lobo domado", "5 vacas bebê", "zumbi gigante"
+- **Verbos em qualquer forma:** "apague", "apagar", "apaga"; "remova", "tire", "devolva", "inverta", "coloque", "crie", "destrua", "restaure"...
 - Acentos e maiúsculas não importam.
+- **Alguma coisa não funcionou?** Escreva **"diagnóstico"**: o mod mostra a versão, se as dimensões carregaram, se o limite de dano foi tirado, sua resistência, sua gravidade, se o tempo está parado e em qual camada W você está.
 
 ### Exemplos do que dá pra pedir
 
@@ -75,8 +77,10 @@ Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infini
 ### ⚔ Sem limite de dano (nem de armadura)
 O mod tira o limite de 2048 do dano de ataque (e de armadura/resistência da armadura), como mods tipo AttributeFix.
 "dano 1e100" ou "dano infinito" vale de verdade, e a descrição do item mostra o valor real.
+Se outro mod ou um chefe tentar segurar o golpe, o dano onipotente vence: quando o dano da arma passa da vida da criatura, ela cai do mesmo jeito.
 
 ### 🛡 Resistência com qualquer número
+(No criativo ou com invencível ligado você já não toma dano, então teste no sobrevivência.)
 "resistência 1000" = você recebe 1/1000 do dano. "resistência infinita" = nenhum dano. "resistência normal" desliga.
 Também em outros: "resistência desse mob 50", "resistência dos monstros 10".
 
@@ -85,17 +89,20 @@ Também em outros: "resistência desse mob 50", "resistência dos monstros 10".
 Pule contra o teto para subir; agache olhando para baixo para descer pelo chão. Ninguém consegue te prender.
 
 ### ☠ Remover a alma
-"remover a alma desse mob", "remover a alma do Steve", "remover a alma dos monstros".
+"remova a alma desse mob", "tire a alma do zumbi" (o mais perto), "remova a alma dos zumbis" (todos por perto), "remover a alma do Steve", "remover a alma dos monstros".
+Não precisa mirar perfeitamente: se a mira passar perto de uma criatura, ela é escolhida.
 A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e toma dano que **dobra a cada segundo** (1, 2, 4, 8, 16...). "devolver a alma" desfaz.
 
 ### 🌬 Ar e gravidade
 - "tirar o ar de todos" / "tirar o ar desse mob": sufocam em qualquer lugar. "devolver o ar" desfaz.
 - "vento" (empurra tudo), "puxar" (atrai tudo), "tornado" (joga tudo pro alto).
-- "gravidade 0.5", "gravidade invertida" (cai para cima!), "sem gravidade dos monstros", "gravidade desse mob 1".
+- "gravidade 0.5", "inverta a gravidade" (cai para cima!), "sem gravidade dos monstros", "gravidade dos porcos invertida", "gravidade desse mob 1".
+- Voando você não sente a gravidade: pare de voar para testar.
 
 ### 🕳 Apagamento existencial
 - **Jogador:** "apagar Steve". Ele some e vira um espírito preso no Limbo (Vazio Absoluto), sem poder renascer nem interagir, mesmo se sair e voltar, até você dizer "restaurar Steve".
-- **Uma criatura:** "apagar esse mob" (o que você olha) ou "apagar o zumbi" (o mais perto). Some sem morrer nem dropar nada.
+- **Uma criatura:** "apague esse mob" (o que você olha) ou "apague o zumbi" (o mais perto). Some sem morrer nem dropar nada.
+- **Os de perto:** "apague os slimes ao meu redor", "apague os zumbis num raio de 10". Só os de perto somem; a espécie continua nascendo.
 - **Espécie inteira:** "apagar os zumbis" / "apagar todos os zumbis". Todos somem e **nunca mais nascem** (nem natural, nem ovo, nem spawner, nem comando). "restaurar zumbis" traz de volta.
 - **Blocos:** "apagar esse bloco", "apagar pedra" (toda pedra num raio de 16), "apagar tudo num raio de 10".
 - "restaurar tudo" desfaz todos os apagamentos.
@@ -118,7 +125,7 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 | -2 | tudo é caverna |
 | -3 | terreno do Nether sob o céu do mundo normal |
 
-**Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão". A tela mostra "4D · W = n".
+**Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão", "ir para a 4ª dimensão". A tela mostra "4D · W = n".
 
 ### Imortalidade absoluta
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.

@@ -54,9 +54,13 @@ public final class Interpretador {
     private static final Set<String> EXTRA = conjunto(
             "dar", "da", "de", "pegar", "pega", "ganhar", "ganha", "manda", "mande", "mandar", "gerar", "gera",
             "traz", "trazer", "traga", "ve", "todo", "toda", "todos", "todas", "algum", "alguma", "alguns",
+            "all", "every", "especie", "especies", "species", "raca", "race", "tipo", "type", "inteira", "inteiro",
+            "whole", "entire", "cada", "existencia", "existence", "sempre", "forever", "siempre", "mundo",
             "algumas", "itens", "item", "receber", "quero", "queria", "preciso", "precisando", "dai", "unidade",
             "give", "me", "some", "get", "want", "a", "an", "the", "items", "need", "bring",
-            "dame", "unos", "unas", "un", "una", "algunos", "algunas", "objeto", "objetos", "necesito", "trae");
+            "dame", "unos", "unas", "un", "una", "algunos", "algunas", "objeto", "objetos", "necesito", "trae",
+            "ao", "aos", "redor", "perto", "proximo", "proxima", "volta", "around", "near", "nearby", "close", "cerca",
+            "alrededor", "daqui", "raio", "radius", "num", "numa", "of", "my", "mi");
 
     /** Palavras de ligação entre "dano" e o número: "dano de 1000", "damage of 1e100". */
     private static final Set<String> LIGACAO = conjunto("de", "of", "com", "with", "con", "=", "x", "igual", "para", "to");
@@ -97,12 +101,20 @@ public final class Interpretador {
             "enchant with ", "enchant ", "encantamento de ", "encantamento ", "enchantment ", "encantar con ",
             "encanta con ", "hechizar con ", "hechizar "};
     private static final String[] PREF_APAGAR = {"apagar ", "apaga ", "apague ", "deletar ", "deleta ", "delete ", "erase ",
-            "obliterate ", "obliterar ", "borrar ", "borra ", "erradicar ", "erradique ", "extinguir ", "extinguish "};
+            "obliterate ", "obliterar ", "borrar ", "borra ", "erradicar ", "erradique ", "extinguir ", "extinguish ",
+            "extingue ", "extinga ", "oblitere ", "deleta ", "delete ", "remove from existence ", "borre ", "suprime ",
+            "elimine da existencia ", "remova da existencia ", "tire da existencia ", "tira da existencia "};
     private static final String[] PREF_RESTAURAR = {"restaurar ", "restaure ", "restaura ", "desapagar ", "reviver ",
             "ressuscitar ", "restore ", "revive ", "resurrect ", "unerase ", "bring back ", "revivir ", "resucitar ",
+            "devolva ", "devolver ", "devolve ", "traga de volta ", "reviva ", "ressuscite ", "desapague ", "recupere ",
+            "recuperar ", "devuelve ", "devolver ", "revive ", "resucita ", "recupera ",
             "traer de vuelta ", "trazer de volta "};
     private static final String[] PREF_CRIAR_DIM = {"criar dimensao de ", "criar uma dimensao de ", "criar dimensao feita de ",
             "criar uma dimensao feita de ", "criar um mundo de ", "criar mundo de ", "nova dimensao de ", "uma dimensao de ",
+            "crie uma dimensao de ", "crie dimensao de ", "crie uma dimensao feita de ", "crie um mundo de ",
+            "cria uma dimensao de ", "cria dimensao de ", "faca uma dimensao de ", "fazer uma dimensao de ",
+            "make a dimension of ", "make a world of ", "crea una dimension de ", "crea dimension de ", "crea un mundo de ",
+            "haz una dimension de ",
             "create a dimension of ", "create dimension of ", "create a dimension made of ", "create a world of ",
             "create a world made of ", "crear una dimension de ", "crear dimension de ", "crear un mundo de ",
             "crear una dimension hecha de "};
@@ -116,6 +128,9 @@ public final class Interpretador {
     /** Palavras que indicam "esse aqui", e não a espécie inteira. */
     private static final Set<String> DEMONSTRATIVOS = conjunto("esse", "essa", "este", "esta", "aquele", "aquela",
             "desse", "dessa", "deste", "desta", "this", "that", "ese", "esa", "aquel", "aquella");
+    /** Palavras que indicam "só os que estão por perto". */
+    private static final Set<String> PERTO = conjunto("redor", "perto", "proximo", "proximos", "proxima", "proximas",
+            "volta", "around", "near", "nearby", "close", "cerca", "alrededor", "aqui", "here", "daqui", "raio", "radius");
     /** Palavras que indicam a espécie inteira. */
     private static final Set<String> ESPECIE = conjunto("todos", "todas", "all", "every", "especie", "species", "raca",
             "race", "tipo", "type", "extinguir", "extinguish", "extincao", "extinction", "extincion", "nunca", "never");
@@ -293,6 +308,9 @@ public final class Interpretador {
         if (temPalavra(resto, DEMONSTRATIVOS)) return null; // o servidor apaga o que você está olhando
         Achado mob = achar(resto, MOB, id);
         if (mob != null && mob.pontos >= 60) {
+            if (temPalavra(resto, PERTO)) { // "apague os slimes ao meu redor": só os de perto
+                return bruto(40, "#apagar_perto " + mob.id + (mob.quantidade > 0 ? " " + mob.quantidade : ""));
+            }
             boolean especie = temPalavra(resto, ESPECIE) || mob.plural;
             return bruto(40, (especie ? "#apagar_especie " : "#apagar_um ") + mob.id);
         }
