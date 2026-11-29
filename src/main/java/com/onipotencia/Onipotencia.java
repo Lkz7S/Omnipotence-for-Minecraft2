@@ -55,7 +55,6 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Regeneracao.class);
         NeoForge.EVENT_BUS.register(Meteoros.class);
         NeoForge.EVENT_BUS.register(Telecinese.class);
-        NeoForge.EVENT_BUS.register(Supernovas.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
