@@ -9,10 +9,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -74,6 +77,9 @@ public final class OnipotenciaEvents {
             double novo = Math.min(estado.vidaExtraMax(), estado.vidaExtra() + Math.max(1.0, estado.vidaExtraMax() * 0.02));
             ModAttachments.set(player, estado.comVidaExtra(novo));
         }
+
+        // ---- Atravessar paredes: o servidor aceita o jogador dentro dos blocos ----
+        if (estado.onipotente() && estado.atravessar()) player.noPhysics = true;
 
         // ---- Voo do Onipotente (pedido com "voar") ou da Coroa ----
         boolean deveVoar = (estado.onipotente() && estado.voo()) || coroa;
@@ -141,6 +147,12 @@ public final class OnipotenciaEvents {
                 event.setCanceled(true);
                 return;
             }
+            // Atravessando paredes não sufoca
+            EstadoOnipotente e = ModAttachments.get(player);
+            if (e.onipotente() && e.atravessar() && event.getSource().is(DamageTypes.IN_WALL)) {
+                event.setCanceled(true);
+                return;
+            }
             // A Coroa (item extra) protege de tudo, menos /kill e vazio
             if (temCoroa(player) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 event.setCanceled(true);
@@ -158,6 +170,32 @@ public final class OnipotenciaEvents {
         double dano = Poderes.lerDano(arma);
         if (dano < 0) return;
         event.setNewDamage((float) Math.min(dano, Float.MAX_VALUE));
+    }
+
+    // Se outro mod (ou um chefe) segurou o dano, o dano onipotente vence mesmo assim:
+    // quando o dano da arma passa da vida que a criatura tem, ela cai (o jogo cuida do totem e da morte).
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void danoAbsoluto(LivingDamageEvent.Post event) {
+        LivingEntity alvo = event.getEntity();
+        if (alvo.level().isClientSide() || alvo.isDeadOrDying()) return;
+        DamageSource fonte = event.getSource();
+        if (!(fonte.getEntity() instanceof Player atacante) || fonte.getDirectEntity() != atacante) return;
+        if (alvo instanceof Player outro && (imortal(outro) || outro.isCreative() || outro.isSpectator())) return;
+        double dano = Poderes.lerDano(atacante.getMainHandItem());
+        if (dano < 0) return;
+        double r = Poderes.resistencia(alvo);
+        double efetivo = r <= 1.0 ? dano : (Double.isInfinite(r) ? 0.0 : dano / r);
+        if (efetivo <= 0 || efetivo < alvo.getHealth() + alvo.getAbsorptionAmount()) return;
+        alvo.setAbsorptionAmount(0.0F);
+        alvo.setHealth(0.0F);
+    }
+
+    // Resistência N: o dano é dividido por N (infinita = nenhum dano)
+    @SubscribeEvent
+    public static void resistencia(LivingDamageEvent.Pre event) {
+        double r = Poderes.resistencia(event.getEntity());
+        if (r <= 1.0) return;
+        event.setNewDamage(Double.isInfinite(r) ? 0.0F : (float) (event.getNewDamage() / r));
     }
 
     // Vida extra absorve o dano antes da vida normal
@@ -202,7 +240,11 @@ public final class OnipotenciaEvents {
         Entity e = event.getEntity();
         if (e == null || e.level() == null) return;
         float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
-        if (m != 1.0F) event.setNewSize(event.getNewSize().scale(m));
+        if (m != 1.0F) {
+            // Muda só a caixa de colisão; a altura dos olhos (câmera) continua a mesma
+            EntityDimensions antes = event.getNewSize();
+            event.setNewSize(antes.scale(m).withEyeHeight(antes.eyeHeight()));
+        }
     }
 
     @SubscribeEvent
@@ -217,7 +259,7 @@ public final class OnipotenciaEvents {
     @SubscribeEvent
     public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
-            Poderes.sincronizarAlcance(sp);
+            Poderes.sincronizarCliente(sp);
             Poderes.sincronizarHitboxPropria(sp);
         }
     }
@@ -239,7 +281,7 @@ public final class OnipotenciaEvents {
                 sp.getAbilities().mayfly = true;
                 sp.onUpdateAbilities();
             }
-            Poderes.sincronizarAlcance(sp);
+            Poderes.sincronizarCliente(sp);
         }
         if (event.getEntity() instanceof ServerPlayer sp) Poderes.sincronizarHitboxPropria(sp);
     }

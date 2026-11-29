@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -53,9 +54,13 @@ public final class Interpretador {
     private static final Set<String> EXTRA = conjunto(
             "dar", "da", "de", "pegar", "pega", "ganhar", "ganha", "manda", "mande", "mandar", "gerar", "gera",
             "traz", "trazer", "traga", "ve", "todo", "toda", "todos", "todas", "algum", "alguma", "alguns",
+            "all", "every", "especie", "especies", "species", "raca", "race", "tipo", "type", "inteira", "inteiro",
+            "whole", "entire", "cada", "existencia", "existence", "sempre", "forever", "siempre", "mundo",
             "algumas", "itens", "item", "receber", "quero", "queria", "preciso", "precisando", "dai", "unidade",
             "give", "me", "some", "get", "want", "a", "an", "the", "items", "need", "bring",
-            "dame", "unos", "unas", "un", "una", "algunos", "algunas", "objeto", "objetos", "necesito", "trae");
+            "dame", "unos", "unas", "un", "una", "algunos", "algunas", "objeto", "objetos", "necesito", "trae",
+            "ao", "aos", "redor", "perto", "proximo", "proxima", "volta", "around", "near", "nearby", "close", "cerca",
+            "alrededor", "daqui", "raio", "radius", "num", "numa", "of", "my", "mi");
 
     /** Palavras de ligação entre "dano" e o número: "dano de 1000", "damage of 1e100". */
     private static final Set<String> LIGACAO = conjunto("de", "of", "com", "with", "con", "=", "x", "igual", "para", "to");
@@ -95,7 +100,48 @@ public final class Interpretador {
     private static final String[] PREF_ENCANTAR = {"encantar com ", "encantar ", "encanta com ", "encanta ",
             "enchant with ", "enchant ", "encantamento de ", "encantamento ", "enchantment ", "encantar con ",
             "encanta con ", "hechizar con ", "hechizar "};
-    private static final String[][] TODOS_PREFIXOS = {PREF_INVOCAR, PREF_MATAR, PREF_CHUVA, PREF_COLOCAR, PREF_TIRAR, PREF_ENCANTAR};
+    private static final String[] PREF_APAGAR = {"apagar ", "apaga ", "apague ", "deletar ", "deleta ", "delete ", "erase ",
+            "obliterate ", "obliterar ", "borrar ", "borra ", "erradicar ", "erradique ", "extinguir ", "extinguish ",
+            "extingue ", "extinga ", "oblitere ", "deleta ", "delete ", "remove from existence ", "borre ", "suprime ",
+            "elimine da existencia ", "remova da existencia ", "tire da existencia ", "tira da existencia "};
+    private static final String[] PREF_RESTAURAR = {"restaurar ", "restaure ", "restaura ", "desapagar ", "reviver ",
+            "ressuscitar ", "restore ", "revive ", "resurrect ", "unerase ", "bring back ", "revivir ", "resucitar ",
+            "devolva ", "devolver ", "devolve ", "traga de volta ", "reviva ", "ressuscite ", "desapague ", "recupere ",
+            "recuperar ", "devuelve ", "devolver ", "revive ", "resucita ", "recupera ",
+            "traer de vuelta ", "trazer de volta "};
+    private static final String[] PREF_CRIAR_DIM = {"criar dimensao de ", "criar uma dimensao de ", "criar dimensao feita de ",
+            "criar uma dimensao feita de ", "criar um mundo de ", "criar mundo de ", "nova dimensao de ", "uma dimensao de ",
+            "crie uma dimensao de ", "crie dimensao de ", "crie uma dimensao feita de ", "crie um mundo de ",
+            "cria uma dimensao de ", "cria dimensao de ", "faca uma dimensao de ", "fazer uma dimensao de ",
+            "make a dimension of ", "make a world of ", "crea una dimension de ", "crea dimension de ", "crea un mundo de ",
+            "haz una dimension de ",
+            "create a dimension of ", "create dimension of ", "create a dimension made of ", "create a world of ",
+            "create a world made of ", "crear una dimension de ", "crear dimension de ", "crear un mundo de ",
+            "crear una dimension hecha de "};
+    private static final String[] PREF_TROCAR = {"trocar ", "troque ", "troca ", "substituir ", "substitua ", "substitui ",
+            "replace ", "swap ", "cambiar ", "cambia ", "reemplazar ", "reemplaza ", "sustituir ", "sustituye "};
+    private static final String[] PREF_TRANSFORMAR = {"transformar ", "transforme ", "transforma ", "turn ", "convert ",
+            "convertir ", "convierte ", "mudar ", "muda ", "mude ", "make ", "fazer ", "faca ", "hacer ", "haz "};
+    private static final String[][] TODOS_PREFIXOS = {PREF_INVOCAR, PREF_MATAR, PREF_CHUVA, PREF_COLOCAR, PREF_TIRAR,
+            PREF_ENCANTAR, PREF_APAGAR, PREF_RESTAURAR, PREF_CRIAR_DIM, PREF_TROCAR, PREF_TRANSFORMAR};
+
+    /** Palavras que indicam "esse aqui", e não a espécie inteira. */
+    private static final Set<String> DEMONSTRATIVOS = conjunto("esse", "essa", "este", "esta", "aquele", "aquela",
+            "desse", "dessa", "deste", "desta", "this", "that", "ese", "esa", "aquel", "aquella");
+    /** Palavras que indicam "só os que estão por perto". */
+    private static final Set<String> PERTO = conjunto("redor", "perto", "proximo", "proximos", "proxima", "proximas",
+            "volta", "around", "near", "nearby", "close", "cerca", "alrededor", "aqui", "here", "daqui", "raio", "radius");
+    /** Palavras que indicam a espécie inteira. */
+    private static final Set<String> ESPECIE = conjunto("todos", "todas", "all", "every", "especie", "species", "raca",
+            "race", "tipo", "type", "extinguir", "extinguish", "extincao", "extinction", "extincion", "nunca", "never");
+    /** Palavras de dimensão (saem do nome do bloco nas regras de terreno). */
+    private static final Set<String> PALAVRAS_DIM = conjunto("nether", "end", "overworld", "vazio", "void", "vacio",
+            "celestial", "ceu", "cielo", "sky", "inferno", "hell", "infierno", "dimensao", "dimension", "mundo", "world",
+            "aqui", "here", "aca", "fim", "w", "no", "na", "nos", "nas", "in", "en", "el", "the", "do", "da", "nesta",
+            "nessa", "neste", "nesse", "esta", "essa", "this", "todo", "toda", "inteiro", "inteira", "whole", "entire",
+            "normal", "principal", "main", "reino", "realm", "criada", "created", "creada", "camada", "layer", "capa");
+    private static final Set<String> PALAVRAS_TERRENO = conjunto("base", "chao", "terreno", "pedra base", "ground",
+            "terrain", "suelo", "terreno base", "solo");
 
     static {
         // prefixos mais longos primeiro ("encantar con " antes de "encantar ")
@@ -218,7 +264,7 @@ public final class Interpretador {
             }
         }
         if ((resto = depoisDe(n, PREF_COLOCAR)) != null) {
-            Achado a = achar(resto, ITEM, id);
+            Achado a = achar(resto, BLOCO, id);
             if (a != null) return bruto(40, "#bloco " + a.id);
         }
         if ((resto = depoisDe(n, PREF_TIRAR)) != null) {
@@ -229,6 +275,121 @@ public final class Interpretador {
             Achado a = achar(resto, ENCANTAMENTO, id);
             if (a != null) return a.resultado(40);
         }
+        if ((resto = depoisDe(n, PREF_CRIAR_DIM)) != null) {
+            Resultado r = criarDimensao(resto, id);
+            if (r != null) return r;
+        }
+        if ((resto = depoisDe(n, PREF_APAGAR)) != null) {
+            Resultado r = apagar(resto, id);
+            if (r != null) return r;
+        }
+        if ((resto = depoisDe(n, PREF_RESTAURAR)) != null) {
+            Achado a = achar(resto, MOB, id);
+            if (a != null) return bruto(40, "#restaurar_especie " + a.id);
+        }
+        if ((resto = depoisDe(n, PREF_TROCAR)) != null) {
+            Resultado r = trocar(resto, n, id);
+            if (r != null) return r;
+        }
+        if ((resto = depoisDe(n, PREF_TRANSFORMAR)) != null) {
+            Resultado r = transformar(resto, n, id);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private static boolean temPalavra(String texto, Set<String> palavras) {
+        for (String w : texto.split(" ")) if (palavras.contains(w)) return true;
+        return false;
+    }
+
+    /** "apagar os zumbis" = espécie inteira; "apagar esse zumbi" = só aquele; "apagar pedra" = blocos de pedra perto. */
+    private static Resultado apagar(String resto, Idioma id) {
+        if (temPalavra(resto, DEMONSTRATIVOS)) return null; // o servidor apaga o que você está olhando
+        Achado mob = achar(resto, MOB, id);
+        if (mob != null && mob.pontos >= 60) {
+            if (temPalavra(resto, PERTO)) { // "apague os slimes ao meu redor": só os de perto
+                return bruto(40, "#apagar_perto " + mob.id + (mob.quantidade > 0 ? " " + mob.quantidade : ""));
+            }
+            boolean especie = temPalavra(resto, ESPECIE) || mob.plural;
+            return bruto(40, (especie ? "#apagar_especie " : "#apagar_um ") + mob.id);
+        }
+        Achado bloco = achar(resto, BLOCO, id);
+        if (bloco != null && bloco.pontos >= 60) {
+            return bruto(40, "#apagar_bloco " + bloco.id + (bloco.quantidade > 0 ? " " + bloco.quantidade : ""));
+        }
+        return null;
+    }
+
+    /** Bloco por nome, incluindo água, lava e ar (que não têm item). */
+    private static String blocoDoNome(String texto, Idioma id) {
+        String t = " " + texto.trim() + " ";
+        if (t.contains(" agua ") || t.contains(" water ")) return "minecraft:water";
+        if (t.contains(" lava ")) return "minecraft:lava";
+        if (t.contains(" ar ") || t.contains(" air ") || t.contains(" aire ") || t.contains(" nada ") || t.contains(" nothing ")) {
+            return "minecraft:air";
+        }
+        Achado a = achar(texto, BLOCO, id);
+        return a == null || a.pontos < 60 ? null : a.id;
+    }
+
+    private static String semPalavrasDeDimensao(String texto) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : texto.split(" ")) {
+            if (w.isEmpty() || PALAVRAS_DIM.contains(w) || Desejos.FILLER.contains(w) || w.matches("-?\\d")) continue;
+            sb.append(w).append(' ');
+        }
+        return sb.toString().trim();
+    }
+
+    /** "criar uma dimensão de ouro", "create a world made of water 100" */
+    private static Resultado criarDimensao(String resto, Idioma id) {
+        String t = " " + resto + " ";
+        if (t.contains(" vazi") || t.contains(" void") || t.contains(" vaci") || t.contains(" nada ") || t.contains(" nothing ")) {
+            return bruto(40, "#criar_dim vazio");
+        }
+        int altura = 64;
+        for (String w : resto.split(" ")) {
+            if (Desejos.ehNumero(w)) {
+                altura = Math.max(1, Math.min(Integer.parseInt(w), 256));
+                break;
+            }
+        }
+        String bloco = blocoDoNome(resto.replaceAll("-?\\d+", " "), id);
+        if (bloco == null || bloco.equals("minecraft:air")) return null;
+        return bruto(40, "#criar_dim " + bloco + " " + altura);
+    }
+
+    private static final String[] SEPARADORES_TROCA = {" por ", " pelo ", " pela ", " with ", " for ", " by ", " to ", " into "};
+
+    /** "trocar netherrack por gelo no nether", "replace stone with gold in the overworld" */
+    private static Resultado trocar(String resto, String textoInteiro, Idioma id) {
+        for (String sep : SEPARADORES_TROCA) {
+            int i = resto.indexOf(sep);
+            if (i < 0) continue;
+            String esquerda = semPalavrasDeDimensao(resto.substring(0, i));
+            String direita = semPalavrasDeDimensao(resto.substring(i + sep.length()));
+            String de = PALAVRAS_TERRENO.contains(esquerda) ? "base" : blocoDoNome(esquerda, id);
+            String para = blocoDoNome(direita, id);
+            if (de == null || para == null || de.equals("minecraft:air")) return null;
+            return bruto(40, "#regra " + de + " " + para + " " + textoInteiro);
+        }
+        return null;
+    }
+
+    private static final String[] SEPARADORES_TRANSFORMAR = {" em ", " into ", " en ", " para ", " out of ", " de ", " in "};
+
+    /** "transformar o nether em gelo", "turn the end into gold", "convertir el nether en hielo" */
+    private static Resultado transformar(String resto, String textoInteiro, Idioma id) {
+        for (String sep : SEPARADORES_TRANSFORMAR) {
+            int i = resto.indexOf(sep);
+            if (i < 0) continue;
+            String esquerda = resto.substring(0, i);
+            if (!temPalavra(esquerda, PALAVRAS_DIM) || semPalavrasDeDimensao(esquerda).length() > 0) continue;
+            String para = blocoDoNome(semPalavrasDeDimensao(resto.substring(i + sep.length())), id);
+            if (para == null) return null;
+            return bruto(40, "#regra base " + para + " " + textoInteiro);
+        }
         return null;
     }
 
@@ -236,7 +397,7 @@ public final class Interpretador {
     // Busca por nome
     // ---------------------------------------------------------------------
 
-    private static final int ITEM = 1, MOB = 2, EFEITO = 4, ENCANTAMENTO = 8, TODOS = 15;
+    private static final int ITEM = 1, MOB = 2, EFEITO = 4, ENCANTAMENTO = 8, TODOS = 15, BLOCO = 16;
 
     private record Nome(int tipo, String id, List<String> tokens, List<String> tokensId, boolean ruim) {}
 
@@ -248,6 +409,7 @@ public final class Interpretador {
         String dano;
         boolean ruim;
         boolean temPalavraChave;
+        boolean plural;
         boolean encantado, supremo, inquebravel, bebe, domado, gigante, mini, superForte;
 
         Resultado resultado(int nivel) {
@@ -290,7 +452,8 @@ public final class Interpretador {
         List<Nome> lista = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (item == Items.AIR) continue;
-            lista.add(nome(ITEM, BuiltInRegistries.ITEM.getKey(item), item.getDescription().getString(), false, id));
+            int tipoItem = ITEM | (item instanceof BlockItem ? BLOCO : 0);
+            lista.add(nome(tipoItem, BuiltInRegistries.ITEM.getKey(item), item.getDescription().getString(), false, id));
         }
         for (EntityType<?> tipo : BuiltInRegistries.ENTITY_TYPE) {
             if (!tipo.canSummon()) continue;
@@ -354,9 +517,10 @@ public final class Interpretador {
             int p = Math.max(pontuar(pedido, nm.tokens()), pontuar(pedido, nm.tokensId()));
             if (p <= 0) continue;
             // empate: fica com o último da lista (ex: "picareta" -> a de netherite)
-            if (melhor == null || p > melhor.pontos || (p == melhor.pontos && nm.tipo() == melhor.tipo)) {
+            int tipo = (nm.tipo() & ITEM) != 0 ? ITEM : nm.tipo();
+            if (melhor == null || p > melhor.pontos || (p == melhor.pontos && tipo == melhor.tipo)) {
                 melhor = new Achado();
-                melhor.tipo = nm.tipo();
+                melhor.tipo = tipo;
                 melhor.id = nm.id();
                 melhor.pontos = p;
                 melhor.ruim = nm.ruim();
@@ -465,6 +629,13 @@ public final class Interpretador {
         if (a == null) return null;
         a.quantidade = quantidade;
         a.dano = dano;
+        // Plural ("zumbis", "zombies"): alguma palavra mudou ao virar singular
+        for (String w : resto) {
+            if (!Desejos.singular(w, id).equals(w)) {
+                a.plural = true;
+                break;
+            }
+        }
         a.temPalavraChave = Desejos.nivelDeEntendimento(String.join(" ", usadas), id) > 0;
         return a;
     }

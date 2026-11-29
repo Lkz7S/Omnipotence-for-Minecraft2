@@ -1,14 +1,20 @@
 package com.onipotencia.client;
 
 import com.onipotencia.Desejos;
+import com.onipotencia.Onipotencia;
 import com.onipotencia.Poderes;
+import com.onipotencia.network.DesejoPayload;
 import com.onipotencia.network.AtacarPayload;
 import com.onipotencia.network.PedirTelaPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -35,6 +41,11 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientSetup {
     public static final KeyMapping ABRIR_INFINITO =
             new KeyMapping("key.onipotencia.abrir", GLFW.GLFW_KEY_I, "key.categories.onipotencia");
+    /** 4ª dimensão: "ana" (W+1) e "kata" (W-1) */
+    public static final KeyMapping ANA =
+            new KeyMapping("key.onipotencia.ana", GLFW.GLFW_KEY_Y, "key.categories.onipotencia");
+    public static final KeyMapping KATA =
+            new KeyMapping("key.onipotencia.kata", GLFW.GLFW_KEY_H, "key.categories.onipotencia");
 
     private ClientSetup() {}
 
@@ -48,6 +59,8 @@ public final class ClientSetup {
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
         event.register(ABRIR_INFINITO);
+        event.register(ANA);
+        event.register(KATA);
     }
 
     private static void aoTick(ClientTickEvent.Post event) {
@@ -57,6 +70,39 @@ public final class ClientSetup {
                 // O servidor confere se você é onipotente e manda abrir a tela
                 PacketDistributor.sendToServer(PedirTelaPayload.INSTANCE);
             }
+        }
+        while (ANA.consumeClick()) desejar(mc, "ana");
+        while (KATA.consumeClick()) desejar(mc, "kata");
+        atravessarParedes(mc);
+    }
+
+    private static void desejar(Minecraft mc, String texto) {
+        if (mc.player != null && mc.screen == null) {
+            PacketDistributor.sendToServer(new DesejoPayload(texto, mc.getLanguageManager().getSelected()));
+        }
+    }
+
+    /**
+     * Atravessar paredes: andando contra uma parede, você passa por ela.
+     * Pulando contra o teto, sobe através dele. Agachado olhando para baixo, desce pelo chão.
+     */
+    private static void atravessarParedes(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null || !ClientHooks.atravessar || mc.screen != null) return;
+        Input in = p.input;
+        double passo = 0.45;
+        if (p.horizontalCollision && (in.forwardImpulse != 0 || in.leftImpulse != 0)) {
+            float yaw = p.getYRot() * Mth.DEG_TO_RAD;
+            double mx = in.leftImpulse * Mth.cos(yaw) - in.forwardImpulse * Mth.sin(yaw);
+            double mz = in.forwardImpulse * Mth.cos(yaw) + in.leftImpulse * Mth.sin(yaw);
+            double len = Math.sqrt(mx * mx + mz * mz);
+            if (len > 1.0E-4) p.setPos(p.getX() + mx / len * passo, p.getY(), p.getZ() + mz / len * passo);
+        }
+        if (in.jumping && p.verticalCollision && !p.onGround()) {
+            p.setPos(p.getX(), p.getY() + 0.6, p.getZ());
+        }
+        if (in.shiftKeyDown && p.onGround() && p.getXRot() > 50.0F) {
+            p.setPos(p.getX(), p.getY() - 0.6, p.getZ());
         }
     }
 
@@ -83,11 +129,17 @@ public final class ClientSetup {
         event.setCanceled(true);
     }
 
-    /** Tempo parado: tela levemente roxa e um aviso no topo. */
+    /** Tempo parado: tela levemente roxa e um aviso no topo. Na 4ª dimensão: mostra a camada W. */
     private static void aoDesenharHud(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !mc.level.tickRateManager().isFrozen()) return;
+        if (mc.level == null) return;
         GuiGraphics g = event.getGuiGraphics();
+        ResourceLocation dim = mc.level.dimension().location();
+        if (dim.getNamespace().equals(Onipotencia.MODID) && dim.getPath().startsWith("w")) {
+            g.drawString(mc.font, Component.translatable("onipotencia.msg.hud_w", dim.getPath().substring(1))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), 6, 6, 0xFFFFFF);
+        }
+        if (!mc.level.tickRateManager().isFrozen()) return;
         int w = g.guiWidth();
         int h = g.guiHeight();
         g.fill(0, 0, w, h, 0x3A2B1055);

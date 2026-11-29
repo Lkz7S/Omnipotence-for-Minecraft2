@@ -11,6 +11,8 @@ import java.util.Map;
 public final class ClientHooks {
     /** Alcance de ataque do Onipotente (0 = normal). */
     public static double alcance = 0;
+    /** Atravessar paredes ligado. */
+    public static boolean atravessar = false;
 
     private static final Map<Integer, Float> HITBOX = new HashMap<>();
 
@@ -30,8 +32,9 @@ public final class ClientHooks {
         }
     }
 
-    public static void definirAlcance(double valor) {
-        alcance = valor;
+    public static void sincronizar(double valorAlcance, boolean valorAtravessar) {
+        alcance = valorAlcance;
+        atravessar = valorAtravessar;
     }
 
     public static float hitbox(int entidade) {

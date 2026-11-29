@@ -36,12 +36,12 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -49,16 +49,14 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -118,7 +116,7 @@ public final class Desejos {
             "ser", "seja", "esteja", "estar", "pra", "pro", "para", "o", "a", "os", "as", "um", "uma", "uns", "umas",
             "de", "do", "da", "dos", "das", "na", "nos", "nas", "em", "com", "e", "que", "ja", "logo", "so",
             "tipo", "meu", "minha", "meus", "minhas", "vai", "va", "ir", "leva", "levar", "pode", "poderia",
-            "quer", "vou", "entao", "isso", "aqui", "favorzinho", "possivel", "consigo", "conseguir", "bem",
+            "quer", "vou", "entao", "isso", "aqui", "leve", "redor", "around", "nearby", "alrededor", "favorzinho", "possivel", "consigo", "conseguir", "bem",
             "ate", "voce", "vc", "tu", "ele", "dessa", "desse", "deste", "desta", "esse", "essa", "este", "esta",
             "mude", "mudar", "muda", "coloque", "coloca", "colocar", "aumente", "aumentar", "aumenta", "defina",
             "definir", "define", "bota", "botar", "bote", "transforme", "transforma", "transformar", "seu", "sua",
@@ -304,7 +302,15 @@ public final class Desejos {
                 {" nao quero mais ", " nao "}, {" nunca mais ", " nao "}, {" nao quero ", " nao "}, {" nao vou mais ", " nao "},
                 {" no quiero mas ", " nao "}, {" no quiero ", " nao "}, {" ya no ", " nao "},
                 {" no more ", " nao "}, {" dont want ", " nao "}, {" do not ", " nao "}, {" don t ", " nao "},
-                {" stop being ", " nao "}, {" no longer ", " nao "}};
+                {" stop being ", " nao "}, {" no longer ", " nao "},
+                // "4 dimensão", "4ª dimensão", "dimensão 4" (o número sumiria dos gatilhos)
+                {" 4 dimensao ", " quarta dimensao "}, {" 4a dimensao ", " quarta dimensao "}, {" 4 a dimensao ", " quarta dimensao "},
+                {" 4o dimensao ", " quarta dimensao "}, {" dimensao 4 ", " quarta dimensao "}, {" dimensao 4d ", " quarta dimensao "},
+                {" 4th dimension ", " fourth dimension "}, {" 4 th dimension ", " fourth dimension "},
+                {" dimension 4 ", id == Idioma.ES ? " cuarta dimension " : " fourth dimension "},
+                {" 4 dimension ", id == Idioma.ES ? " cuarta dimension " : " fourth dimension "},
+                {" 4a dimension ", " cuarta dimension "}, {" 4 a dimension ", " cuarta dimension "},
+                {" quarta dimencao ", " quarta dimensao "}, {" 4 dimencao ", " quarta dimensao "}};
         for (String[] tr : trocas) t = t.replace(tr[0], tr[1]);
         // "para o tempo" / "para la lluvia" no começo da frase = "parar" (imperativo)
         for (String ini : new String[]{" para o ", " para a ", " para os ", " para as ", " para el ", " para la ",
@@ -337,10 +343,33 @@ public final class Desejos {
         return prev[b.length()];
     }
 
-    /** Palavras iguais, quase iguais (erro de digitação) ou só uma letra a mais no fim (plural/verbo). */
+    private static final String[] TERMINACOES = {"ando", "endo", "indo", "ados", "idos", "adas", "idas", "ing",
+            "ado", "ido", "ada", "ida", "ed", "ar", "er", "ir", "am", "em", "ou", "eu", "iu", "a", "e", "o"};
+
+    private static boolean formaBase(String w) {
+        return w.endsWith("ar") || w.endsWith("er") || w.endsWith("ir") || w.endsWith("ing") || w.endsWith("ed");
+    }
+
+    /** Raiz de um verbo/palavra: apagar/apague/apaga -> apag, remover/remova -> remov, colocar/coloque -> coloc. */
+    public static String raiz(String w) {
+        if (w.length() < 4) return w;
+        if (w.endsWith("gue")) return w.substring(0, w.length() - 2);
+        if (w.endsWith("que")) return w.substring(0, w.length() - 3) + "c";
+        for (String t : TERMINACOES) {
+            if (w.endsWith(t) && w.length() - t.length() >= 3) return w.substring(0, w.length() - t.length());
+        }
+        return w;
+    }
+
+    /** Palavras iguais, mesma raiz (apague = apagar), quase iguais (erro de digitação) ou uma letra a mais no fim. */
     public static boolean parecido(String a, String b) {
         if (a.equals(b)) return true;
         int min = Math.min(a.length(), b.length());
+        // verbo no infinitivo x conjugado: apagar/apague, remover/remova, erase/erasing (mas não cama/camada)
+        if (min >= 4 && formaBase(a) != formaBase(b)) {
+            String ra = raiz(a);
+            if (ra.length() >= 3 && ra.equals(raiz(b))) return true;
+        }
         if (min >= 4 && Math.abs(a.length() - b.length()) == 1 && (a.startsWith(b) || b.startsWith(a))) return true;
         if (min < 6) return false;
         int lim = min >= 9 ? 2 : 1;
@@ -524,16 +553,16 @@ public final class Desejos {
         t(tamanho, PT, null, "tamanho", "tamanho normal", "altura normal", "voltar tamanho", "tamanho original");
         t(tamanho, EN, null, "size", "normal size", "reset size");
         t(tamanho, ES, null, "tamano", "tamano normal");
-        Intencao semGrav = def("sem_gravidade", false, (p, d) -> gravidade(p, 0.01, "gravidade_lua"));
+        Intencao semGrav = def("sem_gravidade", false, (p, d) -> gravidade(p, d, 0.005, "gravidade_lua"));
         t(semGrav, PT, null, "sem gravidade", "gravidade zero", "zero gravidade", "lua", "gravidade lunar", "flutuar",
                 "baixa gravidade", "gravidade baixa", "tirar gravidade", "desligar gravidade", "desativar gravidade", "sem peso");
         t(semGrav, EN, null, "no gravity", "zero gravity", "low gravity", "moon", "float", "disable gravity");
         t(semGrav, ES, null, "sin gravedad", "gravedad cero", "baja gravedad", "luna", "flotar", "quitar gravedad");
-        Intencao superGrav = def("super_gravidade", false, (p, d) -> gravidade(p, 0.3, "gravidade_forte"));
+        Intencao superGrav = def("super_gravidade", false, (p, d) -> gravidade(p, d, 0.3, "gravidade_forte"));
         t(superGrav, PT, null, "super gravidade", "gravidade alta", "gravidade forte", "pesado", "mais gravidade");
         t(superGrav, EN, null, "high gravity", "super gravity", "heavy", "strong gravity");
         t(superGrav, ES, null, "super gravedad", "gravedad alta", "pesado");
-        Intencao gravNormal = def("gravidade_normal", false, (p, d) -> gravidade(p, 0.08, "gravidade_normal"));
+        Intencao gravNormal = def("gravidade_normal", false, (p, d) -> gravidade(p, d, 0.08, "gravidade_normal"));
         t(gravNormal, PT, null, "gravidade normal", "voltar gravidade", "gravidade");
         t(gravNormal, EN, null, "normal gravity", "gravity", "reset gravity");
         t(gravNormal, ES, null, "gravedad normal", "gravedad");
@@ -565,6 +594,113 @@ public final class Desejos {
         t(hitbox, EN, null, "hitbox", "hit box", "bounding box", "collision box");
         t(hitbox, ES, null, "hitbox", "caja colision", "caja golpe");
 
+        // ---------------- Atravessar paredes ----------------
+        Intencao atravessar = def("atravessar", true, Desejos::atravessar);
+        t(atravessar, PT, null, "atravessar parede", "atravessar", "fantasma", "modo fantasma", "noclip", "passar parede",
+                "atravessar bloco");
+        t(atravessar, EN, null, "noclip", "no clip", "walk through walls", "phase", "phasing", "ghost mode", "ghost");
+        t(atravessar, ES, null, "atravesar paredes", "modo fantasma", "atravesar", "fantasma");
+
+        // ---------------- Resistência ----------------
+        Intencao resist = def("resistencia", true, Desejos::resistencia);
+        t(resist, PT, null, "resistencia", "resistente", "defesa", "resistencia dano", "reducao dano");
+        t(resist, EN, null, "resistance", "defense", "damage resistance", "damage reduction");
+        t(resist, ES, null, "resistencia", "defensa", "resistente");
+        t(resist, PT, false, "resistencia normal");
+        t(resist, EN, false, "normal resistance", "reset resistance");
+        t(resist, ES, false, "resistencia normal");
+
+        // ---------------- Alma ----------------
+        Intencao alma = def("alma", false, Desejos::alma);
+        t(alma, PT, true, "remover alma", "tirar alma", "arrancar alma", "roubar alma", "sem alma", "alma", "extrair alma",
+                "remove alma");
+        t(alma, EN, true, "remove soul", "steal soul", "rip soul", "take soul", "soulless", "soul");
+        t(alma, ES, true, "quitar alma", "arrancar alma", "robar alma", "sin alma", "alma", "remueve alma", "remover alma");
+        t(alma, PT, false, "devolver alma", "restaurar alma", "dar alma", "devolve alma", "alma de volta");
+        t(alma, EN, false, "return soul", "restore soul", "give soul back", "give back soul");
+        t(alma, ES, false, "devolver alma", "devuelve alma", "restaurar alma", "dar alma");
+
+        // ---------------- Ar ----------------
+        Intencao ar = def("ar", false, Desejos::ar);
+        t(ar, PT, true, "tirar ar", "remover ar", "sem ar", "sufocar", "asfixiar", "roubar ar", "afogar");
+        t(ar, EN, true, "remove air", "take air", "suffocate", "no air", "steal air", "choke", "drown");
+        t(ar, ES, true, "quitar aire", "sin aire", "asfixiar", "sofocar", "robar aire", "ahogar");
+        t(ar, PT, false, "devolver ar", "restaurar ar", "dar ar", "ar de volta");
+        t(ar, EN, false, "return air", "restore air", "give air", "give back air");
+        t(ar, ES, false, "devolver aire", "devuelve aire", "restaurar aire", "dar aire");
+        Intencao vento = def("vento", false, (p, d) -> vento(p, d, 0));
+        t(vento, PT, null, "vento", "rajada", "rajada vento", "empurrar", "repelir", "afastar", "ventania", "sopro");
+        t(vento, EN, null, "wind", "gust", "push", "push away", "repel", "blast");
+        t(vento, ES, null, "viento", "rafaga", "empujar", "repeler", "alejar");
+        Intencao puxar = def("puxar", false, (p, d) -> vento(p, d, 1));
+        t(puxar, PT, null, "puxar", "atrair", "aspirar", "sugar", "vacuo", "puxar tudo");
+        t(puxar, EN, null, "pull", "attract", "vacuum", "suck", "pull in");
+        t(puxar, ES, null, "atraer", "jalar", "aspirar", "succionar", "vacio aire");
+        Intencao tornado = def("tornado", false, (p, d) -> vento(p, d, 2));
+        t(tornado, PT, null, "tornado", "furacao", "redemoinho", "ciclone", "tufao");
+        t(tornado, EN, null, "tornado", "hurricane", "cyclone", "whirlwind", "twister");
+        t(tornado, ES, null, "tornado", "huracan", "remolino", "ciclon");
+        Intencao gravInv = def("gravidade_invertida", false, (p, d) -> gravidade(p, d, -0.08, "gravidade_invertida"));
+        t(gravInv, PT, null, "gravidade invertida", "inverter gravidade", "gravidade contrario", "cair pra cima", "gravidade negativa");
+        t(gravInv, EN, null, "inverted gravity", "reverse gravity", "invert gravity", "fall up", "negative gravity");
+        t(gravInv, ES, null, "gravedad invertida", "invertir gravedad", "invierte gravedad", "caer hacia arriba", "gravedad negativa");
+
+        // ---------------- Apagamento existencial ----------------
+        Intencao apagar = def("apagar", false, Desejos::apagar);
+        t(apagar, PT, null, "apagar", "apagar existencia", "deletar", "apagamento existencial", "erradicar", "obliterar",
+                "apagar da existencia", "eliminar existencia");
+        t(apagar, EN, null, "erase", "delete", "obliterate", "erase from existence", "remove from existence", "existential erasure");
+        t(apagar, ES, null, "borrar", "borrar existencia", "obliterar", "eliminar existencia", "borrar de la existencia");
+        Intencao restaurar = def("restaurar", false, Desejos::restaurar);
+        t(restaurar, PT, null, "restaurar", "desapagar", "trazer de volta", "ressuscitar", "reviver", "devolver existencia");
+        t(restaurar, EN, null, "restore", "unerase", "bring back", "revive", "resurrect");
+        t(restaurar, ES, null, "restaurar", "revivir", "resucitar", "traer de vuelta");
+
+        // ---------------- Dimensões ----------------
+        Intencao vazio = def("vazio", false, (p, d) -> { if (Dimensoes.ir(p, Dimensoes.VAZIO, false)) ok(p, "bem_vindo_vazio"); });
+        t(vazio, PT, null, "vazio", "vazio absoluto", "limbo", "dimensao vazio");
+        t(vazio, EN, null, "void", "the void", "limbo", "void dimension");
+        t(vazio, ES, null, "vacio", "el vacio", "limbo");
+        Intencao ceuDim = def("ceu_dim", false, (p, d) -> { if (Dimensoes.ir(p, Dimensoes.CEU, false)) ok(p, "bem_vindo_ceu"); });
+        t(ceuDim, PT, null, "reino celestial", "dimensao celestial", "celestial", "ilhas flutuantes");
+        t(ceuDim, EN, null, "sky realm", "celestial realm", "celestial", "floating islands", "sky dimension");
+        t(ceuDim, ES, null, "reino celestial", "dimension celestial", "celestial", "islas flotantes");
+        Intencao ana = def("ana", false, (p, d) -> Dimensoes.moverW(p, 1));
+        t(ana, PT, null, "ana", "w mais", "avancar w", "subir w", "proxima camada");
+        t(ana, EN, null, "ana", "next layer", "w plus");
+        t(ana, ES, null, "ana", "siguiente capa");
+        Intencao kata = def("kata", false, (p, d) -> Dimensoes.moverW(p, -1));
+        t(kata, PT, null, "kata", "w menos", "voltar w", "descer w", "camada anterior");
+        t(kata, EN, null, "kata", "previous layer", "w minus");
+        t(kata, ES, null, "kata", "capa anterior");
+        Intencao quarta = def("quarta", false, Desejos::quartaDimensao);
+        t(quarta, PT, null, "quarta dimensao", "4d", "dimensao w", "eixo w", "w", "camada");
+        t(quarta, EN, null, "fourth dimension", "4d", "w axis", "w", "4th dimension", "layer");
+        t(quarta, ES, null, "cuarta dimension", "4d", "eje w", "w", "capa");
+        Intencao criarDim = def("criar_dim", false, Desejos::criarDimensao);
+        t(criarDim, PT, null, "criar dimensao", "nova dimensao", "criar mundo", "gerar dimensao");
+        t(criarDim, EN, null, "create dimension", "new dimension", "create world", "make dimension");
+        t(criarDim, ES, null, "crear dimension", "nueva dimension", "crear mundo");
+        Intencao destruirDim = def("destruir_dim", false, Desejos::destruirDimensao);
+        t(destruirDim, PT, null, "destruir dimensao", "destruir nether", "destruir end", "destruir mundo", "aniquilar dimensao",
+                "apagar dimensao", "destruir esta dimensao", "destruir vazio", "destruir celestial");
+        t(destruirDim, EN, null, "destroy dimension", "destroy nether", "destroy end", "annihilate dimension", "delete dimension",
+                "destroy this dimension");
+        t(destruirDim, ES, null, "destruir dimension", "destruir nether", "destruir end", "aniquilar dimension", "borrar dimension");
+        Intencao recriarDim = def("recriar_dim", false, Desejos::recriarDimensao);
+        t(recriarDim, PT, null, "recriar dimensao", "recriar nether", "recriar end", "reconstruir dimensao", "restaurar dimensao",
+                "recriar", "restaurar nether", "restaurar end");
+        t(recriarDim, EN, null, "recreate dimension", "rebuild dimension", "restore dimension", "recreate nether", "recreate end");
+        t(recriarDim, ES, null, "recrear dimension", "restaurar dimension", "reconstruir dimension");
+        Intencao confirmar = def("confirmar", false, Desejos::confirmar);
+        t(confirmar, PT, null, "confirmar", "confirmo", "sim destruir", "tenho certeza", "pode destruir");
+        t(confirmar, EN, null, "confirm", "yes destroy", "im sure", "i am sure");
+        t(confirmar, ES, null, "confirmar", "confirmo", "si destruir", "estoy seguro");
+        Intencao limparRegras = def("limpar_regras", false, Desejos::limparRegras);
+        t(limparRegras, PT, null, "limpar regra", "remover regra", "restaurar regra", "regra normal", "apagar regra", "sem regra");
+        t(limparRegras, EN, null, "clear rules", "remove rules", "reset rules", "normal rules");
+        t(limparRegras, ES, null, "limpiar reglas", "quitar reglas", "borrar reglas");
+
         // ---------------- Modos de jogo ----------------
         Intencao criativo = def("criativo", true, (p, d) -> modo(p, d.ligar() ? GameType.CREATIVE : GameType.SURVIVAL));
         t(criativo, PT, null, "criativo", "modo criativo", "gm1");
@@ -575,9 +711,9 @@ public final class Desejos {
         t(sobrev, EN, null, "survival", "survival mode", "survive", "gm0");
         t(sobrev, ES, null, "supervivencia", "modo supervivencia", "sobrevivir");
         Intencao espect = def("espectador", true, (p, d) -> modo(p, d.ligar() ? GameType.SPECTATOR : GameType.SURVIVAL));
-        t(espect, PT, null, "espectador", "modo espectador", "fantasma", "atravessar parede", "noclip", "gm3");
-        t(espect, EN, null, "spectator", "spectator mode", "ghost", "walk through walls", "noclip", "gm3");
-        t(espect, ES, null, "espectador", "modo espectador", "fantasma", "atravesar paredes");
+        t(espect, PT, null, "espectador", "modo espectador", "gm3");
+        t(espect, EN, null, "spectator", "spectator mode", "gm3");
+        t(espect, ES, null, "espectador", "modo espectador");
         Intencao avent = def("aventura", true, (p, d) -> modo(p, d.ligar() ? GameType.ADVENTURE : GameType.SURVIVAL));
         t(avent, PT, null, "aventura", "modo aventura", "gm2");
         t(avent, EN, null, "adventure", "adventure mode", "gm2");
@@ -766,6 +902,10 @@ public final class Desejos {
         t(limparInv, ES, null, "limpiar inventario", "vaciar inventario", "borrar inventario");
 
         // ---------------- Outros ----------------
+        Intencao diag = def("diagnostico", false, Desejos::diagnostico);
+        t(diag, PT, null, "diagnostico", "diagnosticar", "debug", "testar mod", "o que nao funciona", "verificar mod");
+        t(diag, EN, null, "diagnostic", "diagnostics", "debug", "diagnose", "test mod", "check mod");
+        t(diag, ES, null, "diagnostico", "depurar", "probar mod", "revisar mod");
         Intencao status = def("status", false, Desejos::status);
         t(status, PT, null, "status", "meus poderes", "estado", "quem sou eu", "meu status");
         t(status, EN, null, "status", "my powers", "stats", "who am i");
@@ -778,6 +918,10 @@ public final class Desejos {
                 "quit omnipotence", "not omnipotent");
         t(desativar, ES, null, "desactivar omnipotencia", "abdicar", "renunciar", "dejar omnipotencia", "perder poderes",
                 "no omnipotente", "parar omnipotente");
+        Intencao versao = def("versao", false, (p, d) -> ok(p, "versao", Onipotencia.VERSAO));
+        t(versao, PT, null, "versao", "versao mod", "qual versao");
+        t(versao, EN, null, "version", "mod version", "what version");
+        t(versao, ES, null, "version", "version mod", "que version");
         Intencao ajuda = def("ajuda", false, Desejos::ajuda);
         t(ajuda, PT, null, "ajuda", "help", "comando", "lista", "posso fazer", "como funciona", "socorro", "o que posso pedir");
         t(ajuda, EN, null, "help", "commands", "list", "how does it work", "what can i ask");
@@ -1015,6 +1159,11 @@ public final class Desejos {
         }
     }
 
+    private static void semAlvo(ServerPlayer p, Alvos.Resultado r) {
+        if (r.porTipo()) erro(p, "nenhum_perto", r.descricao());
+        else erro(p, "alvo_nenhum");
+    }
+
     private static void atributo(LivingEntity e, Holder<Attribute> attr, double valor) {
         AttributeInstance a = e.getAttribute(attr);
         if (a != null) a.setBaseValue(valor);
@@ -1027,10 +1176,6 @@ public final class Desejos {
         else ok(p, "tamanho", formatar(t));
     }
 
-    private static void gravidade(ServerPlayer p, double g, String chave) {
-        atributo(p, Attributes.GRAVITY, g);
-        ok(p, chave);
-    }
 
     private static void vida(ServerPlayer p, Pedido d) {
         if (!d.ligar()) {
@@ -1073,17 +1218,6 @@ public final class Desejos {
         ok(p, "dano_definido", mao.getHoverName(), formatar(v));
     }
 
-    private static Entity entidadeMirada(ServerPlayer p, double alcance) {
-        Vec3 olho = p.getEyePosition();
-        Vec3 dir = p.getViewVector(1.0F);
-        HitResult bloco = p.level().clip(new ClipContext(olho, olho.add(dir.scale(alcance)),
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-        double limite = bloco.getType() == HitResult.Type.MISS ? alcance : bloco.getLocation().distanceTo(olho);
-        AABB caixa = p.getBoundingBox().expandTowards(dir.scale(limite)).inflate(1.0);
-        EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, olho, olho.add(dir.scale(limite)), caixa,
-                e -> e != p && !e.isSpectator() && e.isPickable(), limite * limite);
-        return hit == null ? null : hit.getEntity();
-    }
 
     private static void hitbox(ServerPlayer p, Pedido d) {
         float m;
@@ -1091,29 +1225,250 @@ public final class Desejos {
         else if (!d.valores().isEmpty()) m = (float) Math.max(0.05, Math.min(d.valores().get(0), 64.0));
         else if (d.tem("diminu", "menor", "pequen", "smaller", "shrink", "decrease", "reduc", "achic")) m = 0.5F;
         else m = 3.0F;
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), true, d.idioma());
+        if (r.vazio()) {
+            erro(p, "hitbox_sem_alvo");
+            return;
+        }
+        for (Entity e : r.alvos()) Poderes.definirHitbox(e, m);
+        if (r.proprio()) ok(p, "hitbox_propria", formatar(m));
+        else if (r.alvos().size() == 1) ok(p, "hitbox_alvo", r.descricao(), formatar(m));
+        else ok(p, "hitbox_varios", r.alvos().size(), formatar(m));
+    }
 
-        boolean mirado = d.tem(" desse ", " dessa ", " deste ", " desta ", " esse ", " essa ", " este ", " esta ",
-                " this ", " that ", " aquele ", " aquela ", " olhando ", " looking ", " ese ", " aquel ", " mirando ");
-        boolean monstros = d.tem("monstr", " mob", "inimig", "enem", "hostil");
-        boolean todos = d.tem(" todos ", " todas ", " tudo ", " all ", " everyone ", " everything ", " todo ");
+    private static void gravidade(ServerPlayer p, Pedido d, double padrao, String chave) {
+        double g = d.valores().isEmpty() ? padrao : Math.max(-1.0, Math.min(1.0, d.valores().get(0)));
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), true, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        for (Entity e : r.alvos()) if (e instanceof LivingEntity vivo) atributo(vivo, Attributes.GRAVITY, g);
+        if (r.proprio()) {
+            ok(p, chave);
+            notas(p, false, true);
+        } else ok(p, "gravidade_alvos", r.alvos().size(), formatar(g));
+    }
 
-        if (mirado) {
-            Entity alvo = entidadeMirada(p, 128.0);
-            if (alvo == null) {
-                erro(p, "hitbox_sem_alvo");
+    private static void atravessar(ServerPlayer p, Pedido d) {
+        ModAttachments.set(p, ModAttachments.get(p).comAtravessar(d.ligar()));
+        Poderes.sincronizarCliente(p);
+        ok(p, d.ligar() ? "atravessar_on" : "atravessar_off");
+    }
+
+    private static void resistencia(ServerPlayer p, Pedido d) {
+        double v = (!d.ligar() || d.tem(" normal ")) ? 1.0 : Math.max(1.0, d.valor(10));
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), true, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        for (Entity e : r.alvos()) Poderes.definirResistencia(e, v);
+        if (v <= 1.0) ok(p, "resistencia_normal");
+        else if (r.proprio()) {
+            ok(p, "resistencia_propria", formatar(v));
+            notas(p, true, false);
+        }
+        else ok(p, "resistencia_alvos", r.alvos().size(), formatar(v));
+    }
+
+    private static boolean protegido(ServerPlayer p, Entity e) {
+        if (e instanceof ServerPlayer outro && ModAttachments.get(outro).onipotente()) {
+            erro(p, "alvo_onipotente", outro.getDisplayName());
+            return true;
+        }
+        return false;
+    }
+
+    private static void alma(ServerPlayer p, Pedido d) {
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), false, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        int n = 0;
+        for (Entity e : r.alvos()) {
+            if (e == p || protegido(p, e)) continue;
+            if (d.ligar()) Maldicoes.removerAlma(e);
+            else Maldicoes.devolverAlma(e);
+            n++;
+        }
+        if (n > 0) ok(p, d.ligar() ? "alma_removida" : "alma_devolvida", n);
+    }
+
+    private static void ar(ServerPlayer p, Pedido d) {
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), false, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        int n = 0;
+        for (Entity e : r.alvos()) {
+            if (e == p || protegido(p, e)) continue;
+            if (d.ligar()) Maldicoes.removerAr(e);
+            else Maldicoes.devolverAr(e);
+            n++;
+        }
+        if (n > 0) ok(p, d.ligar() ? "ar_removido" : "ar_devolvido", n);
+    }
+
+    /** modo 0 = empurrar, 1 = puxar, 2 = tornado */
+    private static void vento(ServerPlayer p, Pedido d, int modo) {
+        ServerLevel level = p.serverLevel();
+        double raio = Math.max(2, Math.min(d.numero(16), 64));
+        List<Entity> alvos = level.getEntities(p, p.getBoundingBox().inflate(raio),
+                e -> !(e instanceof Player outro && ModAttachments.get(outro).onipotente()));
+        for (Entity e : alvos) {
+            Vec3 dir = e.position().subtract(p.position());
+            Vec3 horizontal = new Vec3(dir.x, 0, dir.z);
+            Vec3 n = horizontal.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : horizontal.normalize();
+            Vec3 impulso = switch (modo) {
+                case 0 -> n.scale(3.0).add(0, 0.6, 0);
+                case 1 -> n.scale(-2.0).add(0, 0.25, 0);
+                default -> new Vec3(-n.z, 0, n.x).scale(1.2).add(0, 2.2, 0);
+            };
+            e.setDeltaMovement(impulso);
+            e.hurtMarked = true;
+        }
+        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 120, raio / 3, 1.5, raio / 3, 0.3);
+        level.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 2.0F, modo == 1 ? 0.6F : 1.0F);
+        ok(p, modo == 0 ? "vento_ok" : modo == 1 ? "puxar_ok" : "tornado_ok", alvos.size());
+    }
+
+    private static void apagar(ServerPlayer p, Pedido d) {
+        ServerLevel level = p.serverLevel();
+        // 1) jogador pelo nome
+        List<ServerPlayer> citados = Alvos.jogadoresCitados(p, d.texto());
+        citados.remove(p);
+        if (!citados.isEmpty()) {
+            for (ServerPlayer alvo : citados) {
+                if (protegido(p, alvo)) continue;
+                Existencia.apagarJogador(p, alvo);
+                ok(p, "jogador_apagado", alvo.getDisplayName());
+            }
+            return;
+        }
+        // 2) um tipo de criatura pelo nome: "apague os slimes", "apague os zumbis ao meu redor", "apague esse porco"
+        Alvos.Citado citado = Alvos.tipoCitado(d.texto(), d.idioma());
+        if (citado != null) {
+            EntityType<?> tipo = citado.tipo();
+            boolean perto = d.tem(" redor ", " perto ", " proxim", " em volta ", " around ", " near", " close ", " cerca ",
+                    " alrededor ", " raio ", " radius ", " aqui ", " here ");
+            boolean especie = !perto && (citado.plural() || d.tem(" todos ", " todas ", " all ", " every ", " especie",
+                    " species", " raca ", " race ", " tipo ", " type ", " extin", " nunca ", " never ", " para sempre ",
+                    " forever ", " siempre ", " existencia ", " existence "));
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(tipo).toString();
+            if (perto) apagarPerto(p, new String[]{"#apagar_perto", id, String.valueOf(d.numero(32))});
+            else if (especie) apagarEspecie(p, new String[]{"#apagar_especie", id});
+            else apagarUm(p, new String[]{"#apagar_um", id});
+            return;
+        }
+        boolean querMob = d.tem(" mob", " criatura", " bicho", " entidade", " monstro", " animal", " creature", " entity",
+                " monster", " bestia", " ser ");
+        // 3) uma área inteira (de blocos)
+        if (!querMob && d.tem(" raio ", " radius ", " area ", " ao redor ", " around ", " alrededor ", " em volta ")) {
+            ok(p, "esfera_apagada", Existencia.apagarEsfera(level, p.blockPosition(), d.numero(5)));
+            return;
+        }
+        // 4) uma dimensão
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, d.texto());
+        if (dim != null && d.tem(" dimens", " nether ", " end ")) {
+            Dimensoes.pedirDestruicao(p, dim);
+            return;
+        }
+        // 5) o que você está olhando: criatura ou bloco
+        boolean querBloco = !querMob && d.tem(" bloco ", " block ", " bloque ");
+        Entity alvo = querBloco ? null : (querMob ? Alvos.entidadeNaMira(p, 128.0) : Alvos.entidadeMirada(p, 128.0));
+        if (alvo != null) {
+            if (protegido(p, alvo)) return;
+            if (alvo instanceof ServerPlayer outro) {
+                Existencia.apagarJogador(p, outro);
+                ok(p, "jogador_apagado", outro.getDisplayName());
                 return;
             }
-            Poderes.definirHitbox(alvo, m);
-            ok(p, "hitbox_alvo", alvo.getDisplayName(), formatar(m));
-        } else if (monstros || todos) {
-            List<LivingEntity> alvos = p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(64.0),
-                    e -> e != p && e.isAlive() && (!monstros || e instanceof Enemy) && !(e instanceof Player));
-            for (LivingEntity e : alvos) Poderes.definirHitbox(e, m);
-            ok(p, "hitbox_varios", alvos.size(), formatar(m));
-        } else {
-            Poderes.definirHitbox(p, m);
-            ok(p, "hitbox_propria", formatar(m));
+            Component nome = alvo.getDisplayName();
+            Existencia.apagarEntidade(alvo);
+            ok(p, "entidade_apagada", nome);
+            return;
         }
+        if (querMob) {
+            erro(p, "alvo_nenhum");
+            return;
+        }
+        HitResult hit = p.pick(128.0, 0.0F, false);
+        if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) {
+            Component nome = level.getBlockState(b.getBlockPos()).getBlock().getName();
+            Existencia.apagarBloco(level, b.getBlockPos());
+            ok(p, "bloco_apagado", nome);
+            return;
+        }
+        erro(p, "apagar_como");
+    }
+
+    private static void restaurar(ServerPlayer p, Pedido d) {
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        String nome = Existencia.restaurarJogador(server, d.texto());
+        if (nome != null) {
+            ok(p, "jogador_restaurado", nome);
+            return;
+        }
+        Alvos.Citado citado = Alvos.tipoCitado(d.texto(), d.idioma());
+        if (citado != null) {
+            restaurarEspecie(p, new String[]{"#restaurar_especie", BuiltInRegistries.ENTITY_TYPE.getKey(citado.tipo()).toString()});
+            return;
+        }
+        if (d.tem(" tudo ", " todos ", " everything ", " all ", " todo ")) {
+            ok(p, "restaurado_tudo", Existencia.restaurarTodos(server));
+            return;
+        }
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, d.texto());
+        if (dim != null) {
+            Dimensoes.recriar(p, dim);
+            return;
+        }
+        erro(p, "restaurar_como");
+    }
+
+    private static void quartaDimensao(ServerPlayer p, Pedido d) {
+        if (!d.valores().isEmpty() && d.tem(" w ", " camada", " layer", " capa", " eixo", " axis", " eje")
+                && !d.tem(" 4 dimens", " 4a dimens", " dimensao 4", " dimension 4", " 4th")) {
+            Dimensoes.irW(p, d.numero(0));
+            return;
+        }
+        responder(p, msg("quarta_info", Dimensoes.W_MIN, Dimensoes.W_MAX).withStyle(ChatFormatting.LIGHT_PURPLE));
+        Integer w = Dimensoes.wDe(p.level().dimension());
+        if (w == null || w == 0) Dimensoes.moverW(p, 1);
+    }
+
+    private static void criarDimensao(ServerPlayer p, Pedido d) {
+        if (d.tem("vazi", "void", "vaci", " nada ", " nothing ")) Dimensoes.criar(p, "vazio", 64);
+        else erro(p, "criar_dim_como");
+    }
+
+    private static void destruirDimensao(ServerPlayer p, Pedido d) {
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, d.texto());
+        if (dim == null) erro(p, "qual_dimensao");
+        else Dimensoes.pedirDestruicao(p, dim);
+    }
+
+    private static void recriarDimensao(ServerPlayer p, Pedido d) {
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, d.texto());
+        if (dim == null) erro(p, "qual_dimensao");
+        else Dimensoes.recriar(p, dim);
+    }
+
+    private static void confirmar(ServerPlayer p, Pedido d) {
+        if (!Dimensoes.confirmar(p)) erro(p, "nada_confirmar");
+    }
+
+    private static void limparRegras(ServerPlayer p, Pedido d) {
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, d.texto());
+        if (dim == null) dim = p.level().dimension();
+        if (Dimensoes.limparRegras(server, dim)) ok(p, "regras_limpas", Dimensoes.nome(server, dim));
+        else erro(p, "sem_regras", Dimensoes.nome(server, dim));
     }
 
     private static void modo(ServerPlayer p, GameType tipo) {
@@ -1219,6 +1574,10 @@ public final class Desejos {
     }
 
     private static void viajar(ServerPlayer p, ServerLevel destino, BlockPos pos, String chave) {
+        if (Dimensoes.destruida(p.getServer(), destino.dimension())) {
+            erro(p, "dim_destruida_bloqueada", Dimensoes.nome(p.getServer(), destino.dimension()));
+            return;
+        }
         efeitoTeleporte(p);
         p.teleportTo(destino, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, p.getYRot(), p.getXRot());
         p.resetFallDistance();
@@ -1439,9 +1798,48 @@ public final class Desejos {
 
     // ---------------- Estado ----------------
 
+    /** Mostra o que está funcionando por baixo dos panos, para achar problemas. */
+    private static void diagnostico(ServerPlayer p, Pedido d) {
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        responder(p, msg("diag_titulo", Onipotencia.VERSAO).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+
+        List<ResourceKey<Level>> dims = new ArrayList<>(List.of(Dimensoes.VAZIO, Dimensoes.CEU));
+        for (int w = Dimensoes.W_MIN; w <= Dimensoes.W_MAX; w++) if (w != 0) dims.add(Dimensoes.chaveW(w));
+        for (int i = 1; i <= Dimensoes.VAGAS; i++) dims.add(Dimensoes.chaveVaga(i));
+        List<String> faltam = new ArrayList<>();
+        for (ResourceKey<Level> k : dims) if (server.getLevel(k) == null) faltam.add(k.location().getPath());
+        ChatFormatting corDim = faltam.isEmpty() ? ChatFormatting.GREEN : ChatFormatting.RED;
+        responder(p, msg("diag_dimensoes", dims.size() - faltam.size(), dims.size()).withStyle(corDim));
+        if (!faltam.isEmpty()) responder(p, msg("diag_dim_faltam", String.join(", ", faltam)).withStyle(ChatFormatting.RED));
+
+        double limite = Attributes.ATTACK_DAMAGE.value() instanceof RangedAttribute r ? r.getMaxValue() : -1;
+        if (limite > 2048) responder(p, msg("diag_limite_ok").withStyle(ChatFormatting.GREEN));
+        else responder(p, msg("diag_limite_preso", formatar(limite)).withStyle(ChatFormatting.YELLOW));
+
+        double danoItem = Poderes.lerDano(p.getMainHandItem());
+        responder(p, msg("diag_dano", formatar(p.getAttributeValue(Attributes.ATTACK_DAMAGE)),
+                danoItem < 0 ? "-" : formatar(danoItem)).withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_resistencia", formatar(Poderes.resistencia(p))).withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_gravidade", formatar(p.getAttributeValue(Attributes.GRAVITY))).withStyle(ChatFormatting.GRAY));
+        Integer w = Dimensoes.wDe(p.level().dimension());
+        responder(p, msg("diag_w", w == null ? "-" : String.valueOf(w), p.level().dimension().location().toString())
+                .withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_tempo", msg(TempoParado.parado() ? "sim" : "nao")).withStyle(ChatFormatting.GRAY));
+        notas(p, true, true);
+    }
+
+    /** Avisos de coisas que escondem o efeito de um poder (criativo, invencível, voando). */
+    private static void notas(ServerPlayer p, boolean dano, boolean gravidade) {
+        if (dano && p.isCreative()) responder(p, msg("nota_criativo").withStyle(ChatFormatting.YELLOW));
+        else if (dano && OnipotenciaEvents.imortal(p)) responder(p, msg("nota_invencivel").withStyle(ChatFormatting.YELLOW));
+        if (gravidade && p.getAbilities().flying) responder(p, msg("nota_voando").withStyle(ChatFormatting.YELLOW));
+    }
+
     private static void status(ServerPlayer p, Pedido d) {
         EstadoOnipotente e = ModAttachments.get(p);
-        responder(p, msg("status_titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        responder(p, msg("status_titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.literal("  v" + Onipotencia.VERSAO).withStyle(ChatFormatting.DARK_GRAY)));
         linha(p, "status_onipotente", msg(e.onipotente() ? "sim" : "nao"));
         linha(p, "status_voo", msg(e.voo() ? "ligado" : "desligado"));
         linha(p, "status_imortal", msg(e.intocavel() ? "sim" : "nao"));
@@ -1450,6 +1848,10 @@ public final class Desejos {
         AttributeInstance escala = p.getAttribute(Attributes.SCALE);
         linha(p, "status_tamanho", Component.literal((escala == null ? "1" : formatar(escala.getBaseValue())) + "x"));
         linha(p, "status_hitbox", Component.literal(formatar(Poderes.hitboxSalva(p)) + "x"));
+        linha(p, "status_resistencia", Component.literal("÷" + formatar(Poderes.resistencia(p))));
+        linha(p, "status_atravessar", msg(e.atravessar() ? "ligado" : "desligado"));
+        Integer w = Dimensoes.wDe(p.level().dimension());
+        if (w != null) linha(p, "status_w", Component.literal(String.valueOf(w)));
         linha(p, "status_tempo", msg(TempoParado.parado() ? "parado" : "correndo"));
     }
 
@@ -1472,6 +1874,8 @@ public final class Desejos {
         Poderes.vidaNormal(p);
         Poderes.definirAlcance(p, 0);
         Poderes.definirHitbox(p, 1.0F);
+        Poderes.definirResistencia(p, 1.0);
+        Poderes.sincronizarCliente(p);
         p.removeAllEffects();
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             if (p.getInventory().getItem(i).is(ModItems.INFINITO.get())) {
@@ -1482,8 +1886,8 @@ public final class Desejos {
     }
 
     private static final String[] TOPICOS_AJUDA = {
-            "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "tempo", "mundo",
-            "regras", "destruicao", "viagem", "comandos", "varios", "outros"};
+            "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
+            "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -1509,6 +1913,13 @@ public final class Desejos {
             case "#chuva" -> chuvaItem(p, a);
             case "#chuvamob" -> chuvaMob(p, a);
             case "#bloco" -> colocarBloco(p, a);
+            case "#apagar_especie" -> apagarEspecie(p, a);
+            case "#apagar_um" -> apagarUm(p, a);
+            case "#apagar_perto" -> apagarPerto(p, a);
+            case "#apagar_bloco" -> apagarTipoBloco(p, a);
+            case "#restaurar_especie" -> restaurarEspecie(p, a);
+            case "#criar_dim" -> Dimensoes.criar(p, a.length > 1 ? a[1] : "vazio", inteiro(a, 2, 64));
+            case "#regra" -> regra(p, a);
             default -> erro(p, "desconhecido");
         }
     }
@@ -1641,6 +2052,79 @@ public final class Desejos {
             tipo.get().spawn(level, pos, MobSpawnType.COMMAND);
         }
         ok(p, "chova", tipo.get().getDescription());
+    }
+
+    private static Block blocoPorId(String id) {
+        Item item = itemPorId(id);
+        if (item instanceof BlockItem bi) return bi.getBlock();
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl != null && BuiltInRegistries.BLOCK.containsKey(rl)) return BuiltInRegistries.BLOCK.get(rl);
+        return null;
+    }
+
+    private static void apagarEspecie(ServerPlayer p, String[] a) {
+        Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
+        if (tipo.isEmpty() || tipo.get() == EntityType.PLAYER) { erro(p, "criatura_desconhecida"); return; }
+        int n = Existencia.apagarEspecie(p, tipo.get());
+        ok(p, "especie_apagada", tipo.get().getDescription(), n);
+    }
+
+    private static void apagarUm(ServerPlayer p, String[] a) {
+        Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
+        if (tipo.isEmpty()) { erro(p, "criatura_desconhecida"); return; }
+        Entity alvo = Alvos.umDoTipo(p, tipo.get(), 128.0);
+        if (alvo == null) { erro(p, "nenhum_perto", tipo.get().getDescription()); return; }
+        Component nome = alvo.getDisplayName();
+        Existencia.apagarEntidade(alvo);
+        ok(p, "entidade_apagada", nome);
+    }
+
+    private static void apagarPerto(ServerPlayer p, String[] a) {
+        Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
+        if (tipo.isEmpty() || tipo.get() == EntityType.PLAYER) { erro(p, "criatura_desconhecida"); return; }
+        double raio = Math.max(1, Math.min(inteiro(a, 2, 32), 256));
+        List<Entity> perto = p.serverLevel().getEntities((Entity) null, p.getBoundingBox().inflate(raio), x -> x.getType() == tipo.get());
+        for (Entity e : perto) Existencia.apagarEntidade(e);
+        if (perto.isEmpty()) erro(p, "nenhum_perto", tipo.get().getDescription());
+        else ok(p, "apagados_perto", perto.size(), tipo.get().getDescription());
+    }
+
+    private static void apagarTipoBloco(ServerPlayer p, String[] a) {
+        Block bloco = a.length > 1 ? blocoPorId(a[1]) : null;
+        if (bloco == null) { erro(p, "nao_e_bloco"); return; }
+        int n = Existencia.apagarTipoDeBloco(p.serverLevel(), p.blockPosition(), bloco, inteiro(a, 2, 16));
+        ok(p, "blocos_apagados", n, bloco.getName());
+    }
+
+    private static void restaurarEspecie(ServerPlayer p, String[] a) {
+        Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
+        MinecraftServer server = p.getServer();
+        if (tipo.isEmpty() || server == null) { erro(p, "criatura_desconhecida"); return; }
+        if (Existencia.restaurarEspecie(server, tipo.get())) ok(p, "especie_restaurada", tipo.get().getDescription());
+        else erro(p, "especie_nao_apagada", tipo.get().getDescription());
+    }
+
+    /** #regra <de|base> <para> <texto original> */
+    private static void regra(ServerPlayer p, String[] a) {
+        MinecraftServer server = p.getServer();
+        if (server == null || a.length < 3) return;
+        String texto = a.length > 3 ? String.join(" ", Arrays.copyOfRange(a, 3, a.length)) : "";
+        ResourceKey<Level> dim = Dimensoes.doTexto(p, texto);
+        if (dim == null) dim = p.level().dimension();
+        String de = a[1].equals("base") ? "base" : idDeBloco(a[1]);
+        String para = idDeBloco(a[2]);
+        if (de == null || para == null) { erro(p, "nao_e_bloco"); return; }
+        int n = Dimensoes.adicionarRegra(p, dim, de, para);
+        if (n == 0) { erro(p, "regra_falhou"); return; }
+        Block bPara = Dimensoes.bloco(para);
+        Component nomeDe = de.equals("base") ? msg("terreno") : Dimensoes.bloco(de).getName();
+        ok(p, "regra_ok", nomeDe, bPara == null ? Component.literal(para) : bPara.getName(), Dimensoes.nome(server, dim));
+    }
+
+    private static String idDeBloco(String id) {
+        if (id.equals("minecraft:air") || id.equals("minecraft:water") || id.equals("minecraft:lava")) return id;
+        Block b = blocoPorId(id);
+        return b == null ? null : BuiltInRegistries.BLOCK.getKey(b).toString();
     }
 
     private static void colocarBloco(ServerPlayer p, String[] a) {
