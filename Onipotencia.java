@@ -1,0 +1,90 @@
+package com.onipotencia;
+
+import com.onipotencia.client.ClientHooks;
+import com.onipotencia.client.ClientSetup;
+import com.onipotencia.item.InfinitoItem;
+import com.onipotencia.network.AbrirTelaPayload;
+import com.onipotencia.network.AtacarPayload;
+import com.onipotencia.network.DesejoPayload;
+import com.onipotencia.network.HitboxPayload;
+import com.onipotencia.network.PedirTelaPayload;
+import com.onipotencia.network.RespostaPayload;
+import com.onipotencia.network.SincPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+@Mod(Onipotencia.MODID)
+public class Onipotencia {
+    public static final String MODID = "onipotencia";
+
+    public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
+        ModItems.ITEMS.register(modEventBus);
+        ModCreativeTabs.TABS.register(modEventBus);
+        ModAttachments.ATTACHMENTS.register(modEventBus);
+        modEventBus.addListener(Onipotencia::registrarPacotes);
+
+        // Eventos do jogo
+        NeoForge.EVENT_BUS.register(OnipotenciaEvents.class);
+        NeoForge.EVENT_BUS.register(TempoParado.class);
+        NeoForge.EVENT_BUS.register(Maldicoes.class);
+        NeoForge.EVENT_BUS.register(Existencia.class);
+        NeoForge.EVENT_BUS.register(Dimensoes.class);
+
+        // Tira o limite de 2048 do dano (e de armadura)
+        Limites.elevar();
+
+        // Só no cliente: tecla do Infinito, alcance longo, tela roxa do tempo parado, descrição do dano
+        if (FMLEnvironment.dist.isClient()) {
+            ClientSetup.init(modEventBus);
+        }
+    }
+
+    private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("4");
+
+        // ---- Cliente -> servidor ----
+        registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) {
+                        Desejos.processar(sp, payload.texto(), payload.idioma());
+                    }
+                }));
+
+        registrar.playToServer(PedirTelaPayload.TYPE, PedirTelaPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) {
+                        InfinitoItem.tentarAbrir(sp);
+                    }
+                }));
+
+        registrar.playToServer(AtacarPayload.TYPE, AtacarPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (!(ctx.player() instanceof ServerPlayer sp)) return;
+                    EstadoOnipotente e = ModAttachments.get(sp);
+                    if (!e.onipotente() || e.alcance() <= 0) return;
+                    Entity alvo = sp.serverLevel().getEntity(payload.entidade());
+                    if (alvo == null || alvo == sp || !alvo.isAlive()) return;
+                    if (sp.distanceTo(alvo) > e.alcance() + 8.0) return;
+                    sp.attack(alvo);
+                    sp.swing(InteractionHand.MAIN_HAND, true);
+                }));
+
+        // ---- Servidor -> cliente (só executam no cliente) ----
+        registrar.playToClient(AbrirTelaPayload.TYPE, AbrirTelaPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> ClientHooks.abrirTela()));
+        registrar.playToClient(RespostaPayload.TYPE, RespostaPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> ClientHooks.receber(payload.mensagem())));
+        registrar.playToClient(SincPayload.TYPE, SincPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> ClientHooks.sincronizar(payload.alcance(), payload.atravessar())));
+        registrar.playToClient(HitboxPayload.TYPE, HitboxPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> ClientHooks.definirHitbox(payload.entidade(), payload.multiplicador())));
+    }
+}

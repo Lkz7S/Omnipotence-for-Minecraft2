@@ -70,7 +70,55 @@ Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infini
 - **Dano do item na mão:** "mude o dano dessa espada para infinito", "dano 1e100", "dano normal". Também dá pra pedir já pronto: "espada de netherite com dano infinito". (O Minecraft trava o dano em 2048; o mod ultrapassa isso.)
 - **Vida:** "vida infinita", "aumente minha vida para 1000000", "vida normal". Acima de 512 corações (limite do jogo), o resto vira **vida extra** que absorve o dano primeiro e se regenera. Vida infinita = nada te mata.
 - **Alcance para bater:** "alcance 1000", "aumente meu reach para 500 blocos", "alcance infinito", "alcance normal". Acima de 64 blocos o mod faz o ataque por você (até onde você enxerga).
-- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox normal". Muda só a caixa de colisão, não a aparência (para mudar a aparência use `gigante`/`pequeno`).
+- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox do Steve 4", "hitbox normal". Muda só a caixa de colisão: nem a aparência nem a câmera mudam.
+
+### ⚔ Sem limite de dano (nem de armadura)
+O mod tira o limite de 2048 do dano de ataque (e de armadura/resistência da armadura), como mods tipo AttributeFix.
+"dano 1e100" ou "dano infinito" vale de verdade, e a descrição do item mostra o valor real.
+
+### 🛡 Resistência com qualquer número
+"resistência 1000" = você recebe 1/1000 do dano. "resistência infinita" = nenhum dano. "resistência normal" desliga.
+Também em outros: "resistência desse mob 50", "resistência dos monstros 10".
+
+### 👻 Atravessar paredes
+"atravessar paredes" / "walk through walls" / "atravesar paredes": ande contra uma parede e passe por ela.
+Pule contra o teto para subir; agache olhando para baixo para descer pelo chão. Ninguém consegue te prender.
+
+### ☠ Remover a alma
+"remover a alma desse mob", "remover a alma do Steve", "remover a alma dos monstros".
+A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e toma dano que **dobra a cada segundo** (1, 2, 4, 8, 16...). "devolver a alma" desfaz.
+
+### 🌬 Ar e gravidade
+- "tirar o ar de todos" / "tirar o ar desse mob": sufocam em qualquer lugar. "devolver o ar" desfaz.
+- "vento" (empurra tudo), "puxar" (atrai tudo), "tornado" (joga tudo pro alto).
+- "gravidade 0.5", "gravidade invertida" (cai para cima!), "sem gravidade dos monstros", "gravidade desse mob 1".
+
+### 🕳 Apagamento existencial
+- **Jogador:** "apagar Steve". Ele some e vira um espírito preso no Limbo (Vazio Absoluto), sem poder renascer nem interagir, mesmo se sair e voltar, até você dizer "restaurar Steve".
+- **Uma criatura:** "apagar esse mob" (o que você olha) ou "apagar o zumbi" (o mais perto). Some sem morrer nem dropar nada.
+- **Espécie inteira:** "apagar os zumbis" / "apagar todos os zumbis". Todos somem e **nunca mais nascem** (nem natural, nem ovo, nem spawner, nem comando). "restaurar zumbis" traz de volta.
+- **Blocos:** "apagar esse bloco", "apagar pedra" (toda pedra num raio de 16), "apagar tudo num raio de 10".
+- "restaurar tudo" desfaz todos os apagamentos.
+
+### 🌌 Manipulação de dimensões
+- **Viajar:** "vazio" (Vazio Absoluto), "reino celestial" (ilhas flutuantes), além de nether, end e mundo normal.
+- **Criar:** "criar uma dimensão de ouro", "criar dimensão de água 100" (100 blocos de altura), "criar dimensão vazia". Até 5 dimensões criadas ao mesmo tempo; o terreno vai se formando à sua volta.
+- **Reescrever como uma dimensão é feita:** "trocar netherrack por gelo no nether", "transformar o end em ouro", "trocar pedra por ar no overworld". Vale para o terreno que já existe **e** para o que ainda vai ser gerado. "limpar regras do nether" para de aplicar.
+- **Destruir:** "destruir o nether" (pede "confirmar"). Todo mundo lá é expulso, ninguém entra mais, e os arquivos dela são **apagados de verdade** quando o servidor desligar. "recriar o nether" a traz de volta, nova em folha. O mundo normal não pode ser destruído.
+
+### 🧊 A 4ª dimensão espacial
+O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo normal é W=0). Mover-se em W leva você para a **mesma posição** em outra "fatia" do mundo:
+| W | Como é |
+|---|---|
+| +3 | ilhas de pedra do End com a natureza do mundo normal |
+| +2 | o mundo se desfaz em ilhas flutuantes |
+| +1 | o mesmo lugar, com montanhas exageradas |
+| 0 | o mundo normal |
+| -1 | biomas gigantes |
+| -2 | tudo é caverna |
+| -3 | terreno do Nether sob o céu do mundo normal |
+
+**Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão". A tela mostra "4D · W = n".
 
 ### Imortalidade absoluta
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
@@ -140,6 +188,12 @@ src/main/java/com/onipotencia/
   EstadoOnipotente.java     o que fica salvo no jogador (onipotente, voo, imortal, vida extra, alcance)
   Poderes.java              dano, vida, alcance e hitbox sem limite
   TempoParado.java          parar o tempo (congelamento, jogadores presos, dano guardado)
+  Limites.java              tira o limite de 2048 do dano
+  Alvos.java                descobre em quem o poder age (você, mob olhado, monstros, todos, jogador pelo nome)
+  Maldicoes.java            remover a alma e o ar
+  Existencia.java           apagamento existencial (jogadores, espécies, blocos)
+  Dimensoes.java            criar/destruir/reescrever dimensões e a 4ª dimensão
+  MundoOnipotente.java      o que fica salvo no mundo (apagados, dimensões, regras)
   ModAttachments.java       salva esse estado (sobrevive à morte)
   ModItems.java             registro dos itens
   ModCreativeTabs.java      aba do criativo
@@ -159,4 +213,5 @@ src/main/resources/
   assets/onipotencia/lang/           traduções (português, inglês e espanhol)
   assets/onipotencia/textures/item/  texturas 16x16
   data/onipotencia/recipe/           receitas
+  data/onipotencia/dimension/        dimensões do mod (vazio, celestial, camadas W, vagas)
 ```
