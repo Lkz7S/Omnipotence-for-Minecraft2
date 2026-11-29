@@ -1,0 +1,19 @@
+{
+  "ambientocclusion": false,
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "onipotencia:block/portal",
+    "portal": "onipotencia:block/portal"
+  },
+  "elements": [
+    {
+      "from": [6, 0, 0],
+      "to": [10, 16, 16],
+      "shade": false,
+      "faces": {
+        "east": { "uv": [0, 0, 16, 16], "texture": "#portal", "tintindex": 0 },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#portal", "tintindex": 0 }
+      }
+    }
+  ]
+}

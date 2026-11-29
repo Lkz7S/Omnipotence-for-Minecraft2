@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "onipotencia:block/portal_x" },
+    "axis=z": { "model": "onipotencia:block/portal_z" }
+  }
+}
