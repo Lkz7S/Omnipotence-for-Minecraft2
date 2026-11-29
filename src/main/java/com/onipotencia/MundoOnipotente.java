@@ -34,6 +34,11 @@ public class MundoOnipotente extends SavedData {
     public final Map<String, Map<String, String>> regras = new HashMap<>();
     /** número da vaga (1 a 5) -> dimensão criada */
     public final Map<Integer, Criada> criadas = new LinkedHashMap<>();
+    /** espécie (id) -> comportamento (PACIFICO, HOSTIL, NEUTRO) */
+    public final Map<String, String> comportamentos = new HashMap<>();
+    /** portais abertos pelo Onipotente */
+    public final Map<Integer, Portais.Portal> portais = new LinkedHashMap<>();
+    public int proximoPortal = 1;
 
     private static MundoOnipotente atual;
 
@@ -76,6 +81,13 @@ public class MundoOnipotente extends SavedData {
             tagCriadas.put(String.valueOf(e.getKey()), c);
         }
         tag.put("criadas", tagCriadas);
+        CompoundTag tagComp = new CompoundTag();
+        for (Map.Entry<String, String> e : comportamentos.entrySet()) tagComp.putString(e.getKey(), e.getValue());
+        tag.put("comportamentos", tagComp);
+        ListTag tagPortais = new ListTag();
+        for (Portais.Portal pt : portais.values()) tagPortais.add(pt.salvar());
+        tag.put("portais", tagPortais);
+        tag.putInt("proximo_portal", proximoPortal);
         return tag;
     }
 
@@ -102,6 +114,15 @@ public class MundoOnipotente extends SavedData {
                 m.criadas.put(Integer.parseInt(k), new Criada(c.getString("bloco"), c.getInt("altura")));
             } catch (NumberFormatException ignored) {}
         }
+        CompoundTag tagComp = tag.getCompound("comportamentos");
+        for (String k : tagComp.getAllKeys()) m.comportamentos.put(k, tagComp.getString(k));
+        ListTag tagPortais = tag.getList("portais", Tag.TAG_COMPOUND);
+        for (int i = 0; i < tagPortais.size(); i++) {
+            Portais.Portal pt = Portais.Portal.carregar(tagPortais.getCompound(i));
+            if (pt != null) m.portais.put(pt.id(), pt);
+        }
+        m.proximoPortal = Math.max(1, tag.getInt("proximo_portal"));
+        for (int id : m.portais.keySet()) m.proximoPortal = Math.max(m.proximoPortal, id + 1);
         return m;
     }
 

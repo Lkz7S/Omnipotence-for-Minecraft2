@@ -7,14 +7,15 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** Servidor -> cliente: poderes que o cliente precisa saber (alcance de ataque e atravessar paredes). */
-public record SincPayload(double alcance, boolean atravessar) implements CustomPacketPayload {
+/** Servidor -> cliente: poderes que o cliente precisa saber (alcance de ataque, atravessar paredes e destruição). */
+public record SincPayload(double alcance, boolean atravessar, double destruicao) implements CustomPacketPayload {
     public static final Type<SincPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, "sinc"));
 
     public static final StreamCodec<ByteBuf, SincPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, SincPayload::alcance,
             ByteBufCodecs.BOOL, SincPayload::atravessar,
+            ByteBufCodecs.DOUBLE, SincPayload::destruicao,
             SincPayload::new);
 
     @Override

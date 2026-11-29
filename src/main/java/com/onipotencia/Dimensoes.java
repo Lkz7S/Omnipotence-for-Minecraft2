@@ -296,7 +296,7 @@ public final class Dimensoes {
     }
 
     /** Forma o terreno em volta do spawn da vaga na hora (o resto se forma aos poucos). */
-    private static void prepararVaga(ServerLevel level, int vaga) {
+    static void prepararVaga(ServerLevel level, int vaga) {
         for (int cx = -1; cx <= 1; cx++) {
             for (int cz = -1; cz <= 1; cz++) {
                 LevelChunk c = level.getChunk(cx, cz);

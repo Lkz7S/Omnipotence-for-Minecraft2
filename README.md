@@ -72,7 +72,7 @@ Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infini
 - **Dano do item na mão:** "mude o dano dessa espada para infinito", "dano 1e100", "dano normal". Também dá pra pedir já pronto: "espada de netherite com dano infinito". (O Minecraft trava o dano em 2048; o mod ultrapassa isso.)
 - **Vida:** "vida infinita", "aumente minha vida para 1000000", "vida normal". Acima de 512 corações (limite do jogo), o resto vira **vida extra** que absorve o dano primeiro e se regenera. Vida infinita = nada te mata.
 - **Alcance para bater:** "alcance 1000", "aumente meu reach para 500 blocos", "alcance infinito", "alcance normal". Acima de 64 blocos o mod faz o ataque por você (até onde você enxerga).
-- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox do Steve 4", "hitbox normal". Muda só a caixa de colisão: nem a aparência nem a câmera mudam.
+- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox do Steve 4", "hitbox normal". Muda só a caixa de colisão: nem a aparência nem a câmera mudam. Cliente e servidor conferem a hitbox o tempo todo (sem "puxão para trás"), e **hitbox pequena é difícil de acertar**: com hitbox 0.5 três de cada quatro ataques erram; com 0.2, quase todos.
 
 ### ⚔ Sem limite de dano (nem de armadura)
 O mod tira o limite de 2048 do dano de ataque (e de armadura/resistência da armadura), como mods tipo AttributeFix.
@@ -127,6 +127,40 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 
 **Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão", "ir para a 4ª dimensão". A tela mostra "4D · W = n".
 
+### 🐑 Comportamento das criaturas
+- "deixe esse creeper pacífico": não ataca ninguém, não explode, não causa dano.
+- "deixe as ovelhas hostis": até vacas, ovelhas e aldeões passam a atacar jogadores.
+- "deixe os zumbis neutros": só revidam se apanharem.
+- No **plural** ("os creepers", "as ovelhas") vale para a espécie inteira, inclusive as que nascerem depois. No singular, só para aquela.
+- "comportamento normal dos creepers" desfaz. "modo pacífico" continua sendo a dificuldade do jogo.
+
+### 👥 Clones e corpos
+- "me clone", "crie 3 clones": clones com a sua skin e o seu equipamento, que te seguem e te defendem.
+- "crie um corpo poderoso": vida 1000, dano 500, armadura máxima, maior e mais rápido.
+- **Trocar de corpo:** "trocar de corpo", "trocar para o corpo poderoso", "trocar para o clone 2", ou **Shift + clique direito** num clone. Você vai para o lugar do corpo e o seu antigo fica onde você estava. No corpo poderoso, você ganha os poderes dele.
+- "clones me sigam" · "clones parem" · "clones ataquem" (ou "ataquem os zumbis") · "clones livres" · "lista de clones" · "apagar clones" (ou "apagar o clone 3").
+
+### 🎮 Controlar com o cursor
+- "controlar esse mob", "controlar os zumbis", "controlar Steve", "controlar os clones".
+- Eles vão até **onde você está olhando** e atacam **o que você bater**. Mobs que não sabem atacar (ovelha, vaca...) ganham um ataque.
+- Jogadores controlados não conseguem agir por conta própria. Outro Onipotente não pode ser controlado.
+- "controlados parem" · "me sigam" · "sigam o cursor" · "soltar" (ou "parar de controlar").
+
+### 👊 Força e destruição do seu golpe
+- "força do meu soco 1000", "golpe infinito", "dano do soco 1e100" (com a mão vazia, "dano 5000" também vale para o soco).
+- "empurrão 20": o quanto você arremessa o que bate.
+- "destruição 8": **cada clique** abre uma cratera de raio 8 onde você mira (blocos, criaturas, tudo). Raio máximo de 32 por clique. "sem destruição" desliga.
+
+### 🌀 Portais
+- "portal para o nether", "portal para 1000 70 -300", "portal para a quarta dimensão", "portal para a W -2", "portal para Steve", "portal para o spawn".
+- Tamanho e cor: "portal pequeno / grande / gigante / colossal", "portal azul / vermelho / dourado / verde / ciano / rosa / branco / preto".
+- O portal tem moldura de obsidiana chorona e superfície animada, e **do outro lado já aparece o portal de volta**. "portal só de ida" não cria a volta. "portal com moldura de ouro" troca a moldura; "sem moldura" tira.
+- "fechar esse portal" · "fechar todos os portais" · "mudar o destino desse portal para o end" · "lista de portais".
+
+### 🏰 Estruturas
+- **Do jogo:** "crie uma vila" (ou do deserto / da savana / da neve / da taiga), "templo do deserto", "templo da selva", "mansão", "cidade antiga", "fortaleza", "fortaleza do nether", "bastião", "cidade do end", "monumento", "câmaras de provação", "naufrágio", "iglu", "posto avançado", "portal em ruínas"...
+- **Formas de qualquer bloco:** "esfera de vidro 10", "cúpula de vidro 15", "cubo de diamante 9", "pirâmide de ouro 20", "torre de pedra 30", "casa de madeira", "muro de pedra 40", "ponte 50", "castelo". Use "maciça" para encher por dentro.
+
 ### Imortalidade absoluta
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
 Se você cair no vazio, é levado de volta para cima (se não houver chão, o mod cria uma plataforma de obsidiana).
@@ -175,7 +209,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.0.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.4.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
@@ -198,6 +232,12 @@ src/main/java/com/onipotencia/
   Limites.java              tira o limite de 2048 do dano
   Alvos.java                descobre em quem o poder age (você, mob olhado, monstros, todos, jogador pelo nome)
   Maldicoes.java            remover a alma e o ar
+  Comportamentos.java       mobs pacíficos, hostis ou neutros (um ou a espécie inteira)
+  Corpos.java               clones, corpo poderoso e trocar de corpo (entity/Corpo.java é o clone)
+  Controle.java             controlar mobs, clones e jogadores com o cursor
+  Golpe.java                força do golpe e crateras ao clicar
+  Portais.java              portais para qualquer lugar (block/PortalBlock.java é a superfície)
+  Estruturas.java           estruturas do jogo e formas de qualquer bloco
   Existencia.java           apagamento existencial (jogadores, espécies, blocos)
   Dimensoes.java            criar/destruir/reescrever dimensões e a 4ª dimensão
   MundoOnipotente.java      o que fica salvo no mundo (apagados, dimensões, regras)

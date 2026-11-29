@@ -24,12 +24,17 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Poderes que rodam o tempo todo:
@@ -77,6 +82,9 @@ public final class OnipotenciaEvents {
             double novo = Math.min(estado.vidaExtraMax(), estado.vidaExtra() + Math.max(1.0, estado.vidaExtraMax() * 0.02));
             ModAttachments.set(player, estado.comVidaExtra(novo));
         }
+
+        // ---- Hitbox: se o tamanho de verdade não bate com o pedido, recalcula (evita o "puxão para trás") ----
+        if (player.tickCount % 20 == 0) conferirHitbox(player, Poderes.hitboxSalva(player));
 
         // ---- Atravessar paredes: o servidor aceita o jogador dentro dos blocos ----
         if (estado.onipotente() && estado.atravessar()) player.noPhysics = true;
@@ -166,8 +174,7 @@ public final class OnipotenciaEvents {
         DamageSource fonte = event.getSource();
         if (!(fonte.getEntity() instanceof Player atacante) || fonte.getDirectEntity() != atacante) return;
         if (event.getEntity() instanceof Player alvo && imortal(alvo)) return;
-        ItemStack arma = atacante.getMainHandItem();
-        double dano = Poderes.lerDano(arma);
+        double dano = Golpe.danoTotal(atacante);
         if (dano < 0) return;
         event.setNewDamage((float) Math.min(dano, Float.MAX_VALUE));
     }
@@ -181,7 +188,7 @@ public final class OnipotenciaEvents {
         DamageSource fonte = event.getSource();
         if (!(fonte.getEntity() instanceof Player atacante) || fonte.getDirectEntity() != atacante) return;
         if (alvo instanceof Player outro && (imortal(outro) || outro.isCreative() || outro.isSpectator())) return;
-        double dano = Poderes.lerDano(atacante.getMainHandItem());
+        double dano = Golpe.danoTotal(atacante);
         if (dano < 0) return;
         double r = Poderes.resistencia(alvo);
         double efetivo = r <= 1.0 ? dano : (Double.isInfinite(r) ? 0.0 : dano / r);
@@ -235,15 +242,60 @@ public final class OnipotenciaEvents {
     // Hitbox (caixa de colisão) personalizada
     // =====================================================================
 
+    /** A hitbox que cada entidade está usando de fato (separado por lado, para achar e consertar dessincronias). */
+    private static final Map<Entity, Float> HITBOX_SERVIDOR = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Entity, Float> HITBOX_CLIENTE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    public static Float hitboxAplicada(Entity e) {
+        return (e.level().isClientSide() ? HITBOX_CLIENTE : HITBOX_SERVIDOR).get(e);
+    }
+
+    /** Recalcula o tamanho se o que está valendo for diferente do que deveria (ex.: depois de trocar de dimensão). */
+    public static void conferirHitbox(Entity e, float esperado) {
+        Float aplicado = hitboxAplicada(e);
+        if (aplicado == null || Math.abs(aplicado - esperado) > 1.0E-4F) e.refreshDimensions();
+    }
+
     @SubscribeEvent
     public static void aoMudarTamanho(EntityEvent.Size event) {
         Entity e = event.getEntity();
         if (e == null || e.level() == null) return;
         float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
+        (e.level().isClientSide() ? HITBOX_CLIENTE : HITBOX_SERVIDOR).put(e, m);
         if (m != 1.0F) {
             // Muda só a caixa de colisão; a altura dos olhos (câmera) continua a mesma
             EntityDimensions antes = event.getNewSize();
             event.setNewSize(antes.scale(m).withEyeHeight(antes.eyeHeight()));
+        }
+    }
+
+    /** Ao carregar (do disco ou ao entrar no mundo), a hitbox salva já vale: sem isso o servidor ficava com a normal. */
+    @SubscribeEvent
+    public static void aoEntrarNoNivel(EntityJoinLevelEvent event) {
+        Entity e = event.getEntity();
+        float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
+        if (m != 1.0F) e.refreshDimensions();
+    }
+
+    /** Hitbox pequena = difícil de acertar: ataques de criaturas e flechas erram na proporção do tamanho. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void esquiva(LivingIncomingDamageEvent event) {
+        LivingEntity alvo = event.getEntity();
+        if (alvo.level().isClientSide()) return;
+        float m = Poderes.hitboxSalva(alvo);
+        if (m >= 1.0F) return;
+        DamageSource fonte = event.getSource();
+        Entity atacante = fonte.getEntity();
+        if (atacante == null || atacante == alvo || fonte.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (atacante instanceof Player pl && ModAttachments.get(pl).onipotente()) return;
+        if (alvo.getRandom().nextFloat() < 1.0F - m * m) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void aoMudarDeDimensao(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            Poderes.sincronizarHitboxPropria(sp);
+            Poderes.sincronizarCliente(sp);
         }
     }
 
@@ -259,6 +311,8 @@ public final class OnipotenciaEvents {
     @SubscribeEvent
     public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
+            Golpe.aplicar(sp);
+            Corpos.aplicarPoder(sp);
             Poderes.sincronizarCliente(sp);
             Poderes.sincronizarHitboxPropria(sp);
         }
@@ -283,7 +337,11 @@ public final class OnipotenciaEvents {
             }
             Poderes.sincronizarCliente(sp);
         }
-        if (event.getEntity() instanceof ServerPlayer sp) Poderes.sincronizarHitboxPropria(sp);
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            Golpe.aplicar(sp);
+            Corpos.aplicarPoder(sp);
+            Poderes.sincronizarHitboxPropria(sp);
+        }
     }
 
     private static void dar(Player player, Holder<MobEffect> efeito, int nivel) {

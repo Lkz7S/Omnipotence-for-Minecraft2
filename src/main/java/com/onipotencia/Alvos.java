@@ -1,6 +1,10 @@
 package com.onipotencia;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -109,6 +113,50 @@ public final class Alvos {
             }
         }
         return melhor == null ? null : new Citado(melhor, plural);
+    }
+
+    /**
+     * Bloco citado no texto ("esfera de vidro", "torre de pedra", "pirâmide de ouro" = bloco de ouro),
+     * pelo nome traduzido ou pelo id em inglês. Prefere blocos inteiros e o nome mais comprido.
+     */
+    public static Block blocoCitado(String textoNormalizado, Desejos.Idioma id) {
+        List<String> texto = Desejos.tokens(textoNormalizado, id);
+        if (texto.isEmpty()) return null;
+        Block melhor = null;
+        int tamanho = 0;
+        int qualidade = -1;
+        for (Block b : BuiltInRegistries.BLOCK) {
+            if (b.defaultBlockState().isAir()) continue;
+            ResourceLocation rl = BuiltInRegistries.BLOCK.getKey(b);
+            if (rl.getNamespace().equals(Onipotencia.MODID)) continue;
+            boolean inteiro;
+            try {
+                inteiro = b.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            } catch (Throwable t) {
+                inteiro = false;
+            }
+            List<String> traduzido = Desejos.tokens(Desejos.normalizar(b.getName().getString()), id);
+            List<String> ingles = Desejos.tokens(rl.getPath().replace('_', ' '), Desejos.Idioma.EN);
+            List<List<String>> nomes = List.of(traduzido, ingles, semPalavraBloco(traduzido), semPalavraBloco(ingles));
+            for (int k = 0; k < nomes.size(); k++) {
+                List<String> nome = nomes.get(k);
+                if (nome.isEmpty() || nome.size() < tamanho) continue;
+                if (Collections.indexOfSubList(texto, nome) < 0) continue;
+                int q = (inteiro ? 2 : 0) + (k < 2 ? 1 : 0);
+                if (nome.size() > tamanho || q > qualidade) {
+                    melhor = b;
+                    tamanho = nome.size();
+                    qualidade = q;
+                }
+            }
+        }
+        return melhor;
+    }
+
+    private static List<String> semPalavraBloco(List<String> nome) {
+        List<String> out = new ArrayList<>();
+        for (String w : nome) if (!w.equals("bloco") && !w.equals("block") && !w.equals("bloque")) out.add(w);
+        return out.size() == nome.size() ? List.of() : out;
     }
 
     /** Todas as criaturas de um tipo num raio. */

@@ -6,6 +6,7 @@ import com.onipotencia.item.InfinitoItem;
 import com.onipotencia.network.AbrirTelaPayload;
 import com.onipotencia.network.AtacarPayload;
 import com.onipotencia.network.DesejoPayload;
+import com.onipotencia.network.GolpePayload;
 import com.onipotencia.network.HitboxPayload;
 import com.onipotencia.network.PedirTelaPayload;
 import com.onipotencia.network.RespostaPayload;
@@ -24,12 +25,15 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.3.1";
+    public static final String VERSAO = "1.4.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
         ModAttachments.ATTACHMENTS.register(modEventBus);
+        ModBlocks.BLOCOS.register(modEventBus);
+        ModEntities.ENTIDADES.register(modEventBus);
+        modEventBus.addListener(ModEntities::atributos);
         modEventBus.addListener(Onipotencia::registrarPacotes);
 
         // Eventos do jogo
@@ -38,6 +42,10 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Maldicoes.class);
         NeoForge.EVENT_BUS.register(Existencia.class);
         NeoForge.EVENT_BUS.register(Dimensoes.class);
+        NeoForge.EVENT_BUS.register(Comportamentos.class);
+        NeoForge.EVENT_BUS.register(Controle.class);
+        NeoForge.EVENT_BUS.register(Corpos.class);
+        NeoForge.EVENT_BUS.register(Portais.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -49,7 +57,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -64,6 +72,11 @@ public class Onipotencia {
                     if (ctx.player() instanceof ServerPlayer sp) {
                         InfinitoItem.tentarAbrir(sp);
                     }
+                }));
+
+        registrar.playToServer(GolpePayload.TYPE, GolpePayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) Golpe.golpear(sp);
                 }));
 
         registrar.playToServer(AtacarPayload.TYPE, AtacarPayload.STREAM_CODEC, (payload, ctx) ->
@@ -84,7 +97,7 @@ public class Onipotencia {
         registrar.playToClient(RespostaPayload.TYPE, RespostaPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> ClientHooks.receber(payload.mensagem())));
         registrar.playToClient(SincPayload.TYPE, SincPayload.STREAM_CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> ClientHooks.sincronizar(payload.alcance(), payload.atravessar())));
+                ctx.enqueueWork(() -> ClientHooks.sincronizar(payload.alcance(), payload.atravessar(), payload.destruicao())));
         registrar.playToClient(HitboxPayload.TYPE, HitboxPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> ClientHooks.definirHitbox(payload.entidade(), payload.multiplicador())));
     }

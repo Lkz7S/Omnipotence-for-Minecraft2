@@ -112,7 +112,8 @@ public final class Poderes {
     /** Manda para o cliente o que ele precisa saber: alcance e atravessar paredes. */
     public static void sincronizarCliente(ServerPlayer p) {
         EstadoOnipotente e = ModAttachments.get(p);
-        PacketDistributor.sendToPlayer(p, new SincPayload(e.alcance(), e.onipotente() && e.atravessar()));
+        PacketDistributor.sendToPlayer(p, new SincPayload(e.alcance(), e.onipotente() && e.atravessar(),
+                e.onipotente() ? p.getData(ModAttachments.DESTRUICAO) : 0.0));
     }
 
     // ---------------- Hitbox ----------------

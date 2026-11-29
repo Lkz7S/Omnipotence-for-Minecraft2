@@ -5,6 +5,10 @@ import com.onipotencia.Onipotencia;
 import com.onipotencia.Poderes;
 import com.onipotencia.network.DesejoPayload;
 import com.onipotencia.network.AtacarPayload;
+import com.onipotencia.network.GolpePayload;
+import com.onipotencia.ModBlocks;
+import com.onipotencia.ModEntities;
+import com.onipotencia.block.PortalBlock;
 import com.onipotencia.network.PedirTelaPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -23,6 +27,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
@@ -51,6 +57,8 @@ public final class ClientSetup {
 
     public static void init(IEventBus modEventBus) {
         modEventBus.addListener(ClientSetup::registrarTeclas);
+        modEventBus.addListener(ClientSetup::registrarRenderizadores);
+        modEventBus.addListener(ClientSetup::registrarCores);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoTick);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoAtacar);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoDesenharHud);
@@ -61,6 +69,15 @@ public final class ClientSetup {
         event.register(ABRIR_INFINITO);
         event.register(ANA);
         event.register(KATA);
+    }
+
+    private static void registrarRenderizadores(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.CLONE.get(), CorpoRenderer::new);
+    }
+
+    /** O portal é tingido com a cor escolhida (a textura é cinza). */
+    private static void registrarCores(RegisterColorHandlersEvent.Block event) {
+        event.register((estado, nivel, pos, indice) -> estado.getValue(PortalBlock.COR).rgb(), ModBlocks.PORTAL.get());
     }
 
     private static void aoTick(ClientTickEvent.Post event) {
@@ -74,6 +91,7 @@ public final class ClientSetup {
         while (ANA.consumeClick()) desejar(mc, "ana");
         while (KATA.consumeClick()) desejar(mc, "kata");
         atravessarParedes(mc);
+        if (mc.player != null && mc.player.tickCount % 10 == 0) ClientHooks.conferirHitboxPropria();
     }
 
     private static void desejar(Minecraft mc, String texto) {
@@ -108,8 +126,13 @@ public final class ClientSetup {
 
     /** Clique de ataque: se a criatura estiver longe demais para o Minecraft, o mod faz o ataque. */
     private static void aoAtacar(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isAttack() || ClientHooks.alcance <= 0) return;
+        if (!event.isAttack()) return;
         Minecraft mc = Minecraft.getInstance();
+        // Destruição ligada: cada clique abre uma cratera onde você mira (o servidor faz o resto)
+        if (ClientHooks.destruicao > 0 && mc.player != null && mc.screen == null) {
+            PacketDistributor.sendToServer(GolpePayload.INSTANCE);
+        }
+        if (ClientHooks.alcance <= 0) return;
         if (mc.player == null || mc.level == null) return;
         if (mc.hitResult instanceof EntityHitResult) return; // perto: o jogo resolve sozinho
 

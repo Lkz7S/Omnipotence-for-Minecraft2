@@ -13,6 +13,8 @@ public final class ClientHooks {
     public static double alcance = 0;
     /** Atravessar paredes ligado. */
     public static boolean atravessar = false;
+    /** Raio da cratera de cada clique (0 = desligado). */
+    public static double destruicao = 0;
 
     private static final Map<Integer, Float> HITBOX = new HashMap<>();
 
@@ -32,9 +34,17 @@ public final class ClientHooks {
         }
     }
 
-    public static void sincronizar(double valorAlcance, boolean valorAtravessar) {
+    public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao) {
         alcance = valorAlcance;
         atravessar = valorAtravessar;
+        destruicao = valorDestruicao;
+    }
+
+    /** Confere se a hitbox do próprio jogador no cliente é a mesma do servidor; se não, recalcula. */
+    public static void conferirHitboxPropria() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        com.onipotencia.OnipotenciaEvents.conferirHitbox(mc.player, hitbox(mc.player.getId()));
     }
 
     public static float hitbox(int entidade) {

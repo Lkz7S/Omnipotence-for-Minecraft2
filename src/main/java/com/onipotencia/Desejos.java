@@ -402,18 +402,18 @@ public final class Desejos {
         void executar(ServerPlayer p, Pedido d);
     }
 
-    private record Pedido(boolean ligar, List<Double> valores, String texto, Idioma idioma) {
-        int numero(int padrao) {
+    public record Pedido(boolean ligar, List<Double> valores, String texto, Idioma idioma) {
+        public int numero(int padrao) {
             if (valores.isEmpty()) return padrao;
             double v = valores.get(0);
             return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, v));
         }
 
-        double valor(double padrao) {
+        public double valor(double padrao) {
             return valores.isEmpty() ? padrao : valores.get(0);
         }
 
-        boolean tem(String... pedacos) {
+        public boolean tem(String... pedacos) {
             String t = " " + texto + " ";
             for (String p : pedacos) if (t.contains(p)) return true;
             return false;
@@ -427,6 +427,14 @@ public final class Desejos {
     private record Entendimento(Intencao intencao, boolean ligar, List<Double> valores, boolean exato) {}
 
     private static final List<Gatilho> GATILHOS = new ArrayList<>();
+
+    private record Prioridade(Intencao intencao, Set<String> palavras) {}
+
+    private static final List<Prioridade> PRIORIDADES = new ArrayList<>();
+
+    private static void prioridade(Intencao in, String... palavras) {
+        PRIORIDADES.add(new Prioridade(in, Set.of(palavras)));
+    }
 
     private static Intencao def(String id, boolean negavel, Acao acao) {
         return new Intencao(id, negavel, acao);
@@ -496,10 +504,53 @@ public final class Desejos {
         t(limpaEf, ES, null, "leche", "quitar efectos", "limpiar efectos", "sin efectos", "quitar todos efectos");
 
         // Efeitos (ligam para sempre; com negação, removem)
-        Intencao forca = def("forca", true, (p, d) -> efeito(p, MobEffects.DAMAGE_BOOST, 9, d.ligar()));
+        Intencao forca = def("forca", true, (p, d) -> {
+            if (!d.valores().isEmpty() || d.tem(" soco", " golpe", " hit ", " punch", " mao ", " punho", " puno")) forcaGolpe(p, d);
+            else efeito(p, MobEffects.DAMAGE_BOOST, 9, d.ligar());
+        });
         t(forca, PT, null, "super forca", "forca", "forte", "super forte", "soco forte", "forca maxima");
         t(forca, EN, null, "super strength", "strength", "strong", "super strong");
         t(forca, ES, null, "super fuerza", "fuerza", "fuerte", "super fuerte");
+        Intencao forcaGolpe = def("forca_golpe", true, Desejos::forcaGolpe);
+        t(forcaGolpe, PT, null, "forca soco", "forca golpe", "forca hit", "forca ataque", "dano soco", "dano golpe",
+                "poder soco", "dano punho", "forca punho", "soco infinito", "golpe infinito");
+        t(forcaGolpe, EN, null, "punch strength", "punch damage", "hit strength", "hit damage", "strike strength", "fist damage",
+                "punch power", "infinite punch");
+        t(forcaGolpe, ES, null, "fuerza golpe", "dano golpe", "fuerza puno", "dano puno", "golpe infinito");
+        Intencao empurrao = def("empurrao", true, (p, d) -> {
+            double v = !d.ligar() ? 0.0 : d.valor(5.0);
+            Golpe.definirEmpurrao(p, v);
+            if (v <= 0) ok(p, "empurrao_normal");
+            else ok(p, "empurrao_definido", formatar(Math.min(v, 100.0)));
+        });
+        t(empurrao, PT, null, "empurrao", "repulsao", "knockback", "empurrao soco", "empurrao golpe", "impulso soco");
+        t(empurrao, EN, null, "knockback", "knock back", "push strength", "punch knockback");
+        t(empurrao, ES, null, "empuje", "retroceso", "knockback", "empuje golpe");
+        Intencao destruicao = def("destruicao", true, Desejos::destruicao);
+        t(destruicao, PT, null, "destruicao", "raio destruicao", "destruicao golpe", "destruicao clique", "cratera", "golpe destrutivo",
+                "soco destrutivo", "clique destrutivo");
+        t(destruicao, EN, null, "destruction", "crater", "destructive punch", "destruction radius", "destructive click");
+        t(destruicao, ES, null, "destruccion", "crater", "golpe destructivo", "radio destruccion");
+        Intencao soltar = def("soltar", false, (p, d) -> Controle.soltar(p, true));
+        t(soltar, PT, null, "soltar", "soltar mobs", "soltar todos", "liberar mobs", "liberar controlados", "soltar controlados");
+        t(soltar, EN, null, "release", "release mobs", "release all", "let go");
+        t(soltar, ES, null, "soltar", "liberar mobs", "soltar todos");
+        Intencao hostil = def("hostil", false, (p, d) -> comportamento(p, d, Comportamentos.Tipo.HOSTIL));
+        t(hostil, PT, null, "hostil", "agressivo", "agressiva", "malvado", "malvada", "violento", "violenta");
+        t(hostil, EN, null, "hostile", "aggressive", "evil", "violent");
+        t(hostil, ES, null, "hostil", "agresivo", "agresiva", "malvado", "violento");
+        Intencao neutro = def("neutro", false, (p, d) -> comportamento(p, d, Comportamentos.Tipo.NEUTRO));
+        t(neutro, PT, null, "neutro", "neutra");
+        t(neutro, EN, null, "neutral");
+        t(neutro, ES, null, "neutral", "neutro", "neutra");
+        Intencao construir = def("estrutura", false, (p, d) -> Estruturas.criar(p, d));
+        t(construir, PT, null, "criar casa", "construir casa", "criar ponte", "construir ponte",
+                "criar muro", "construir muro", "cubo", "criar cubo", "mina abandonada", "tesouro enterrado",
+                "posto avancado", "cabana bruxa", "construir", "criar estrutura");
+        t(construir, EN, null, "build house", "build bridge", "build wall", "cube",
+                "buried treasure", "witch hut", "build", "make structure");
+        t(construir, ES, null, "crear casa", "construir casa", "crear puente", "construir puente", "crear muro",
+                "construir muro", "cubo", "tesoro enterrado", "construir");
         Intencao velocidade = def("velocidade", true, (p, d) -> efeito(p, MobEffects.MOVEMENT_SPEED, 4, d.ligar()));
         t(velocidade, PT, null, "super velocidade", "velocidade", "rapido", "correr", "correr rapido", "flash", "super rapido");
         t(velocidade, EN, null, "super speed", "speed", "fast", "run fast", "speedy", "run faster");
@@ -784,7 +835,10 @@ public final class Desejos {
         t(tempestade, ES, null, "tormenta", "trueno", "tempestad");
 
         // ---------------- Dificuldade e regras ----------------
-        Intencao pacif = def("pacifico", false, (p, d) -> dificuldade(p, Difficulty.PEACEFUL));
+        Intencao pacif = def("pacifico", false, (p, d) -> {
+            if (alvoDeComportamento(d)) comportamento(p, d, Comportamentos.Tipo.PACIFICO);
+            else dificuldade(p, Difficulty.PEACEFUL);
+        });
         t(pacif, PT, null, "pacifico", "sem monstro", "modo pacifico", "dificuldade pacifica");
         t(pacif, EN, null, "peaceful", "no monsters", "peaceful mode");
         t(pacif, ES, null, "pacifico", "sin monstruos", "modo pacifico");
@@ -821,7 +875,7 @@ public final class Desejos {
 
         // ---------------- Viagem (antes do teletransporte) ----------------
         Intencao nether = def("nether", false, (p, d) -> irNether(p));
-        t(nether, PT, null, "nether", "inferno", "portal nether", "dimensao nether");
+        t(nether, PT, null, "nether", "inferno", "dimensao nether");
         t(nether, EN, null, "nether", "hell");
         t(nether, ES, null, "nether", "infierno");
         Intencao end = def("end", false, (p, d) -> irEnd(p));
@@ -929,6 +983,25 @@ public final class Desejos {
 
         // Frases mais longas têm prioridade ("voar mais rápido" antes de "voar")
         GATILHOS.sort(Comparator.comparingInt((Gatilho g) -> -g.tokens().size()));
+
+        // Palavras que decidem sozinhas o que é o pedido (qualquer frase com elas vai direto para a intenção)
+        prioridade(def("controle", true, (p, d) -> Controle.comando(p, d)),
+                "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
+        prioridade(def("portal", true, Desejos::portal),
+                "portal", "portais", "portales", "portals");
+        prioridade(def("clones", false, Desejos::clones),
+                "clone", "clones", "clon", "clonar", "clonarme", "cloname", "clonem", "clonen", "clonate",
+                "corpo", "corpos", "body", "bodies", "cuerpo", "cuerpos");
+        prioridade(def("estruturas", false, (p, d) -> Estruturas.criar(p, d)),
+                "estrutura", "estruturas", "structure", "structures", "estructura", "estructuras",
+                "vila", "vilas", "vilarejo", "aldeia", "village", "villages", "aldea", "aldeas", "pueblo",
+                "mansao", "mansion", "templo", "templos", "temple", "iglu", "igloo",
+                "esfera", "esferas", "sphere", "piramide", "piramides", "pyramid", "cupula", "domo", "dome",
+                "castelo", "castelos", "castle", "castillo", "bastiao", "bastion", "monumento", "monument",
+                "naufragio", "shipwreck", "fortaleza", "fortress", "stronghold", "torre", "torres", "tower", "towers",
+                "muralha", "muralla", "cidade", "city", "ciudad", "ruina", "ruinas", "ruins", "ruin");
+        prioridade(def("comportamento", false, Desejos::comportamentoPedido),
+                "comportamento", "comportamentos", "behavior", "behaviour", "comportamiento");
     }
 
     private Desejos() {}
@@ -948,6 +1021,16 @@ public final class Desejos {
         }
         List<String> semNeg = new ArrayList<>();
         for (String t : semNum) if (!ehNegacao(t, id)) semNeg.add(t);
+
+        for (Prioridade pr : PRIORIDADES) {
+            for (String w : n.split(" ")) {
+                if (w.isEmpty()) continue;
+                if (pr.palavras().contains(w) || pr.palavras().contains(singular(w, id))) {
+                    boolean ligar = !(negado && pr.intencao().negavel());
+                    return Optional.of(new Entendimento(pr.intencao(), ligar, valores, true));
+                }
+            }
+        }
 
         for (Gatilho g : GATILHOS) {
             if (!contemEmOrdem(semNum, g.tokens())) continue;
@@ -1049,16 +1132,16 @@ public final class Desejos {
         PacketDistributor.sendToPlayer(p, new RespostaPayload(c));
     }
 
-    private static void ok(ServerPlayer p, String chave, Object... args) {
+    static void ok(ServerPlayer p, String chave, Object... args) {
         responder(p, Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(msg(chave, args).withStyle(ChatFormatting.GOLD)));
     }
 
-    private static void erro(ServerPlayer p, String chave, Object... args) {
+    static void erro(ServerPlayer p, String chave, Object... args) {
         responder(p, msg(chave, args).withStyle(ChatFormatting.RED));
     }
 
     /** Executa um comando com permissão máxima (funciona sem cheats). A resposta aparece na tela do Infinito. */
-    private static void comando(ServerPlayer p, String cmd) {
+    static void comando(ServerPlayer p, String cmd) {
         MinecraftServer server = p.getServer();
         if (server == null) return;
         CommandSource captor = new CommandSource() {
@@ -1159,7 +1242,7 @@ public final class Desejos {
         }
     }
 
-    private static void semAlvo(ServerPlayer p, Alvos.Resultado r) {
+    static void semAlvo(ServerPlayer p, Alvos.Resultado r) {
         if (r.porTipo()) erro(p, "nenhum_perto", r.descricao());
         else erro(p, "alvo_nenhum");
     }
@@ -1200,6 +1283,10 @@ public final class Desejos {
     }
 
     private static void dano(ServerPlayer p, Pedido d) {
+        if (p.getMainHandItem().isEmpty() || d.tem(" soco", " punho", " meu dano", " punch", " fist", " my damage", " puno", " mi dano")) {
+            forcaGolpe(p, d);
+            return;
+        }
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         if (!d.ligar() || d.tem(" normal ")) {
@@ -1798,6 +1885,118 @@ public final class Desejos {
 
     // ---------------- Estado ----------------
 
+    // =====================================================================
+    // v1.4: comportamento, clones, controle, golpe, portais
+    // =====================================================================
+
+    private static void forcaGolpe(ServerPlayer p, Pedido d) {
+        if (!d.ligar() || d.tem(" normal ", " reset", " padrao", " default")) {
+            Golpe.definirForca(p, 0.0, true);
+            ok(p, "forca_normal");
+            return;
+        }
+        if (d.valores().isEmpty()) {
+            erro(p, "forca_numero");
+            return;
+        }
+        double v = d.valores().get(0);
+        Golpe.definirForca(p, v, true);
+        ok(p, "forca_definida", formatar(v), formatar(p.getData(ModAttachments.EMPURRAO)));
+        notas(p, false, false);
+    }
+
+    private static void destruicao(ServerPlayer p, Pedido d) {
+        double r = !d.ligar() ? 0.0 : d.valor(5.0);
+        if (r <= 0) {
+            Golpe.definirDestruicao(p, 0.0);
+            ok(p, "destruicao_off");
+            return;
+        }
+        Golpe.definirDestruicao(p, r);
+        ok(p, "destruicao_definida", formatar(Math.min(r, Golpe.RAIO_MAXIMO)));
+        if (r > Golpe.RAIO_MAXIMO) responder(p, msg("destruicao_limite", formatar(Golpe.RAIO_MAXIMO)).withStyle(ChatFormatting.GRAY));
+    }
+
+    private static void portal(ServerPlayer p, Pedido d) {
+        if (d.tem(" ruina", " ruined", " arruinad")) {
+            Estruturas.criar(p, d);
+            return;
+        }
+        Portais.comando(p, d);
+    }
+
+    private static void clones(ServerPlayer p, Pedido d) {
+        if (d.tem(" item", " itens", " espada", " objeto", " isso ", " this ", " esto ", " eso ", " stack", " pilha", " mao ",
+                " hand ", " mano ", " ferramenta", " tool")) {
+            duplicar(p, d);
+            return;
+        }
+        Corpos.comando(p, d);
+    }
+
+    /** Frase com "comportamento": descobre qual (pacífico, hostil, neutro ou normal). */
+    private static void comportamentoPedido(ServerPlayer p, Pedido d) {
+        if (d.tem(" pacific", " manso", " mansa", " inofensiv", " peaceful", " passiv", " harmless", " docil", " amigavel",
+                " friendly", " amigable", " calmo", " calma")) comportamento(p, d, Comportamentos.Tipo.PACIFICO);
+        else if (d.tem(" hostil", " agressiv", " hostile", " aggressive", " agresiv", " malvad", " violent", " bravo", " brava"))
+            comportamento(p, d, Comportamentos.Tipo.HOSTIL);
+        else if (d.tem(" neutr")) comportamento(p, d, Comportamentos.Tipo.NEUTRO);
+        else if (d.tem(" normal", " original", " padrao", " default", " reset", " volt", " natural"))
+            comportamento(p, d, null);
+        else erro(p, "comp_como");
+    }
+
+    /** "deixe esse creeper pacífico" é sobre mobs; "modo pacífico" é a dificuldade. */
+    private static boolean alvoDeComportamento(Pedido d) {
+        if (d.tem(" modo", " dificuldade", " difficulty", " dificultad", " mode ", " sem monstro", " no monster",
+                " sin monstruo", " jogo ", " game ", " mundo ", " world ", " juego ")) return false;
+        return Alvos.tipoCitado(d.texto(), d.idioma()) != null
+                || d.tem(" mob", " esse ", " essa ", " este ", " desse ", " dessa ", " dele ", " dela ", " monstro",
+                " animal", " criatura", " bicho", " this ", " that ", " ese ", " esa ", " creature", " monster", " todos ",
+                " all ", " eles ", " elas ", " them ", " ellos ");
+    }
+
+    /** Muda o comportamento: tipo null = volta ao normal. Plural/"todos" vale para a espécie inteira. */
+    private static void comportamento(ServerPlayer p, Pedido d, Comportamentos.Tipo tipo) {
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        if (tipo == null && d.tem(" todos os mobs", " todas as criaturas", " all mobs", " everything", " tudo ", " todos los mobs")) {
+            ok(p, "comp_especies_limpas", Comportamentos.limparEspecies(server));
+            return;
+        }
+        Component nomeTipo = tipo == null ? msg("comp_tipo_normal") : msg("comp_tipo_" + tipo.name().toLowerCase());
+        Alvos.Citado citado = Alvos.tipoCitado(d.texto(), d.idioma());
+        boolean especie = citado != null && (citado.plural() || d.tem(" todos", " todas", " all ", " every", " especie",
+                " species", " sempre", " forever", " siempre", " para sempre"));
+        if (especie) {
+            if (citado.tipo() == EntityType.PLAYER) {
+                erro(p, "comp_so_mobs");
+                return;
+            }
+            int n = Comportamentos.aplicarEspecie(server, citado.tipo(), tipo);
+            ok(p, "comp_especie", citado.tipo().getDescription(), nomeTipo, n);
+            return;
+        }
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), false, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        int n = 0;
+        for (Entity e : r.alvos()) {
+            if (!(e instanceof Mob m)) continue;
+            if (tipo == null) Comportamentos.normal(m);
+            else Comportamentos.definir(m, tipo, true);
+            n++;
+        }
+        if (n == 0) {
+            erro(p, "comp_so_mobs");
+            return;
+        }
+        if (n == 1) ok(p, "comp_um", r.descricao(), nomeTipo);
+        else ok(p, "comp_varios", n, nomeTipo);
+    }
+
     /** Mostra o que está funcionando por baixo dos panos, para achar problemas. */
     private static void diagnostico(ServerPlayer p, Pedido d) {
         MinecraftServer server = p.getServer();
@@ -1826,6 +2025,10 @@ public final class Desejos {
         responder(p, msg("diag_w", w == null ? "-" : String.valueOf(w), p.level().dimension().location().toString())
                 .withStyle(ChatFormatting.GRAY));
         responder(p, msg("diag_tempo", msg(TempoParado.parado() ? "sim" : "nao")).withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_ia", msg(Comportamentos.reflexaoOk() ? "sim" : "nao"))
+                .withStyle(Comportamentos.reflexaoOk() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        responder(p, msg("diag_golpe", formatar(Golpe.forca(p)), formatar(Golpe.destruicao(p)), Corpos.doDono(p).size(),
+                Controle.quantos(p)).withStyle(ChatFormatting.GRAY));
         notas(p, true, true);
     }
 
@@ -1887,7 +2090,8 @@ public final class Desejos {
 
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
-            "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comandos", "varios", "outros"};
+            "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
+            "controle", "golpe", "portais", "estruturas", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
