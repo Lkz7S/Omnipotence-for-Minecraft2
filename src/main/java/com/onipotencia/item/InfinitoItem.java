@@ -30,8 +30,7 @@ public class InfinitoItem extends Item {
         if (ModAttachments.get(sp).onipotente()) {
             PacketDistributor.sendToPlayer(sp, AbrirTelaPayload.INSTANCE);
         } else {
-            Desejos.responder(sp, Component.literal("O Infinito não responde a mortais.")
-                    .withStyle(ChatFormatting.DARK_PURPLE));
+            Desejos.responder(sp, Desejos.msg("infinito_mortal").withStyle(ChatFormatting.DARK_PURPLE));
         }
     }
 

@@ -37,15 +37,40 @@ Nenhum poder vem automático: você pede o que quiser, do jeito que falaria.
 | **Item na mão** | encantar · encantar supremo · encantar com afiação 50 · afiação 10 · inquebrável · duplicar · encher · consertar |
 | **Criaturas** | invocar lobo domado · 3 lobos · zumbi gigante · 5 vacas bebê · dragão do end |
 | **Matar** | matar zumbis · matar monstros (Julgamento Divino) · matar tudo |
-| **Mundo** | dia · noite · meio-dia · meia-noite · parar o tempo · voltar o tempo · sol · chuva · tempestade |
+| **Tempo** | parar o tempo · voltar o tempo · dia eterno · dia · noite · meio-dia · meia-noite |
+| **Clima** | sol · chuva · tempestade |
+| **Sem limites** | dano infinito · dano 1e100 · vida infinita · vida 100^100 · alcance infinito · alcance 1000 · hitbox 5 · hitbox dos monstros 10 |
 | **Regras** | pacífico · fácil · difícil · manter inventário · câmera lenta · acelerar o jogo · velocidade normal |
 | **Destruição** | raio · raio 10 · explosão 20 · chuva de meteoros · chuva de diamantes · chuva de porcos · colocar bloco de ouro |
 | **Viagem** | teleportar (para onde você olha) · tp 100 64 200 · nether · end · mundo normal · spawn · casa · subir · plataforma |
 | **Comandos** | qualquer comando, com ou sem `/`: `time set day`, `give @s elytra`, `effect give @s speed`... funciona **sem cheats** |
 | **Outros** | status · ajuda · desativar onipotência |
 
-Itens, criaturas, efeitos e encantamentos são achados **pelo nome que aparece no seu jogo** (português, inglês...).
 **Setas ↑↓** navegam pelo histórico e a **roda do mouse** rola a conversa.
+
+### 🌎 Português, English, Español
+O Infinito entende os três idiomas e **responde no idioma do seu jogo**:
+- 🇧🇷 "quero voar", "parar o tempo", "dano infinito", "me dá uma espada de diamante"
+- 🇺🇸 "I want to fly", "stop time", "infinite damage", "give me a diamond sword"
+- 🇪🇸 "quiero volar", "detener el tiempo", "daño infinito", "dame una espada de diamante"
+
+Itens, criaturas, efeitos e encantamentos são achados pelo nome que aparece no seu jogo.
+
+### ⏸ Parar o tempo de verdade
+`parar o tempo` / `stop time` / `detener el tiempo` (ou "za warudo" 😎):
+- Mobs, itens, flechas, TNT, água, lava, redstone e o sol **congelam** (usa o congelamento nativo do Minecraft, o mesmo do `/tick freeze`).
+- Jogadores que **não** são onipotentes ficam presos no lugar e não conseguem bater, quebrar, usar nem colocar nada.
+- Todo dano que você causa fica **guardado** e acontece de uma vez quando o tempo voltar.
+- A tela fica levemente roxa com "⏸ TEMPO PARADO" no topo.
+- Para voltar: `voltar o tempo` / `resume time` / `reanudar tiempo`.
+- Só quer o sol parado? Use `dia eterno` (congela só o ciclo do dia).
+
+### ♾ Números sem limite
+Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infinito`/`infinite`/`∞`:
+- **Dano do item na mão:** "mude o dano dessa espada para infinito", "dano 1e100", "dano normal". Também dá pra pedir já pronto: "espada de netherite com dano infinito". (O Minecraft trava o dano em 2048; o mod ultrapassa isso.)
+- **Vida:** "vida infinita", "aumente minha vida para 1000000", "vida normal". Acima de 512 corações (limite do jogo), o resto vira **vida extra** que absorve o dano primeiro e se regenera. Vida infinita = nada te mata.
+- **Alcance para bater:** "alcance 1000", "aumente meu reach para 500 blocos", "alcance infinito", "alcance normal". Acima de 64 blocos o mod faz o ataque por você (até onde você enxerga).
+- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox normal". Muda só a caixa de colisão, não a aparência (para mudar a aparência use `gigante`/`pequeno`).
 
 ### Imortalidade absoluta
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
@@ -112,14 +137,16 @@ gradlew.bat runClient    (Windows)
 src/main/java/com/onipotencia/
   Onipotencia.java          classe principal do mod (registros e pacotes de rede)
   Desejos.java              o "cérebro": entende frases, negação, números e executa os poderes
-  EstadoOnipotente.java     o que fica salvo no jogador (onipotente, voo, invencível)
+  EstadoOnipotente.java     o que fica salvo no jogador (onipotente, voo, imortal, vida extra, alcance)
+  Poderes.java              dano, vida, alcance e hitbox sem limite
+  TempoParado.java          parar o tempo (congelamento, jogadores presos, dano guardado)
   ModAttachments.java       salva esse estado (sobrevive à morte)
   ModItems.java             registro dos itens
   ModCreativeTabs.java      aba do criativo
-  OnipotenciaEvents.java    voo, invencibilidade, Infinito ao renascer, poderes da Coroa
+  OnipotenciaEvents.java    imortalidade, vida extra, dano das armas, hitbox, poderes da Coroa
   client/TelaDesejo.java    a tela do Infinito (chat com respostas)
-  client/ClientSetup.java   tecla I para abrir o Infinito
-  client/ClientHooks.java   recebe as respostas do servidor
+  client/ClientSetup.java   tecla I, ataque de longe, tela roxa do tempo parado, dano na descrição
+  client/ClientHooks.java   recebe respostas, alcance e hitbox do servidor
   client/Interpretador.java acha itens/criaturas/efeitos/encantamentos pelo nome e divide vários pedidos
   network/                  pacotes entre cliente e servidor
   item/OmnipotenceItem.java a transformação
@@ -129,7 +156,7 @@ src/main/java/com/onipotencia/
   item/FrutoProibidoItem.java
 src/main/resources/
   META-INF/neoforge.mods.toml        informações do mod
-  assets/onipotencia/lang/           traduções (pt_br e en_us)
+  assets/onipotencia/lang/           traduções (português, inglês e espanhol)
   assets/onipotencia/textures/item/  texturas 16x16
   data/onipotencia/recipe/           receitas
 ```

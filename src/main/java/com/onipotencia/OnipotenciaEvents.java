@@ -1,22 +1,26 @@
 package com.onipotencia;
 
+import com.onipotencia.client.ClientHooks;
 import com.onipotencia.item.OmnipotenceItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -25,9 +29,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * Poderes que precisam rodar o tempo todo:
- * - Onipotente: voo e imortalidade ABSOLUTA (só se ele pediu), Infinito nunca se perde.
- * - Coroa da Onipotência (extra): poderes enquanto estiver no inventário.
+ * Poderes que rodam o tempo todo:
+ * - Imortalidade absoluta, vida extra além do limite, dano sem limite das armas, hitbox personalizada.
+ * - Infinito nunca se perde; alcance e hitbox sincronizados ao entrar no mundo.
+ * - Coroa da Onipotência (item extra).
  */
 public final class OnipotenciaEvents {
     private static final String TAG_VOO_COROA = "onipotencia_voo";
@@ -38,11 +43,14 @@ public final class OnipotenciaEvents {
         return player.getInventory().hasAnyMatching(stack -> stack.is(ModItems.COROA.get()));
     }
 
-    /** Onipotente que pediu para ser invencível: nada, absolutamente nada, o mata. */
+    /** Onipotente que pediu imortalidade (ou tem vida infinita): nada, absolutamente nada, o mata. */
     public static boolean imortal(Player player) {
-        EstadoOnipotente e = ModAttachments.get(player);
-        return e.onipotente() && e.invencivel();
+        return ModAttachments.get(player).intocavel();
     }
+
+    // =====================================================================
+    // Tick
+    // =====================================================================
 
     @SubscribeEvent
     public static void aoTickDoJogador(PlayerTickEvent.Post event) {
@@ -54,13 +62,17 @@ public final class OnipotenciaEvents {
         var dados = player.getPersistentData();
 
         // ---- Imortal: vida sempre cheia e o vazio não te engole ----
-        if (estado.onipotente() && estado.invencivel()) {
-            if (player.getHealth() < player.getMaxHealth()) {
-                player.setHealth(player.getMaxHealth());
-            }
+        if (estado.intocavel()) {
+            if (player.getHealth() < player.getMaxHealth()) player.setHealth(player.getMaxHealth());
             if (player instanceof ServerPlayer sp && sp.getY() < sp.level().getMinBuildHeight() - 16) {
                 resgatarDoVazio(sp);
             }
+        }
+
+        // ---- Vida extra se regenera devagar (2% por segundo) ----
+        if (player.tickCount % 20 == 0 && estado.vidaExtra() < estado.vidaExtraMax()) {
+            double novo = Math.min(estado.vidaExtraMax(), estado.vidaExtra() + Math.max(1.0, estado.vidaExtraMax() * 0.02));
+            ModAttachments.set(player, estado.comVidaExtra(novo));
         }
 
         // ---- Voo do Onipotente (pedido com "voar") ou da Coroa ----
@@ -114,10 +126,14 @@ public final class OnipotenciaEvents {
         sp.setDeltaMovement(Vec3.ZERO);
         sp.hurtMarked = true;
         sp.resetFallDistance();
-        Desejos.responder(sp, Component.literal("✦ O vazio não pode conter um deus.").withStyle(ChatFormatting.DARK_PURPLE));
+        Desejos.responder(sp, Desejos.msg("vazio").withStyle(ChatFormatting.DARK_PURPLE));
     }
 
-    // ---- Camada 1: o dano nem chega (inclui /kill e vazio) ----
+    // =====================================================================
+    // Dano
+    // =====================================================================
+
+    // Camada 1: o dano nem chega (inclui /kill e vazio)
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void aoReceberDano(LivingIncomingDamageEvent event) {
         if (event.getEntity() instanceof Player player) {
@@ -132,20 +148,77 @@ public final class OnipotenciaEvents {
         }
     }
 
-    // ---- Camada 2: se algum dano passar, ele vira zero ----
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    // Armas com dano personalizado (pode ser maior que o limite de 2048, até infinito)
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void danoDaArma(LivingDamageEvent.Pre event) {
+        DamageSource fonte = event.getSource();
+        if (!(fonte.getEntity() instanceof Player atacante) || fonte.getDirectEntity() != atacante) return;
+        if (event.getEntity() instanceof Player alvo && imortal(alvo)) return;
+        ItemStack arma = atacante.getMainHandItem();
+        double dano = Poderes.lerDano(arma);
+        if (dano < 0) return;
+        event.setNewDamage((float) Math.min(dano, Float.MAX_VALUE));
+    }
+
+    // Vida extra absorve o dano antes da vida normal
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void vidaExtra(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        EstadoOnipotente e = ModAttachments.get(sp);
+        if (e.vidaExtra() <= 0) return;
+        double dano = event.getNewDamage();
+        if (dano <= 0) return;
+        double absorvido = Math.min(dano, e.vidaExtra());
+        double resta = e.vidaExtra() - absorvido;
+        ModAttachments.set(sp, e.comVidaExtra(resta));
+        event.setNewDamage((float) (dano - absorvido));
+        sp.displayClientMessage(Desejos.msg("vida_extra_restante", Desejos.formatar(resta / 2.0))
+                .withStyle(ChatFormatting.RED), true);
+    }
+
+    // Camada final: imortal nunca leva dano...
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void aoTomarDano(LivingDamageEvent.Pre event) {
         if (event.getEntity() instanceof Player player && imortal(player)) {
             event.setNewDamage(0.0F);
         }
     }
 
-    // ---- Camada 3: se mesmo assim tentar morrer, a morte é cancelada ----
+    // ...e se mesmo assim tentar morrer, a morte é cancelada
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void aoMorrer(LivingDeathEvent event) {
         if (event.getEntity() instanceof Player player && imortal(player)) {
             event.setCanceled(true);
             player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    // =====================================================================
+    // Hitbox (caixa de colisão) personalizada
+    // =====================================================================
+
+    @SubscribeEvent
+    public static void aoMudarTamanho(EntityEvent.Size event) {
+        Entity e = event.getEntity();
+        if (e == null || e.level() == null) return;
+        float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
+        if (m != 1.0F) event.setNewSize(event.getNewSize().scale(m));
+    }
+
+    @SubscribeEvent
+    public static void aoComecarAVer(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer sp) Poderes.enviarHitbox(sp, event.getTarget());
+    }
+
+    // =====================================================================
+    // Entrar / morrer / renascer
+    // =====================================================================
+
+    @SubscribeEvent
+    public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            Poderes.sincronizarAlcance(sp);
+            Poderes.sincronizarHitboxPropria(sp);
         }
     }
 
@@ -166,7 +239,9 @@ public final class OnipotenciaEvents {
                 sp.getAbilities().mayfly = true;
                 sp.onUpdateAbilities();
             }
+            Poderes.sincronizarAlcance(sp);
         }
+        if (event.getEntity() instanceof ServerPlayer sp) Poderes.sincronizarHitboxPropria(sp);
     }
 
     private static void dar(Player player, Holder<MobEffect> efeito, int nivel) {

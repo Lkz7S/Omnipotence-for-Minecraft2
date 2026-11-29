@@ -12,6 +12,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -40,18 +41,24 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -60,50 +67,116 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * O "cérebro" do Infinito. Entende frases em português:
- * - sinônimos e frases inteiras ("quero ficar invencível", "me deixa voar")
- * - negação ("não quero mais voar", "para de chover", "tira a super velocidade")
- * - números ("explosão 50", "xp 1000", "tp 100 64 200", "gigante 10")
+ * O "cérebro" do Infinito. Entende frases em português, inglês e espanhol:
+ * - sinônimos e frases inteiras ("quero ficar invencível", "make me invincible", "hazme invencible")
+ * - negação ("não quero mais voar", "stop flying", "no quiero volar")
+ * - números de qualquer tamanho ("dano 1e100", "vida 100^100^100", "alcance infinito", "1 milhão")
  * - erros de digitação pequenos ("invensivel", "teleporta")
  *
  * Itens, criaturas, efeitos e encantamentos por nome chegam já traduzidos pelo cliente
  * como diretivas internas (#item, #mob, #efeito...), porque é o cliente que conhece os nomes.
+ * As respostas são traduzidas no idioma do jogo de cada jogador (arquivos lang).
  */
 public final class Desejos {
+
+    // =====================================================================
+    // IDIOMAS
+    // =====================================================================
+
+    public enum Idioma {
+        PT, EN, ES;
+
+        public static Idioma de(String codigo) {
+            if (codigo == null) return PT;
+            String c = codigo.toLowerCase(Locale.ROOT);
+            if (c.startsWith("pt")) return PT;
+            if (c.startsWith("es")) return ES;
+            return EN;
+        }
+    }
+
+    private static final Idioma PT = Idioma.PT, EN = Idioma.EN, ES = Idioma.ES;
 
     // =====================================================================
     // LINGUAGEM
     // =====================================================================
 
-    /** Palavras que não mudam o sentido do pedido. */
+    /** Palavras que não mudam o sentido do pedido (português, inglês e espanhol). */
     public static final Set<String> FILLER = conjunto(
+            // português
             "por", "favor", "pfv", "pf", "porfavor", "agora", "ai", "mano", "cara", "eu", "quero", "queria",
             "gostaria", "desejo", "me", "mim", "deixa", "deixe", "faz", "faca", "fazer", "fique", "fica", "ficar",
             "ser", "seja", "esteja", "estar", "pra", "pro", "para", "o", "a", "os", "as", "um", "uma", "uns", "umas",
-            "de", "do", "da", "dos", "das", "no", "na", "nos", "nas", "em", "com", "e", "que", "ja", "logo", "so",
+            "de", "do", "da", "dos", "das", "na", "nos", "nas", "em", "com", "e", "que", "ja", "logo", "so",
             "tipo", "meu", "minha", "meus", "minhas", "vai", "va", "ir", "leva", "levar", "pode", "poderia",
-            "quer", "vou", "entao", "isso", "aqui", "favorzinho", "please", "pls", "the", "i", "want", "to",
-            "possivel", "consigo", "conseguir", "bem", "ate", "voce", "vc", "tu", "ele");
+            "quer", "vou", "entao", "isso", "aqui", "favorzinho", "possivel", "consigo", "conseguir", "bem",
+            "ate", "voce", "vc", "tu", "ele", "dessa", "desse", "deste", "desta", "esse", "essa", "este", "esta",
+            "mude", "mudar", "muda", "coloque", "coloca", "colocar", "aumente", "aumentar", "aumenta", "defina",
+            "definir", "define", "bota", "botar", "bote", "transforme", "transforma", "transformar", "seu", "sua",
+            // inglês
+            "please", "pls", "the", "i", "im", "want", "wanna", "would", "like", "give", "make", "let", "lets",
+            "be", "become", "get", "to", "an", "some", "of", "my", "can", "could", "you", "now", "turn", "set",
+            "go", "take", "on", "in", "into", "for", "with", "it", "its", "is", "am", "are", "and", "just",
+            "really", "very", "up", "this", "that", "t", "again", "change", "increase", "put", "your", "will",
+            // espanhol
+            "yo", "quiero", "quisiera", "dame", "dar", "el", "los", "las", "unos", "unas", "del", "ahora",
+            "hacer", "haz", "hazme", "estar", "y", "pon", "ponme", "dejame", "puedes", "podrias", "al", "en",
+            "mi", "mis", "ya", "solo", "muy", "se", "lo", "le", "ve", "vamos", "llevame", "lleva", "es", "eso", "con",
+            "ese", "esa", "cambia", "cambiar", "cambie", "aumenta", "sube", "pongas", "su", "convierte", "convierteme");
 
-    /** Palavras que invertem o pedido ("não voar", "tirar invencibilidade"). */
+    /** Palavras que invertem o pedido ("não voar", "stop flying", "quitar invencibilidad"). */
     public static final Set<String> NEGACAO = conjunto(
             "nao", "parar", "pare", "desligar", "desliga", "desligue", "desativar", "desativa", "desative",
             "tirar", "tira", "tire", "remover", "remove", "remova", "sem", "cancelar", "cancela", "cancele",
-            "off", "chega", "sair", "sai", "saia", "acabar", "acaba", "nunca", "desfazer", "desfaz");
+            "off", "chega", "sair", "sai", "saia", "acabar", "acaba", "nunca", "desfazer", "desfaz",
+            "not", "dont", "don", "stop", "disable", "without", "cancel", "quit", "exit", "leave", "never",
+            "undo", "deactivate", "unset", "remove",
+            "quitar", "quita", "quitame", "quite", "sin", "desactivar", "desactiva", "apagar", "apaga", "apague",
+            "detener", "deten", "salir", "sal", "basta");
+
+    /** "infinito" e companhia viram o número ∞. */
+    private static final Set<String> INFINITOS = conjunto(
+            "infinito", "infinita", "infinitos", "infinitas", "infinite", "infinity", "inf", "infinitamente",
+            "ilimitado", "ilimitada", "unlimited", "limitless");
+
+    private static final Map<String, Double> MULTIPLICADORES = new HashMap<>();
+    private static final Set<String> POTENCIA = conjunto("elevado", "elevada", "elevar", "power", "potencia", "pow");
+
+    static {
+        MULTIPLICADORES.put("mil", 1e3);
+        MULTIPLICADORES.put("milhao", 1e6);
+        MULTIPLICADORES.put("milhoes", 1e6);
+        MULTIPLICADORES.put("bilhao", 1e9);
+        MULTIPLICADORES.put("bilhoes", 1e9);
+        MULTIPLICADORES.put("trilhao", 1e12);
+        MULTIPLICADORES.put("trilhoes", 1e12);
+        MULTIPLICADORES.put("thousand", 1e3);
+        MULTIPLICADORES.put("million", 1e6);
+        MULTIPLICADORES.put("millions", 1e6);
+        MULTIPLICADORES.put("billion", 1e9);
+        MULTIPLICADORES.put("trillion", 1e12);
+        MULTIPLICADORES.put("millon", 1e6);
+        MULTIPLICADORES.put("millones", 1e6);
+        MULTIPLICADORES.put("billon", 1e12);
+        MULTIPLICADORES.put("googol", 1e100);
+    }
 
     private static Set<String> conjunto(String... s) {
         return new HashSet<>(Arrays.asList(s));
     }
 
     public static String normalizar(String s) {
-        String t = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        String t = s.replace("∞", " infinito ");
+        t = Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
         t = t.replaceAll("[^a-z0-9\\s\\-_:@~^.]", " ");
         return t.trim().replaceAll("\\s+", " ");
     }
@@ -112,29 +185,139 @@ public final class Desejos {
         return w.matches("-?\\d{1,9}");
     }
 
-    /** Plural -> singular simples do português (aplicado igual em tudo, então só precisa ser consistente). */
-    public static String singular(String w) {
-        if (w.length() <= 3 || ehNumero(w) || !w.endsWith("s")) return w;
-        int n = w.length();
-        if (w.endsWith("oes") || w.endsWith("aes")) return w.substring(0, n - 3) + "ao";
-        if (w.endsWith("ais")) return w.substring(0, n - 3) + "al";
-        if (w.endsWith("eis")) return w.substring(0, n - 3) + "el";
-        if (w.endsWith("ois")) return w.substring(0, n - 3) + "ol";
-        if (w.endsWith("ns")) return w.substring(0, n - 2) + "m";
-        if (w.endsWith("res") || w.endsWith("zes") || w.endsWith("ses")) return w.substring(0, n - 2);
-        return w.substring(0, n - 1);
+    /** Lê um número: 1000, 1.5, 1e100, 100^100^100, infinito... (null se não for número). */
+    public static Double valor(String w) {
+        if (INFINITOS.contains(w)) return Double.POSITIVE_INFINITY;
+        String s = w;
+        if (s.matches("\\d{1,3}(\\.\\d{3})+")) s = s.replace(".", ""); // 1.000.000
+        if (!s.matches("-?\\d+(\\.\\d+)?(e[+-]?\\d+)?(\\^-?\\d+(\\.\\d+)?(e[+-]?\\d+)?)*")) return null;
+        try {
+            String[] partes = s.split("\\^");
+            double r = Double.parseDouble(partes[partes.length - 1]);
+            for (int i = partes.length - 2; i >= 0; i--) r = Math.pow(Double.parseDouble(partes[i]), r);
+            return Double.isNaN(r) ? Double.POSITIVE_INFINITY : r;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
-    /** Texto normalizado -> palavras importantes, no singular. */
-    public static List<String> tokens(String normalizado) {
+    private static boolean ehPalavraDeNumero(String w) {
+        return valor(w) != null || MULTIPLICADORES.containsKey(w) || POTENCIA.contains(w);
+    }
+
+    /** Todos os números do texto, entendendo "10 elevado a 100" e "2 milhões". */
+    public static List<Double> valores(String normalizado) {
+        List<Double> out = new ArrayList<>();
+        boolean potencia = false;
+        for (String w : normalizado.split(" ")) {
+            if (w.isEmpty()) continue;
+            Double v = valor(w);
+            if (v != null) {
+                if (potencia && !out.isEmpty()) {
+                    int i = out.size() - 1;
+                    out.set(i, Math.pow(out.get(i), v));
+                } else {
+                    out.add(v);
+                }
+                potencia = false;
+                continue;
+            }
+            Double mult = MULTIPLICADORES.get(w);
+            if (mult != null) {
+                if (out.isEmpty()) out.add(mult);
+                else out.set(out.size() - 1, out.get(out.size() - 1) * mult);
+                continue;
+            }
+            if (POTENCIA.contains(w)) potencia = true;
+        }
+        return out;
+    }
+
+    /** Número bonito: 1000, 2.5, 1.000e200, ∞. */
+    public static String formatar(double v) {
+        if (Double.isNaN(v)) return "?";
+        if (Double.isInfinite(v)) return v > 0 ? "∞" : "-∞";
+        if (Math.abs(v) >= 1e9) return String.format(Locale.ROOT, "%.3e", v).replace("e+", "e");
+        if (v == Math.rint(v)) return String.valueOf((long) v);
+        return String.format(Locale.ROOT, "%.2f", v);
+    }
+
+    private static boolean ehFiller(String w, Idioma id) {
+        if (w.equals("no")) return id == PT;   // "no" = "em + o" em português, mas é negação em inglês/espanhol
+        if (w.equals("la")) return id != PT;   // "lá" em português, artigo em espanhol
+        return FILLER.contains(w);
+    }
+
+    private static boolean ehNegacao(String w, Idioma id) {
+        if (w.equals("no")) return id != PT;
+        return NEGACAO.contains(w);
+    }
+
+    /** Plural -> singular (precisa só ser consistente, porque é aplicado igual no pedido e nos nomes). */
+    public static String singular(String w, Idioma id) {
+        if (w.length() <= 3 || ehPalavraDeNumero(w) || !w.endsWith("s")) return w;
+        int n = w.length();
+        switch (id) {
+            case EN -> {
+                String irregular = switch (w) {
+                    case "wolves" -> "wolf";
+                    case "leaves" -> "leaf";
+                    case "shelves" -> "shelf";
+                    case "knives" -> "knife";
+                    case "lives" -> "life";
+                    case "mice" -> "mouse";
+                    case "glasses" -> "glass";
+                    case "boxes" -> "box";
+                    case "axes" -> "axe";
+                    case "potatoes" -> "potato";
+                    case "tomatoes" -> "tomato";
+                    default -> null;
+                };
+                if (irregular != null) return irregular;
+                if (w.endsWith("ss") || w.endsWith("us") || w.endsWith("is")) return w;
+                if (w.endsWith("ches") || w.endsWith("shes") || w.endsWith("xes")) return w.substring(0, n - 2);
+                return w.substring(0, n - 1);
+            }
+            case ES -> {
+                if (w.endsWith("ces")) return w.substring(0, n - 3) + "z";
+                if (n > 4 && w.endsWith("es") && "rlnd".indexOf(w.charAt(n - 3)) >= 0) return w.substring(0, n - 2);
+                return w.substring(0, n - 1);
+            }
+            default -> {
+                if (w.endsWith("oes") || w.endsWith("aes")) return w.substring(0, n - 3) + "ao";
+                if (w.endsWith("ais")) return w.substring(0, n - 3) + "al";
+                if (w.endsWith("eis")) return w.substring(0, n - 3) + "el";
+                if (w.endsWith("ois")) return w.substring(0, n - 3) + "ol";
+                if (w.endsWith("ns")) return w.substring(0, n - 2) + "m";
+                if (w.endsWith("res") || w.endsWith("zes") || w.endsWith("ses")) return w.substring(0, n - 2);
+                return w.substring(0, n - 1);
+            }
+        }
+    }
+
+    /** Texto normalizado -> palavras importantes, no singular. Números continuam na lista. */
+    public static List<String> tokens(String normalizado, Idioma id) {
         String t = " " + normalizado + " ";
-        t = t.replace(" para de ", " parar ").replace(" pare de ", " parar ").replace(" chega de ", " parar ")
-                .replace(" nao quero mais ", " nao ").replace(" nunca mais ", " nao ").replace(" nao quero ", " nao ")
-                .replace(" nao vou mais ", " nao ");
+        String[][] trocas = {
+                {" para de ", " parar "}, {" pare de ", " parar "}, {" chega de ", " parar "},
+                {" deja de ", " parar "}, {" dejar de ", " parar "}, {" deje de ", " parar "}, {" basta de ", " parar "},
+                {" nao quero mais ", " nao "}, {" nunca mais ", " nao "}, {" nao quero ", " nao "}, {" nao vou mais ", " nao "},
+                {" no quiero mas ", " nao "}, {" no quiero ", " nao "}, {" ya no ", " nao "},
+                {" no more ", " nao "}, {" dont want ", " nao "}, {" do not ", " nao "}, {" don t ", " nao "},
+                {" stop being ", " nao "}, {" no longer ", " nao "}};
+        for (String[] tr : trocas) t = t.replace(tr[0], tr[1]);
+        // "para o tempo" / "para la lluvia" no começo da frase = "parar" (imperativo)
+        for (String ini : new String[]{" para o ", " para a ", " para os ", " para as ", " para el ", " para la ",
+                " para los ", " para las ", " pare o ", " pare a "}) {
+            if (t.startsWith(ini)) {
+                t = " parar " + t.substring(ini.length());
+                break;
+            }
+        }
         List<String> out = new ArrayList<>();
         for (String w : t.trim().split(" ")) {
-            if (w.isEmpty() || FILLER.contains(w)) continue;
-            out.add(singular(w));
+            if (w.isEmpty() || ehFiller(w, id)) continue;
+            out.add(singular(w, id));
         }
         return out;
     }
@@ -154,10 +337,11 @@ public final class Desejos {
         return prev[b.length()];
     }
 
-    /** Palavras iguais, ou quase iguais (erro de digitação) se forem compridas. */
+    /** Palavras iguais, quase iguais (erro de digitação) ou só uma letra a mais no fim (plural/verbo). */
     public static boolean parecido(String a, String b) {
         if (a.equals(b)) return true;
         int min = Math.min(a.length(), b.length());
+        if (min >= 4 && Math.abs(a.length() - b.length()) == 1 && (a.startsWith(b) || b.startsWith(a))) return true;
         if (min < 6) return false;
         int lim = min >= 9 ? 2 : 1;
         if (Math.abs(a.length() - b.length()) > lim) return false;
@@ -189,211 +373,415 @@ public final class Desejos {
         void executar(ServerPlayer p, Pedido d);
     }
 
-    private record Pedido(boolean ligar, List<Integer> numeros, String texto) {
+    private record Pedido(boolean ligar, List<Double> valores, String texto, Idioma idioma) {
         int numero(int padrao) {
-            return numeros.isEmpty() ? padrao : numeros.get(0);
+            if (valores.isEmpty()) return padrao;
+            double v = valores.get(0);
+            return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, v));
+        }
+
+        double valor(double padrao) {
+            return valores.isEmpty() ? padrao : valores.get(0);
+        }
+
+        boolean tem(String... pedacos) {
+            String t = " " + texto + " ";
+            for (String p : pedacos) if (t.contains(p)) return true;
+            return false;
         }
     }
 
     private record Intencao(String id, boolean negavel, Acao acao) {}
 
-    private record Gatilho(String frase, List<String> tokens, Intencao intencao, Boolean fixo) {}
+    private record Gatilho(String frase, Idioma idioma, List<String> tokens, Intencao intencao, Boolean fixo) {}
 
-    private record Entendimento(Intencao intencao, boolean ligar, List<Integer> numeros, boolean exato) {}
+    private record Entendimento(Intencao intencao, boolean ligar, List<Double> valores, boolean exato) {}
 
     private static final List<Gatilho> GATILHOS = new ArrayList<>();
 
-    private static Intencao def(String id, boolean negavel, Acao acao, String... frases) {
-        Intencao in = new Intencao(id, negavel, acao);
-        gat(in, null, frases);
-        return in;
+    private static Intencao def(String id, boolean negavel, Acao acao) {
+        return new Intencao(id, negavel, acao);
     }
 
-    /** fixo = true/false: a frase já diz se é ligar ou desligar (ignora negação). null = depende da negação. */
-    private static void gat(Intencao in, Boolean fixo, String... frases) {
+    /** Frases que ativam uma intenção. fixo = true/false: a frase já diz se liga ou desliga. null = depende de negação. */
+    private static void t(Intencao in, Idioma id, Boolean fixo, String... frases) {
         for (String f : frases) {
-            List<String> t = tokens(normalizar(f));
-            if (!t.isEmpty()) GATILHOS.add(new Gatilho(f, t, in, fixo));
+            List<String> tk = new ArrayList<>();
+            for (String w : tokens(normalizar(f), id)) if (!ehPalavraDeNumero(w)) tk.add(w);
+            if (!tk.isEmpty()) GATILHOS.add(new Gatilho(f, id, tk, in, fixo));
         }
     }
 
     static {
         // ---------------- Voo ----------------
-        Intencao voo = def("voo", true, Desejos::voo, "voar", "voo", "asa", "fly", "voando", "planar");
-        gat(voo, false, "pousar", "descer do ceu", "voltar ao chao");
-        def("voo_rapido", false, (p, d) -> velocidadeVoo(p, 0.2F, "Voo turbo ativado."),
-                "voo rapido", "voar rapido", "voar mais rapido", "voo turbo", "voo super rapido", "voar muito rapido");
-        def("voo_normal", false, (p, d) -> velocidadeVoo(p, 0.05F, "Voo na velocidade normal."),
-                "voo normal", "voar devagar", "voo lento", "voar normal", "velocidade voo normal");
+        Intencao voo = def("voo", true, Desejos::voo);
+        t(voo, PT, null, "voar", "voo", "asa", "voando", "planar");
+        t(voo, EN, null, "fly", "flying", "flight", "wings");
+        t(voo, ES, null, "volar", "vuelo", "alas", "volando");
+        t(voo, PT, false, "pousar", "descer do ceu", "voltar ao chao");
+        t(voo, EN, false, "land", "ground");
+        t(voo, ES, false, "aterrizar", "bajar al suelo");
+        Intencao vooRapido = def("voo_rapido", false, (p, d) -> velocidadeVoo(p, 0.2F, "voo_turbo"));
+        t(vooRapido, PT, null, "voo rapido", "voar rapido", "voar mais rapido", "voo turbo", "voar muito rapido");
+        t(vooRapido, EN, null, "fly faster", "fast flight", "faster flight", "fly fast");
+        t(vooRapido, ES, null, "volar rapido", "vuelo rapido", "volar mas rapido");
+        Intencao vooNormal = def("voo_normal", false, (p, d) -> velocidadeVoo(p, 0.05F, "voo_velocidade_normal"));
+        t(vooNormal, PT, null, "voo normal", "voar devagar", "voo lento", "voar normal");
+        t(vooNormal, EN, null, "normal flight", "fly slower", "slow flight", "fly normal");
+        t(vooNormal, ES, null, "vuelo normal", "volar normal", "volar lento");
 
         // ---------------- Imortalidade ----------------
-        Intencao inv = def("invencivel", true, Desejos::invencivel,
-                "invencivel", "imortal", "invencibilidade", "imortalidade", "deus", "modo deus", "god",
-                "godmode", "intocavel", "imune");
-        gat(inv, true, "nao morrer", "nunca morrer", "nao tomar dano", "sem dano", "nao levar dano");
-        gat(inv, false, "vulneravel", "mortal", "sentir dor", "tomar dano", "levar dano", "poder morrer");
+        Intencao inv = def("invencivel", true, Desejos::invencivel);
+        t(inv, PT, null, "invencivel", "imortal", "invencibilidade", "imortalidade", "deus", "modo deus", "intocavel", "imune");
+        t(inv, EN, null, "invincible", "immortal", "invincibility", "immortality", "god mode", "godmode", "god",
+                "invulnerable", "unkillable");
+        t(inv, ES, null, "invencible", "inmortal", "invencibilidad", "inmortalidad", "modo dios", "dios", "invulnerable");
+        t(inv, PT, true, "nao morrer", "nunca morrer", "nao tomar dano", "sem dano", "nao levar dano");
+        t(inv, EN, true, "never die", "no damage", "cant die", "not die");
+        t(inv, ES, true, "no morir", "nunca morir", "sin dano", "no recibir dano");
+        t(inv, PT, false, "vulneravel", "mortal", "sentir dor", "tomar dano", "poder morrer");
+        t(inv, EN, false, "vulnerable", "feel pain", "can die");
+        t(inv, ES, false, "vulnerable", "recibir dano", "sentir dolor", "poder morir");
 
         // ---------------- Corpo ----------------
-        def("curar", false, Desejos::curar, "curar", "cura", "vida", "vida cheia", "encher vida", "heal",
-                "recuperar vida", "sarar", "regenerar vida", "me curar");
-        def("comida", false, Desejos::saciar, "comida", "fome", "saciar", "comer", "alimentar", "matar fome",
-                "food", "barriga cheia");
-        def("xp", true, Desejos::xp, "xp", "experiencia", "nivel", "level", "exp", "nivel xp", "subir nivel");
-        def("consertar", false, Desejos::consertar, "consertar", "reparar", "arrumar item", "conserta", "repara",
-                "fix", "consertar tudo", "reparar item");
-        def("limpar_efeitos", false, (p, d) -> { p.removeAllEffects(); ok(p, "Todos os efeitos foram removidos."); },
-                "leite", "limpar efeito", "remover efeito", "tirar efeito", "sem efeito", "tirar todo efeito",
+        Intencao curar = def("curar", false, Desejos::curar);
+        t(curar, PT, null, "curar", "cura", "vida", "vida cheia", "encher vida", "recuperar vida", "sarar", "regenerar vida");
+        t(curar, EN, null, "heal", "heal me", "full health", "restore health", "health", "cure", "life", "hp");
+        t(curar, ES, null, "curar", "cura", "curame", "vida", "salud", "sanar", "curarme");
+        Intencao comida = def("comida", false, Desejos::saciar);
+        t(comida, PT, null, "comida", "fome", "saciar", "comer", "alimentar", "matar fome", "barriga cheia");
+        t(comida, EN, null, "food", "hunger", "feed", "feed me", "eat", "hungry", "starving");
+        t(comida, ES, null, "comida", "hambre", "alimentar", "comer", "saciar");
+        Intencao xp = def("xp", true, Desejos::xp);
+        t(xp, PT, null, "xp", "experiencia", "nivel", "level", "exp", "subir nivel");
+        t(xp, EN, null, "xp", "experience", "levels", "level", "exp", "level up");
+        t(xp, ES, null, "experiencia", "niveles", "nivel", "xp");
+        Intencao consertar = def("consertar", false, Desejos::consertar);
+        t(consertar, PT, null, "consertar", "reparar", "arrumar item", "conserta", "repara", "consertar tudo");
+        t(consertar, EN, null, "repair", "fix", "fix items", "repair all", "mend");
+        t(consertar, ES, null, "reparar", "arreglar", "reparar todo", "arreglar objetos");
+        Intencao limpaEf = def("limpar_efeitos", false, (p, d) -> { p.removeAllEffects(); ok(p, "efeitos_limpos"); });
+        t(limpaEf, PT, null, "leite", "limpar efeito", "remover efeito", "tirar efeito", "sem efeito", "tirar todo efeito",
                 "remover todo efeito", "limpar todo efeito");
+        t(limpaEf, EN, null, "milk", "clear effects", "remove effects", "no effects", "remove all effects", "clean effects");
+        t(limpaEf, ES, null, "leche", "quitar efectos", "limpiar efectos", "sin efectos", "quitar todos efectos");
 
         // Efeitos (ligam para sempre; com negação, removem)
-        def("forca", true, (p, d) -> efeito(p, MobEffects.DAMAGE_BOOST, 9, "Super força", d.ligar()),
-                "super forca", "forca", "forte", "super forte", "soco forte", "forca maxima");
-        def("velocidade", true, (p, d) -> efeito(p, MobEffects.MOVEMENT_SPEED, 4, "Super velocidade", d.ligar()),
-                "super velocidade", "velocidade", "rapido", "correr", "correr rapido", "speed", "flash", "super rapido");
-        def("pulo", true, (p, d) -> efeito(p, MobEffects.JUMP, 3, "Super pulo", d.ligar()),
-                "super pulo", "pulo", "pular", "pular alto", "salto", "super salto", "jump", "pulo alto");
-        def("pressa", true, (p, d) -> efeito(p, MobEffects.DIG_SPEED, 9, "Mineração instantânea", d.ligar()),
-                "minerar rapido", "pressa", "haste", "quebrar rapido", "mineracao rapida", "minerar", "quebrar bloco rapido");
-        def("visao", true, (p, d) -> efeito(p, MobEffects.NIGHT_VISION, 0, "Visão noturna", d.ligar()),
-                "visao noturna", "enxergar escuro", "ver escuro", "night vision", "enxergar", "visao");
-        def("agua", true, (p, d) -> efeito(p, MobEffects.WATER_BREATHING, 0, "Respiração aquática", d.ligar()),
-                "respirar agua", "respirar debaixo agua", "respiracao aquatica", "respirar embaixo agua", "respirar");
-        Intencao invis = def("invisivel", true, (p, d) -> efeito(p, MobEffects.INVISIBILITY, 0, "Invisibilidade", d.ligar()),
-                "invisivel", "invisibilidade", "sumir", "desaparecer");
-        gat(invis, false, "aparecer", "visivel", "ficar visivel", "reaparecer");
-        def("brilho", true, (p, d) -> efeito(p, MobEffects.GLOWING, 0, "Brilho", d.ligar()),
-                "brilhar", "brilho", "aura", "glowing", "brilhante");
-        def("fogo", true, (p, d) -> efeito(p, MobEffects.FIRE_RESISTANCE, 0, "Imunidade ao fogo", d.ligar()),
-                "resistencia fogo", "imune fogo", "nadar lava", "resistente fogo", "nao queimar");
-        def("sorte", true, (p, d) -> efeito(p, MobEffects.LUCK, 4, "Sorte", d.ligar()), "sorte", "sortudo");
+        Intencao forca = def("forca", true, (p, d) -> efeito(p, MobEffects.DAMAGE_BOOST, 9, d.ligar()));
+        t(forca, PT, null, "super forca", "forca", "forte", "super forte", "soco forte", "forca maxima");
+        t(forca, EN, null, "super strength", "strength", "strong", "super strong");
+        t(forca, ES, null, "super fuerza", "fuerza", "fuerte", "super fuerte");
+        Intencao velocidade = def("velocidade", true, (p, d) -> efeito(p, MobEffects.MOVEMENT_SPEED, 4, d.ligar()));
+        t(velocidade, PT, null, "super velocidade", "velocidade", "rapido", "correr", "correr rapido", "flash", "super rapido");
+        t(velocidade, EN, null, "super speed", "speed", "fast", "run fast", "speedy", "run faster");
+        t(velocidade, ES, null, "super velocidad", "velocidad", "rapido", "correr rapido", "correr");
+        Intencao pulo = def("pulo", true, (p, d) -> efeito(p, MobEffects.JUMP, 3, d.ligar()));
+        t(pulo, PT, null, "super pulo", "pulo", "pular", "pular alto", "salto", "super salto", "pulo alto");
+        t(pulo, EN, null, "super jump", "jump", "jump high", "high jump", "jump boost");
+        t(pulo, ES, null, "super salto", "salto", "saltar", "saltar alto", "brincar");
+        Intencao pressa = def("pressa", true, (p, d) -> efeito(p, MobEffects.DIG_SPEED, 9, d.ligar()));
+        t(pressa, PT, null, "minerar rapido", "pressa", "haste", "quebrar rapido", "mineracao rapida", "minerar");
+        t(pressa, EN, null, "mine fast", "haste", "fast mining", "instant mining", "mine faster");
+        t(pressa, ES, null, "minar rapido", "prisa", "mineria rapida", "picar rapido");
+        Intencao visao = def("visao", true, (p, d) -> efeito(p, MobEffects.NIGHT_VISION, 0, d.ligar()));
+        t(visao, PT, null, "visao noturna", "enxergar escuro", "ver escuro", "enxergar", "visao");
+        t(visao, EN, null, "night vision", "see in dark", "see in the dark");
+        t(visao, ES, null, "vision nocturna", "ver en oscuridad", "ver oscuro");
+        Intencao agua = def("agua", true, (p, d) -> efeito(p, MobEffects.WATER_BREATHING, 0, d.ligar()));
+        t(agua, PT, null, "respirar agua", "respirar debaixo agua", "respiracao aquatica", "respirar embaixo agua", "respirar");
+        t(agua, EN, null, "water breathing", "breathe underwater", "breathe water");
+        t(agua, ES, null, "respirar bajo agua", "respiracion acuatica", "respirar agua");
+        Intencao invis = def("invisivel", true, (p, d) -> efeito(p, MobEffects.INVISIBILITY, 0, d.ligar()));
+        t(invis, PT, null, "invisivel", "invisibilidade", "sumir", "desaparecer");
+        t(invis, EN, null, "invisible", "invisibility", "vanish", "disappear");
+        t(invis, ES, null, "invisible", "invisibilidad", "desaparecer");
+        t(invis, PT, false, "aparecer", "visivel", "ficar visivel", "reaparecer");
+        t(invis, EN, false, "visible", "reappear", "appear");
+        t(invis, ES, false, "visible", "aparecer", "reaparecer");
+        Intencao brilho = def("brilho", true, (p, d) -> efeito(p, MobEffects.GLOWING, 0, d.ligar()));
+        t(brilho, PT, null, "brilhar", "brilho", "aura", "brilhante");
+        t(brilho, EN, null, "glow", "glowing", "shine");
+        t(brilho, ES, null, "brillar", "brillo", "brillante");
+        Intencao fogo = def("fogo", true, (p, d) -> efeito(p, MobEffects.FIRE_RESISTANCE, 0, d.ligar()));
+        t(fogo, PT, null, "resistencia fogo", "imune fogo", "nadar lava", "resistente fogo", "nao queimar");
+        t(fogo, EN, null, "fire resistance", "fireproof", "immune to fire", "swim in lava");
+        t(fogo, ES, null, "resistencia fuego", "inmune fuego", "nadar lava");
+        Intencao sorte = def("sorte", true, (p, d) -> efeito(p, MobEffects.LUCK, 4, d.ligar()));
+        t(sorte, PT, null, "sorte", "sortudo");
+        t(sorte, EN, null, "luck", "lucky");
+        t(sorte, ES, null, "suerte");
 
         // ---------------- Tamanho e física ----------------
-        def("gigante", true, (p, d) -> tamanho(p, d.ligar() ? d.numero(5) : 1),
-                "gigante", "enorme", "grande", "crescer", "tita", "titan", "gigantesco", "aumentar tamanho");
-        def("pequeno", true, (p, d) -> tamanho(p, d.ligar() ? 0.25 : 1),
-                "pequeno", "mini", "minusculo", "encolher", "formiga", "diminuir", "pequenininho", "diminuir tamanho");
-        def("tamanho", false, (p, d) -> tamanho(p, d.numero(1)),
-                "tamanho", "tamanho normal", "altura normal", "voltar tamanho", "tamanho original");
-        def("sem_gravidade", false, (p, d) -> gravidade(p, 0.01, "Você flutua como na Lua."),
-                "sem gravidade", "gravidade zero", "zero gravidade", "lua", "gravidade lunar", "flutuar",
-                "baixa gravidade", "gravidade baixa", "tirar gravidade", "desligar gravidade", "desliga gravidade",
-                "desativar gravidade", "sem peso");
-        def("super_gravidade", false, (p, d) -> gravidade(p, 0.3, "Gravidade esmagadora."),
-                "super gravidade", "gravidade alta", "gravidade forte", "pesado", "mais gravidade");
-        def("gravidade_normal", false, (p, d) -> gravidade(p, 0.08, "Gravidade normal."),
-                "gravidade normal", "voltar gravidade", "gravidade");
-        Intencao alc = def("alcance", true, (p, d) -> alcance(p, d.ligar()),
-                "alcance", "alcance infinito", "braco longo", "alcance longo", "pegar longe", "alcance maior", "longe");
-        gat(alc, false, "alcance normal");
-        Intencao vmax = def("vida_max", true, (p, d) -> vidaMaxima(p, d.ligar() ? d.numero(50) : 10),
-                "vida maxima", "mais vida", "mais coracao", "coracao", "vida extra", "coracao extra");
-        gat(vmax, false, "vida normal", "coracao normal");
+        Intencao gigante = def("gigante", true, (p, d) -> tamanho(p, d.ligar() ? d.valor(5) : 1));
+        t(gigante, PT, null, "gigante", "enorme", "grande", "crescer", "tita", "titan", "gigantesco");
+        t(gigante, EN, null, "giant", "huge", "grow", "big", "bigger", "titan");
+        t(gigante, ES, null, "gigante", "enorme", "crecer", "grande", "titan");
+        Intencao pequeno = def("pequeno", true, (p, d) -> tamanho(p, d.ligar() ? 0.25 : 1));
+        t(pequeno, PT, null, "pequeno", "mini", "minusculo", "encolher", "formiga", "diminuir", "pequenininho");
+        t(pequeno, EN, null, "small", "tiny", "shrink", "smaller", "ant");
+        t(pequeno, ES, null, "pequeno", "diminuto", "encoger", "mini", "hormiga");
+        Intencao tamanho = def("tamanho", false, (p, d) -> tamanho(p, d.valor(1)));
+        t(tamanho, PT, null, "tamanho", "tamanho normal", "altura normal", "voltar tamanho", "tamanho original");
+        t(tamanho, EN, null, "size", "normal size", "reset size");
+        t(tamanho, ES, null, "tamano", "tamano normal");
+        Intencao semGrav = def("sem_gravidade", false, (p, d) -> gravidade(p, 0.01, "gravidade_lua"));
+        t(semGrav, PT, null, "sem gravidade", "gravidade zero", "zero gravidade", "lua", "gravidade lunar", "flutuar",
+                "baixa gravidade", "gravidade baixa", "tirar gravidade", "desligar gravidade", "desativar gravidade", "sem peso");
+        t(semGrav, EN, null, "no gravity", "zero gravity", "low gravity", "moon", "float", "disable gravity");
+        t(semGrav, ES, null, "sin gravedad", "gravedad cero", "baja gravedad", "luna", "flotar", "quitar gravedad");
+        Intencao superGrav = def("super_gravidade", false, (p, d) -> gravidade(p, 0.3, "gravidade_forte"));
+        t(superGrav, PT, null, "super gravidade", "gravidade alta", "gravidade forte", "pesado", "mais gravidade");
+        t(superGrav, EN, null, "high gravity", "super gravity", "heavy", "strong gravity");
+        t(superGrav, ES, null, "super gravedad", "gravedad alta", "pesado");
+        Intencao gravNormal = def("gravidade_normal", false, (p, d) -> gravidade(p, 0.08, "gravidade_normal"));
+        t(gravNormal, PT, null, "gravidade normal", "voltar gravidade", "gravidade");
+        t(gravNormal, EN, null, "normal gravity", "gravity", "reset gravity");
+        t(gravNormal, ES, null, "gravedad normal", "gravedad");
+
+        // ---------------- Números gigantes: vida, alcance, dano, hitbox ----------------
+        Intencao vida = def("vida_max", true, Desejos::vida);
+        t(vida, PT, null, "vida maxima", "mais vida", "mais coracao", "coracao", "vida extra", "coracao extra");
+        t(vida, EN, null, "max health", "more health", "extra health", "more hearts", "hearts", "max hp", "health boost");
+        t(vida, ES, null, "vida maxima", "mas vida", "corazones", "mas corazones", "vida extra");
+        t(vida, PT, false, "vida normal", "coracao normal");
+        t(vida, EN, false, "normal health", "reset health");
+        t(vida, ES, false, "vida normal");
+        Intencao alcance = def("alcance", true, Desejos::alcance);
+        t(alcance, PT, null, "alcance", "braco longo", "alcance longo", "pegar longe", "alcance maior", "longe", "reach");
+        t(alcance, EN, null, "reach", "range", "long reach", "long arms", "attack range", "reach distance");
+        t(alcance, ES, null, "alcance", "brazo largo", "rango");
+        t(alcance, PT, false, "alcance normal");
+        t(alcance, EN, false, "normal reach", "reset reach");
+        t(alcance, ES, false, "alcance normal");
+        Intencao dano = def("dano", true, Desejos::dano);
+        t(dano, PT, null, "dano", "dano item", "dano arma", "dano espada", "ataque", "poder ataque");
+        t(dano, EN, null, "damage", "attack damage", "weapon damage", "sword damage", "attack");
+        t(dano, ES, null, "dano", "dano arma", "ataque");
+        t(dano, PT, false, "dano normal");
+        t(dano, EN, false, "normal damage", "reset damage");
+        t(dano, ES, false, "dano normal");
+        Intencao hitbox = def("hitbox", true, Desejos::hitbox);
+        t(hitbox, PT, null, "hitbox", "hit box", "caixa colisao", "area acerto");
+        t(hitbox, EN, null, "hitbox", "hit box", "bounding box", "collision box");
+        t(hitbox, ES, null, "hitbox", "caja colision", "caja golpe");
 
         // ---------------- Modos de jogo ----------------
-        def("criativo", true, (p, d) -> modo(p, d.ligar() ? GameType.CREATIVE : GameType.SURVIVAL),
-                "criativo", "modo criativo", "creative", "gm1");
-        def("sobrevivencia", true, (p, d) -> modo(p, d.ligar() ? GameType.SURVIVAL : GameType.CREATIVE),
-                "sobrevivencia", "modo sobrevivencia", "survival", "sobreviver", "gm0");
-        def("espectador", true, (p, d) -> modo(p, d.ligar() ? GameType.SPECTATOR : GameType.SURVIVAL),
-                "espectador", "modo espectador", "spectator", "fantasma", "atravessar parede", "noclip", "gm3");
-        def("aventura", true, (p, d) -> modo(p, d.ligar() ? GameType.ADVENTURE : GameType.SURVIVAL),
-                "aventura", "modo aventura", "adventure", "gm2");
+        Intencao criativo = def("criativo", true, (p, d) -> modo(p, d.ligar() ? GameType.CREATIVE : GameType.SURVIVAL));
+        t(criativo, PT, null, "criativo", "modo criativo", "gm1");
+        t(criativo, EN, null, "creative", "creative mode", "gm1");
+        t(criativo, ES, null, "creativo", "modo creativo");
+        Intencao sobrev = def("sobrevivencia", true, (p, d) -> modo(p, d.ligar() ? GameType.SURVIVAL : GameType.CREATIVE));
+        t(sobrev, PT, null, "sobrevivencia", "modo sobrevivencia", "sobreviver", "gm0");
+        t(sobrev, EN, null, "survival", "survival mode", "survive", "gm0");
+        t(sobrev, ES, null, "supervivencia", "modo supervivencia", "sobrevivir");
+        Intencao espect = def("espectador", true, (p, d) -> modo(p, d.ligar() ? GameType.SPECTATOR : GameType.SURVIVAL));
+        t(espect, PT, null, "espectador", "modo espectador", "fantasma", "atravessar parede", "noclip", "gm3");
+        t(espect, EN, null, "spectator", "spectator mode", "ghost", "walk through walls", "noclip", "gm3");
+        t(espect, ES, null, "espectador", "modo espectador", "fantasma", "atravesar paredes");
+        Intencao avent = def("aventura", true, (p, d) -> modo(p, d.ligar() ? GameType.ADVENTURE : GameType.SURVIVAL));
+        t(avent, PT, null, "aventura", "modo aventura", "gm2");
+        t(avent, EN, null, "adventure", "adventure mode", "gm2");
+        t(avent, ES, null, "aventura", "modo aventura");
 
-        // ---------------- Tempo ----------------
-        def("dia", false, (p, d) -> hora(p, 1000L, "Faça-se a luz."),
-                "dia", "manha", "amanhecer", "de dia", "faca-se a luz", "faca se luz", "day", "clarear");
-        def("meio_dia", false, (p, d) -> hora(p, 6000L, "O sol está no ponto mais alto."),
-                "meio dia", "meio-dia", "meiodia", "noon");
-        def("tarde", false, (p, d) -> hora(p, 12000L, "O sol começa a se pôr."),
-                "tarde", "entardecer", "por-do-sol", "sunset", "fim de tarde");
-        def("noite", false, (p, d) -> hora(p, 13000L, "Que venha a noite."),
-                "noite", "anoitecer", "escurecer", "night", "de noite");
-        def("meia_noite", false, (p, d) -> hora(p, 18000L, "Meia-noite."), "meia noite", "meia-noite", "midnight");
-        def("parar_tempo", false, (p, d) -> cicloDia(p, false),
-                "parar tempo", "congelar tempo", "tempo parado", "dia eterno", "parar relogio", "congelar dia",
-                "noite eterna", "pausar tempo");
-        def("voltar_tempo", false, (p, d) -> cicloDia(p, true),
-                "voltar tempo", "descongelar tempo", "tempo normal", "liberar tempo", "continuar tempo", "despausar tempo");
+        // ---------------- Hora do dia ----------------
+        Intencao dia = def("dia", false, (p, d) -> hora(p, 1000L, "dia"));
+        t(dia, PT, null, "dia", "manha", "amanhecer", "de dia", "faca-se a luz", "faca se luz", "clarear");
+        t(dia, EN, null, "day", "daytime", "morning", "sunrise", "let there be light");
+        t(dia, ES, null, "dia", "manana", "amanecer", "de dia", "hagase la luz");
+        Intencao meioDia = def("meio_dia", false, (p, d) -> hora(p, 6000L, "meio_dia"));
+        t(meioDia, PT, null, "meio dia", "meio-dia", "meiodia");
+        t(meioDia, EN, null, "noon", "midday");
+        t(meioDia, ES, null, "mediodia", "medio dia");
+        Intencao tarde = def("tarde", false, (p, d) -> hora(p, 12000L, "tarde"));
+        t(tarde, PT, null, "tarde", "entardecer", "por-do-sol", "fim de tarde");
+        t(tarde, EN, null, "sunset", "evening", "afternoon", "dusk");
+        t(tarde, ES, null, "tarde", "atardecer", "puesta sol");
+        Intencao noite = def("noite", false, (p, d) -> hora(p, 13000L, "noite"));
+        t(noite, PT, null, "noite", "anoitecer", "escurecer", "de noite");
+        t(noite, EN, null, "night", "nighttime", "make it night");
+        t(noite, ES, null, "noche", "anochecer", "de noche");
+        Intencao meiaNoite = def("meia_noite", false, (p, d) -> hora(p, 18000L, "meia_noite"));
+        t(meiaNoite, PT, null, "meia noite", "meia-noite");
+        t(meiaNoite, EN, null, "midnight");
+        t(meiaNoite, ES, null, "medianoche", "media noche");
+
+        // ---------------- Parar o tempo (de verdade) ----------------
+        Intencao pararTempo = def("parar_tempo", false, (p, d) -> TempoParado.parar(p));
+        t(pararTempo, PT, null, "parar tempo", "congelar tempo", "tempo parado", "pausar tempo", "parar mundo",
+                "congelar mundo", "za warudo", "toki yo tomare", "parar o tempo");
+        t(pararTempo, EN, null, "stop time", "time stop", "freeze time", "pause time", "freeze the world", "za warudo");
+        t(pararTempo, ES, null, "parar tiempo", "detener tiempo", "congelar tiempo", "pausar tiempo", "tiempo detenido");
+        Intencao voltarTempo = def("voltar_tempo", false, Desejos::voltarTempo);
+        t(voltarTempo, PT, null, "voltar tempo", "descongelar tempo", "tempo normal", "liberar tempo", "continuar tempo",
+                "despausar tempo", "tempo volta", "tempo voltar", "descongelar mundo");
+        t(voltarTempo, EN, null, "resume time", "unfreeze time", "unpause time", "time resume", "start time", "time flows",
+                "time moves");
+        t(voltarTempo, ES, null, "reanudar tiempo", "descongelar tiempo", "continuar tiempo", "volver tiempo", "tiempo normal");
+        Intencao cicloParar = def("ciclo_parar", false, (p, d) -> cicloDia(p, false));
+        t(cicloParar, PT, null, "dia eterno", "noite eterna", "parar ciclo dia", "congelar dia", "parar relogio", "parar sol");
+        t(cicloParar, EN, null, "eternal day", "eternal night", "stop daylight cycle", "freeze daylight", "stop the sun");
+        t(cicloParar, ES, null, "dia eterno", "noche eterna", "parar ciclo dia", "detener sol");
+        Intencao cicloVoltar = def("ciclo_voltar", false, (p, d) -> cicloDia(p, true));
+        t(cicloVoltar, PT, null, "voltar ciclo dia", "ciclo dia normal", "ciclo do dia");
+        t(cicloVoltar, EN, null, "resume daylight cycle", "daylight cycle", "normal daylight");
+        t(cicloVoltar, ES, null, "ciclo dia normal", "volver ciclo dia");
 
         // ---------------- Clima ----------------
-        def("sol", false, (p, d) -> clima(p, false, false, "O céu se abre."),
-                "sol", "ceu limpo", "tempo bom", "limpar clima", "limpar ceu", "parar chuva", "sem chuva",
+        Intencao sol = def("sol", false, (p, d) -> clima(p, false, false, "sol"));
+        t(sol, PT, null, "sol", "ceu limpo", "tempo bom", "limpar clima", "limpar ceu", "parar chuva", "sem chuva",
                 "tempo limpo", "ensolarado");
-        def("chuva", true, (p, d) -> {
-            if (d.ligar()) clima(p, true, false, "Que chova.");
-            else clima(p, false, false, "A chuva para.");
-        }, "chuva", "chover", "rain", "chuvoso");
-        def("tempestade", true, (p, d) -> {
-            if (d.ligar()) clima(p, true, true, "Que os céus rujam.");
-            else clima(p, false, false, "A tempestade se acalma.");
-        }, "tempestade", "trovao", "trovoada", "thunder", "temporal");
+        t(sol, EN, null, "clear weather", "sun", "sunny", "clear sky", "stop rain", "no rain", "clear skies");
+        t(sol, ES, null, "sol", "despejado", "cielo despejado", "parar lluvia", "sin lluvia", "buen tiempo", "soleado");
+        Intencao chuva = def("chuva", true, (p, d) -> {
+            if (d.ligar()) clima(p, true, false, "chuva");
+            else clima(p, false, false, "chuva_para");
+        });
+        t(chuva, PT, null, "chuva", "chover", "chuvoso");
+        t(chuva, EN, null, "rain", "rainy", "raining");
+        t(chuva, ES, null, "lluvia", "llover", "lluvioso", "llueva");
+        Intencao tempestade = def("tempestade", true, (p, d) -> {
+            if (d.ligar()) clima(p, true, true, "tempestade");
+            else clima(p, false, false, "tempestade_para");
+        });
+        t(tempestade, PT, null, "tempestade", "trovao", "trovoada", "temporal");
+        t(tempestade, EN, null, "storm", "thunder", "thunderstorm");
+        t(tempestade, ES, null, "tormenta", "trueno", "tempestad");
 
         // ---------------- Dificuldade e regras ----------------
-        def("pacifico", false, (p, d) -> dificuldade(p, Difficulty.PEACEFUL),
-                "pacifico", "peaceful", "sem monstro", "modo pacifico", "dificuldade pacifica");
-        def("facil", false, (p, d) -> dificuldade(p, Difficulty.EASY), "facil", "easy", "dificuldade facil");
-        def("normal_dif", false, (p, d) -> dificuldade(p, Difficulty.NORMAL), "dificuldade normal", "dificuldade media");
-        def("dificil", false, (p, d) -> dificuldade(p, Difficulty.HARD),
-                "dificil", "hard", "dificuldade dificil", "modo dificil", "hardcore");
-        Intencao keep = def("manter_inv", true, (p, d) -> regra(p, GameRules.RULE_KEEPINVENTORY, d.ligar(), "Manter inventário ao morrer"),
-                "manter inventario", "keep inventory", "keepinventory", "manter item");
-        gat(keep, true, "nao perder item", "nao perder inventario");
-        def("camera_lenta", false, (p, d) -> comando(p, "tick rate 5"),
-                "camera lenta", "slow motion", "jogo lento", "tempo lento", "camera lento", "camara lenta");
-        def("acelerar", false, (p, d) -> comando(p, "tick rate " + Math.max(1, Math.min(d.numero(100), 1000))),
-                "acelerar jogo", "acelerar tempo", "jogo rapido", "tempo rapido", "acelerar", "fast forward");
-        def("tick_normal", false, (p, d) -> comando(p, "tick rate 20"),
-                "velocidade normal", "jogo normal", "tick normal", "velocidade jogo normal");
+        Intencao pacif = def("pacifico", false, (p, d) -> dificuldade(p, Difficulty.PEACEFUL));
+        t(pacif, PT, null, "pacifico", "sem monstro", "modo pacifico", "dificuldade pacifica");
+        t(pacif, EN, null, "peaceful", "no monsters", "peaceful mode");
+        t(pacif, ES, null, "pacifico", "sin monstruos", "modo pacifico");
+        Intencao facil = def("facil", false, (p, d) -> dificuldade(p, Difficulty.EASY));
+        t(facil, PT, null, "facil", "dificuldade facil");
+        t(facil, EN, null, "easy", "easy mode");
+        t(facil, ES, null, "facil", "dificultad facil");
+        Intencao normalDif = def("normal_dif", false, (p, d) -> dificuldade(p, Difficulty.NORMAL));
+        t(normalDif, PT, null, "dificuldade normal", "dificuldade media");
+        t(normalDif, EN, null, "normal difficulty", "normal mode");
+        t(normalDif, ES, null, "dificultad normal");
+        Intencao dificil = def("dificil", false, (p, d) -> dificuldade(p, Difficulty.HARD));
+        t(dificil, PT, null, "dificil", "dificuldade dificil", "modo dificil", "hardcore");
+        t(dificil, EN, null, "hard", "hard mode", "hardcore");
+        t(dificil, ES, null, "dificil", "modo dificil");
+        Intencao keep = def("manter_inv", true, (p, d) -> regra(p, GameRules.RULE_KEEPINVENTORY, d.ligar(), "regra_manter_inventario"));
+        t(keep, PT, null, "manter inventario", "keep inventory", "keepinventory", "manter item");
+        t(keep, EN, null, "keep inventory", "keepinventory", "keep items");
+        t(keep, ES, null, "mantener inventario", "mantener objetos");
+        t(keep, PT, true, "nao perder item", "nao perder inventario");
+        t(keep, ES, true, "no perder objetos", "no perder inventario");
+        Intencao lenta = def("camera_lenta", false, (p, d) -> comando(p, "tick rate 5"));
+        t(lenta, PT, null, "camera lenta", "jogo lento", "tempo lento", "camara lenta");
+        t(lenta, EN, null, "slow motion", "slow mo", "slow game");
+        t(lenta, ES, null, "camara lenta", "juego lento");
+        Intencao acelerar = def("acelerar", false, (p, d) -> comando(p, "tick rate " + Math.max(1, Math.min(d.numero(100), 1000))));
+        t(acelerar, PT, null, "acelerar jogo", "acelerar tempo", "jogo rapido", "tempo rapido", "acelerar");
+        t(acelerar, EN, null, "speed up game", "fast forward", "speed up time", "faster game", "accelerate");
+        t(acelerar, ES, null, "acelerar juego", "acelerar tiempo", "juego rapido", "acelerar");
+        Intencao tickNormal = def("tick_normal", false, (p, d) -> comando(p, "tick rate 20"));
+        t(tickNormal, PT, null, "velocidade normal", "jogo normal", "tick normal", "velocidade jogo normal");
+        t(tickNormal, EN, null, "normal speed", "normal game speed", "normal tick");
+        t(tickNormal, ES, null, "velocidad normal", "juego normal");
 
         // ---------------- Viagem (antes do teletransporte) ----------------
-        def("nether", false, (p, d) -> irNether(p), "nether", "inferno", "portal nether", "dimensao nether");
-        def("end", false, (p, d) -> irEnd(p), "end", "the end", "fim", "dimensao end", "portal end");
-        def("overworld", false, (p, d) -> irOverworld(p),
-                "overworld", "mundo normal", "mundo principal", "voltar mundo", "mundo real", "superficie mundo",
+        Intencao nether = def("nether", false, (p, d) -> irNether(p));
+        t(nether, PT, null, "nether", "inferno", "portal nether", "dimensao nether");
+        t(nether, EN, null, "nether", "hell");
+        t(nether, ES, null, "nether", "infierno");
+        Intencao end = def("end", false, (p, d) -> irEnd(p));
+        t(end, PT, null, "end", "the end", "fim", "dimensao end");
+        t(end, EN, null, "end", "the end");
+        t(end, ES, null, "end", "el fin");
+        Intencao overworld = def("overworld", false, (p, d) -> irOverworld(p));
+        t(overworld, PT, null, "overworld", "mundo normal", "mundo principal", "voltar mundo", "mundo real",
                 "sair nether", "tira nether", "tirar nether", "sair end", "tira end", "tirar end");
-        def("spawn", false, (p, d) -> irSpawn(p), "spawn", "ponto inicial", "inicio", "voltar spawn");
-        def("casa", false, (p, d) -> irCasa(p), "casa", "lar", "voltar casa", "ponto respawn", "home");
-        def("subir", false, (p, d) -> subir(p), "subir", "superficie", "topo", "cima", "sair caverna", "ceu");
-        def("teleportar", false, Desejos::teleportar,
-                "teleportar", "teleporte", "teletransportar", "teletransporte", "tp", "ir ali", "teleporta", "la", "ali");
-        def("plataforma", false, Desejos::plataforma, "plataforma", "chao", "criar chao", "ponte", "piso");
+        t(overworld, EN, null, "overworld", "normal world", "main world", "leave nether", "leave end", "back to world");
+        t(overworld, ES, null, "mundo normal", "mundo principal", "salir nether", "salir end");
+        Intencao spawn = def("spawn", false, (p, d) -> irSpawn(p));
+        t(spawn, PT, null, "spawn", "ponto inicial", "inicio", "voltar spawn");
+        t(spawn, EN, null, "spawn", "world spawn", "spawn point");
+        t(spawn, ES, null, "spawn", "punto inicio", "inicio");
+        Intencao casa = def("casa", false, (p, d) -> irCasa(p));
+        t(casa, PT, null, "casa", "lar", "voltar casa", "ponto respawn", "home");
+        t(casa, EN, null, "home", "go home", "house");
+        t(casa, ES, null, "casa", "hogar", "volver casa");
+        Intencao subir = def("subir", false, (p, d) -> subir(p));
+        t(subir, PT, null, "subir", "superficie", "topo", "cima", "sair caverna", "ceu");
+        t(subir, EN, null, "surface", "climb", "top", "sky", "get out of cave");
+        t(subir, ES, null, "subir", "superficie", "arriba", "cielo");
+        Intencao tp = def("teleportar", false, Desejos::teleportar);
+        t(tp, PT, null, "teleportar", "teleporte", "teletransportar", "teletransporte", "tp", "ir ali", "teleporta", "la", "ali");
+        t(tp, EN, null, "teleport", "tp", "teleport there", "go there", "warp", "blink", "there");
+        t(tp, ES, null, "teletransportar", "teletransporte", "tp", "ir alli", "alli", "alla");
+        Intencao plat = def("plataforma", false, Desejos::plataforma);
+        t(plat, PT, null, "plataforma", "chao", "criar chao", "ponte", "piso");
+        t(plat, EN, null, "platform", "floor", "bridge");
+        t(plat, ES, null, "plataforma", "suelo", "piso", "puente");
 
         // ---------------- Poderes divinos ----------------
-        def("raio", false, (p, d) -> raios(p, d.numero(1)),
-                "raio", "relampago", "lightning", "castigo divino", "fulminar", "raio ali");
-        def("explosao", false, (p, d) -> explosao(p, d.numero(6)),
-                "explosao", "explodir", "boom", "bomba", "kaboom", "explode", "detonar");
-        def("meteoros", false, (p, d) -> meteoros(p, d.numero(20)),
-                "chuva meteoro", "meteoro", "chuva tnt", "bombardeio", "apocalipse", "chuva fogo", "bombardear");
-        def("julgamento", false, (p, d) -> julgamento(p, d.numero(64)),
-                "matar monstro", "julgamento", "julgamento divino", "matar mob", "matar inimigo", "matar hostil",
-                "exterminar monstro", "limpar monstro", "eliminar monstro", "matar mob hostil", "mata monstro",
-                "mate monstro", "mata mob", "mate mob", "mata inimigo");
-        def("matar_tudo", false, (p, d) -> matarTudo(p, d.numero(64)),
-                "matar tudo", "matar todo", "destruir tudo", "exterminar tudo", "genocidio", "matar geral",
-                "eliminar tudo", "matar todo mundo", "mata tudo", "mate tudo", "mata todo", "mata geral");
+        Intencao raio = def("raio", false, (p, d) -> raios(p, d.numero(1)));
+        t(raio, PT, null, "raio", "relampago", "castigo divino", "fulminar", "raio ali");
+        t(raio, EN, null, "lightning", "thunderbolt", "smite", "lightning bolt", "strike");
+        t(raio, ES, null, "rayo", "relampago", "fulminar");
+        Intencao explosao = def("explosao", false, (p, d) -> explosao(p, d.numero(6)));
+        t(explosao, PT, null, "explosao", "explodir", "boom", "bomba", "kaboom", "explode", "detonar");
+        t(explosao, EN, null, "explosion", "explode", "boom", "bomb", "blow up", "kaboom", "nuke");
+        t(explosao, ES, null, "explosion", "explotar", "bomba", "boom");
+        Intencao meteoros = def("meteoros", false, (p, d) -> meteoros(p, d.numero(20)));
+        t(meteoros, PT, null, "chuva meteoro", "meteoro", "chuva tnt", "bombardeio", "apocalipse", "chuva fogo", "bombardear");
+        t(meteoros, EN, null, "meteor shower", "meteors", "meteor", "tnt rain", "rain tnt", "bombard", "apocalypse");
+        t(meteoros, ES, null, "lluvia meteoros", "meteoros", "meteorito", "lluvia tnt", "bombardeo", "apocalipsis");
+        Intencao julg = def("julgamento", false, (p, d) -> julgamento(p, d.numero(64)));
+        t(julg, PT, null, "matar monstro", "julgamento", "julgamento divino", "matar mob", "matar inimigo", "matar hostil",
+                "exterminar monstro", "limpar monstro", "eliminar monstro", "mata monstro", "mate monstro", "mata mob");
+        t(julg, EN, null, "kill monsters", "kill mobs", "kill hostiles", "kill enemies", "divine judgment", "judgment");
+        t(julg, ES, null, "matar monstruos", "juicio", "juicio divino", "matar enemigos", "matar mobs");
+        Intencao matarTudo = def("matar_tudo", false, (p, d) -> matarTudo(p, d.numero(64)));
+        t(matarTudo, PT, null, "matar tudo", "matar todo", "destruir tudo", "exterminar tudo", "genocidio", "matar geral",
+                "eliminar tudo", "mata tudo", "mate tudo", "mata todo");
+        t(matarTudo, EN, null, "kill everything", "kill all", "kill everyone", "destroy everything", "genocide");
+        t(matarTudo, ES, null, "matar todo", "matar todos", "destruir todo", "matar a todos");
 
-        // ---------------- Itens ----------------
-        def("inquebravel", false, Desejos::inquebravel,
-                "inquebravel", "indestrutivel", "unbreakable", "nunca quebrar", "item inquebravel");
-        def("encantar", false, Desejos::encantarMao,
-                "encantar", "encantar tudo", "encantamento", "encantar item", "enchant", "encanta",
-                "encantar supremo", "encantamento supremo", "encantar maximo");
-        def("duplicar", false, Desejos::duplicar,
-                "duplicar", "clonar", "copiar", "duplica", "clonar item", "dobrar item", "copiar item");
-        def("encher", false, Desejos::encher,
-                "encher", "encher stack", "completar stack", "mais desse", "stack cheio", "encher pilha");
-        def("limpar_inv", false, Desejos::limparInventario,
-                "limpar inventario", "esvaziar inventario", "limpar mochila", "apagar inventario", "clear", "limpar inv");
+        // ---------------- Item na mão ----------------
+        Intencao inq = def("inquebravel", false, Desejos::inquebravel);
+        t(inq, PT, null, "inquebravel", "indestrutivel", "nunca quebrar", "item inquebravel");
+        t(inq, EN, null, "unbreakable", "indestructible", "never break");
+        t(inq, ES, null, "irrompible", "indestructible");
+        Intencao encantar = def("encantar", false, Desejos::encantarMao);
+        t(encantar, PT, null, "encantar", "encantar tudo", "encantamento", "encantar item", "encanta", "encantar supremo",
+                "encantamento supremo", "encantar maximo");
+        t(encantar, EN, null, "enchant", "enchant all", "enchant item", "enchantment", "max enchant", "supreme enchant");
+        t(encantar, ES, null, "encantar", "encantar todo", "encantamiento", "hechizar");
+        Intencao dup = def("duplicar", false, Desejos::duplicar);
+        t(dup, PT, null, "duplicar", "clonar", "copiar", "duplica", "clonar item", "dobrar item");
+        t(dup, EN, null, "duplicate", "clone", "copy", "dupe");
+        t(dup, ES, null, "duplicar", "clonar", "copiar");
+        Intencao encher = def("encher", false, Desejos::encher);
+        t(encher, PT, null, "encher", "encher stack", "completar stack", "mais desse", "stack cheio", "encher pilha");
+        t(encher, EN, null, "fill stack", "full stack", "max stack", "more of this");
+        t(encher, ES, null, "llenar", "llenar pila", "pila llena");
+        Intencao limparInv = def("limpar_inv", false, Desejos::limparInventario);
+        t(limparInv, PT, null, "limpar inventario", "esvaziar inventario", "limpar mochila", "apagar inventario", "clear", "limpar inv");
+        t(limparInv, EN, null, "clear inventory", "empty inventory", "clear", "wipe inventory");
+        t(limparInv, ES, null, "limpiar inventario", "vaciar inventario", "borrar inventario");
 
         // ---------------- Outros ----------------
-        def("status", false, Desejos::status, "status", "meus poderes", "estado", "quem sou eu", "meu status");
-        def("desativar", false, Desejos::abdicar,
-                "desativar onipotencia", "abdicar", "virar mortal", "deixar ser onipotente", "perder poder",
+        Intencao status = def("status", false, Desejos::status);
+        t(status, PT, null, "status", "meus poderes", "estado", "quem sou eu", "meu status");
+        t(status, EN, null, "status", "my powers", "stats", "who am i");
+        t(status, ES, null, "estado", "mis poderes", "quien soy");
+        Intencao desativar = def("desativar", false, Desejos::abdicar);
+        t(desativar, PT, null, "desativar onipotencia", "abdicar", "virar mortal", "deixar ser onipotente", "perder poder",
                 "renunciar", "remover onipotencia", "tirar onipotencia", "nao onipotente", "sair onipotencia",
                 "deixar onipotencia", "desligar onipotencia");
-        def("ajuda", false, Desejos::ajuda,
-                "ajuda", "help", "comando", "lista", "posso fazer", "como funciona", "socorro", "o que posso pedir");
+        t(desativar, EN, null, "disable omnipotence", "abdicate", "renounce", "give up omnipotence", "lose powers",
+                "quit omnipotence", "not omnipotent");
+        t(desativar, ES, null, "desactivar omnipotencia", "abdicar", "renunciar", "dejar omnipotencia", "perder poderes",
+                "no omnipotente", "parar omnipotente");
+        Intencao ajuda = def("ajuda", false, Desejos::ajuda);
+        t(ajuda, PT, null, "ajuda", "help", "comando", "lista", "posso fazer", "como funciona", "socorro", "o que posso pedir");
+        t(ajuda, EN, null, "help", "commands", "list", "how does it work", "what can i ask");
+        t(ajuda, ES, null, "ayuda", "comandos", "lista", "como funciona", "que puedo pedir");
 
         // Frases mais longas têm prioridade ("voar mais rápido" antes de "voar")
         GATILHOS.sort(Comparator.comparingInt((Gatilho g) -> -g.tokens().size()));
@@ -401,36 +789,34 @@ public final class Desejos {
 
     private Desejos() {}
 
-    private static Optional<Entendimento> entender(String texto) {
-        List<String> toks = tokens(normalizar(texto));
+    private static Optional<Entendimento> entender(String texto, Idioma id) {
+        String n = normalizar(texto);
+        List<String> toks = tokens(n, id);
         if (toks.isEmpty()) return Optional.empty();
 
-        List<Integer> numeros = new ArrayList<>();
+        List<Double> valores = valores(n);
         List<String> semNum = new ArrayList<>();
         boolean negado = false;
         for (String t : toks) {
-            if (ehNumero(t)) {
-                try { numeros.add(Integer.parseInt(t)); } catch (NumberFormatException ignored) {}
-            } else {
-                semNum.add(t);
-                if (NEGACAO.contains(t)) negado = true;
-            }
+            if (ehPalavraDeNumero(t)) continue;
+            semNum.add(t);
+            if (ehNegacao(t, id)) negado = true;
         }
         List<String> semNeg = new ArrayList<>();
-        for (String t : semNum) if (!NEGACAO.contains(t)) semNeg.add(t);
+        for (String t : semNum) if (!ehNegacao(t, id)) semNeg.add(t);
 
         for (Gatilho g : GATILHOS) {
             if (!contemEmOrdem(semNum, g.tokens())) continue;
             boolean exato = iguais(semNum, g.tokens()) || (g.fixo() == null && iguais(semNeg, g.tokens()));
             boolean ligar = g.fixo() != null ? g.fixo() : !(negado && g.intencao().negavel());
-            return Optional.of(new Entendimento(g.intencao(), ligar, numeros, exato));
+            return Optional.of(new Entendimento(g.intencao(), ligar, valores, exato));
         }
         return Optional.empty();
     }
 
     /** Usado pelo cliente: 2 = pedido reconhecido exatamente, 1 = parcialmente, 0 = não é uma palavra-chave. */
-    public static int nivelDeEntendimento(String texto) {
-        Optional<Entendimento> e = entender(texto);
+    public static int nivelDeEntendimento(String texto, Idioma id) {
+        Optional<Entendimento> e = entender(texto, id);
         if (e.isEmpty()) return 0;
         return e.get().exato() ? 2 : 1;
     }
@@ -439,21 +825,22 @@ public final class Desejos {
     // ENTRADA PRINCIPAL
     // =====================================================================
 
-    public static void processar(ServerPlayer p, String bruto) {
+    public static void processar(ServerPlayer p, String bruto, String codigoIdioma) {
         if (!ModAttachments.get(p).onipotente()) {
-            erro(p, "Você não é onipotente.");
+            erro(p, "nao_onipotente");
             return;
         }
         String texto = bruto.trim();
         if (texto.isEmpty()) return;
+        Idioma id = Idioma.de(codigoIdioma);
         try {
-            processarSeguro(p, texto);
+            processarSeguro(p, texto, id);
         } catch (Exception e) {
-            erro(p, "Algo deu errado ao realizar \"" + texto + "\": " + e.getMessage());
+            erro(p, "erro", texto, String.valueOf(e.getMessage()));
         }
     }
 
-    private static void processarSeguro(ServerPlayer p, String texto) {
+    private static void processarSeguro(ServerPlayer p, String texto, Idioma id) {
         if (texto.startsWith("#")) {
             diretiva(p, texto);
             return;
@@ -472,61 +859,58 @@ public final class Desejos {
         boolean ehComando = server != null && !primeira.equals("me")
                 && server.getCommands().getDispatcher().getRoot().getChild(primeira) != null;
 
-        Optional<Entendimento> e = entender(texto);
+        Optional<Entendimento> e = entender(texto, id);
         if (ehComando && (e.isEmpty() || !e.get().exato() || texto.matches(".*[@~^:{\\[].*"))) {
             comando(p, texto);
             return;
         }
         if (e.isPresent()) {
             Entendimento en = e.get();
-            en.intencao().acao().executar(p, new Pedido(en.ligar(), en.numeros(), normalizar(texto)));
+            en.intencao().acao().executar(p, new Pedido(en.ligar(), en.valores(), normalizar(texto), id));
             return;
         }
-        naoEntendi(p, texto);
+        naoEntendi(p, texto, id);
     }
 
-    private static void naoEntendi(ServerPlayer p, String texto) {
-        String alvo = String.join(" ", tokens(normalizar(texto)));
+    private static void naoEntendi(ServerPlayer p, String texto, Idioma id) {
+        String alvo = String.join(" ", tokens(normalizar(texto), id));
         String melhor = null;
         int melhorDist = Integer.MAX_VALUE;
-        for (Gatilho g : GATILHOS) {
-            int dist = levenshtein(alvo, String.join(" ", g.tokens()));
-            if (dist < melhorDist) {
-                melhorDist = dist;
-                melhor = g.frase();
+        for (int volta = 0; volta < 2 && melhor == null; volta++) {
+            for (Gatilho g : GATILHOS) {
+                if (volta == 0 && g.idioma() != id) continue; // primeiro sugere no idioma do jogador
+                int dist = levenshtein(alvo, String.join(" ", g.tokens()));
+                if (dist < melhorDist && dist <= Math.max(2, alvo.length() / 3)) {
+                    melhorDist = dist;
+                    melhor = g.frase();
+                }
             }
         }
-        Component msg = Component.literal("Nem a onipotência entendeu \"" + texto + "\".").withStyle(ChatFormatting.GRAY);
-        responder(p, msg);
-        if (melhor != null && melhorDist <= Math.max(2, alvo.length() / 3)) {
-            responder(p, Component.literal("Você quis dizer: ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(melhor).withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal("?").withStyle(ChatFormatting.GRAY)));
+        responder(p, msg("nao_entendi", texto).withStyle(ChatFormatting.GRAY));
+        if (melhor != null) {
+            responder(p, msg("quis_dizer", Component.literal(melhor).withStyle(ChatFormatting.YELLOW)).withStyle(ChatFormatting.GRAY));
         }
-        responder(p, Component.literal("Escreva ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal("ajuda").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" para ver exemplos. Itens, criaturas e efeitos precisam do nome que aparece no jogo.")
-                        .withStyle(ChatFormatting.GRAY)));
+        responder(p, msg("dica_ajuda").withStyle(ChatFormatting.GRAY));
     }
 
     // =====================================================================
-    // RESPOSTAS
+    // RESPOSTAS (traduzidas no cliente pelos arquivos lang)
     // =====================================================================
+
+    public static MutableComponent msg(String chave, Object... args) {
+        return Component.translatable("onipotencia.msg." + chave, args);
+    }
 
     public static void responder(ServerPlayer p, Component c) {
         PacketDistributor.sendToPlayer(p, new RespostaPayload(c));
     }
 
-    private static void ok(ServerPlayer p, String msg) {
-        responder(p, Component.literal("✦ " + msg).withStyle(ChatFormatting.GOLD));
+    private static void ok(ServerPlayer p, String chave, Object... args) {
+        responder(p, Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(msg(chave, args).withStyle(ChatFormatting.GOLD)));
     }
 
-    private static void ok(ServerPlayer p, Component msg) {
-        responder(p, Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(msg));
-    }
-
-    private static void erro(ServerPlayer p, String msg) {
-        responder(p, Component.literal(msg).withStyle(ChatFormatting.RED));
+    private static void erro(ServerPlayer p, String chave, Object... args) {
+        responder(p, msg(chave, args).withStyle(ChatFormatting.RED));
     }
 
     /** Executa um comando com permissão máxima (funciona sem cheats). A resposta aparece na tela do Infinito. */
@@ -552,59 +936,61 @@ public final class Desejos {
         if (d.ligar()) {
             p.getAbilities().mayfly = true;
             p.onUpdateAbilities();
-            ok(p, "Você pode voar. Pule duas vezes para decolar.");
+            ok(p, "voo_on");
             return;
         }
         p.getAbilities().flying = false;
         if (!p.isCreative() && !p.isSpectator()) p.getAbilities().mayfly = false;
         p.onUpdateAbilities();
-        if (p.isCreative() || p.isSpectator()) {
-            ok(p, "Você pousou. (No criativo o jogo sempre deixa voar; peça \"sobrevivência\" para perder as asas de vez.)");
-        } else {
-            ok(p, "Você voltou ao chão.");
-        }
+        ok(p, p.isCreative() || p.isSpectator() ? "voo_off_criativo" : "voo_off");
     }
 
-    private static void velocidadeVoo(ServerPlayer p, float v, String msg) {
+    private static void velocidadeVoo(ServerPlayer p, float v, String chave) {
         p.getAbilities().setFlyingSpeed(v);
         p.onUpdateAbilities();
-        ok(p, msg);
+        ok(p, chave);
     }
 
     private static void invencivel(ServerPlayer p, Pedido d) {
         ModAttachments.set(p, ModAttachments.get(p).comInvencivel(d.ligar()));
         if (d.ligar()) {
             p.setHealth(p.getMaxHealth());
-            ok(p, "Você é IMORTAL. Nem o vazio, nem o /kill, nem nada pode te matar.");
+            ok(p, "imortal_on");
         } else {
-            ok(p, "Você voltou a ser vulnerável.");
+            ok(p, "imortal_off");
         }
     }
 
     private static void curar(ServerPlayer p, Pedido d) {
+        if (!d.valores().isEmpty()) { // "vida 1000", "vida infinita"
+            vida(p, d);
+            return;
+        }
         p.setHealth(p.getMaxHealth());
         p.getFoodData().setFoodLevel(20);
         p.getFoodData().setSaturation(20.0F);
         p.clearFire();
         p.setAirSupply(p.getMaxAirSupply());
-        ok(p, "Curado por completo.");
+        EstadoOnipotente e = ModAttachments.get(p);
+        if (e.vidaExtra() < e.vidaExtraMax()) ModAttachments.set(p, e.comVidaExtra(e.vidaExtraMax()));
+        ok(p, "curado");
     }
 
     private static void saciar(ServerPlayer p, Pedido d) {
         p.getFoodData().setFoodLevel(20);
         p.getFoodData().setSaturation(20.0F);
-        ok(p, "Fome saciada.");
+        ok(p, "saciado");
     }
 
     private static void xp(ServerPlayer p, Pedido d) {
         if (!d.ligar()) {
             p.setExperienceLevels(0);
-            ok(p, "Experiência zerada.");
+            ok(p, "xp_zerado");
             return;
         }
-        int n = Math.max(1, Math.min(d.numero(100), 100000));
+        int n = Math.max(1, Math.min(d.numero(100), 1_000_000));
         p.giveExperienceLevels(n);
-        ok(p, "+" + n + " níveis de experiência.");
+        ok(p, "xp_mais", n);
     }
 
     private static void consertar(ServerPlayer p, Pedido d) {
@@ -616,16 +1002,16 @@ public final class Desejos {
                 n++;
             }
         }
-        ok(p, n + " itens consertados.");
+        ok(p, "consertados", n);
     }
 
-    private static void efeito(ServerPlayer p, Holder<MobEffect> efeito, int amp, String nome, boolean ligar) {
+    private static void efeito(ServerPlayer p, Holder<MobEffect> efeito, int amp, boolean ligar) {
         if (ligar) {
             p.addEffect(new MobEffectInstance(efeito, MobEffectInstance.INFINITE_DURATION, amp, true, false, true));
-            ok(p, nome + " ativado(a) para sempre.");
+            ok(p, "efeito_on", efeito.value().getDisplayName());
         } else {
             p.removeEffect(efeito);
-            ok(p, nome + " removido(a).");
+            ok(p, "efeito_off", efeito.value().getDisplayName());
         }
     }
 
@@ -637,25 +1023,97 @@ public final class Desejos {
     private static void tamanho(ServerPlayer p, double v) {
         double t = Math.max(0.0625, Math.min(16.0, v));
         atributo(p, Attributes.SCALE, t);
-        ok(p, t == 1.0 ? "Tamanho normal." : "Seu tamanho agora é " + t + "x.");
+        if (t == 1.0) ok(p, "tamanho_normal");
+        else ok(p, "tamanho", formatar(t));
     }
 
-    private static void gravidade(ServerPlayer p, double g, String msg) {
+    private static void gravidade(ServerPlayer p, double g, String chave) {
         atributo(p, Attributes.GRAVITY, g);
-        ok(p, msg);
+        ok(p, chave);
     }
 
-    private static void alcance(ServerPlayer p, boolean ligar) {
-        atributo(p, Attributes.BLOCK_INTERACTION_RANGE, ligar ? 64.0 : 4.5);
-        atributo(p, Attributes.ENTITY_INTERACTION_RANGE, ligar ? 64.0 : 3.0);
-        ok(p, ligar ? "Seu braço alcança 64 blocos." : "Alcance normal.");
+    private static void vida(ServerPlayer p, Pedido d) {
+        if (!d.ligar()) {
+            Poderes.vidaNormal(p);
+            ok(p, "vida_normal");
+            return;
+        }
+        double coracoes = d.valor(50);
+        Poderes.definirVida(p, coracoes);
+        ok(p, "vida_definida", formatar(coracoes));
     }
 
-    private static void vidaMaxima(ServerPlayer p, int coracoes) {
-        int c = Math.max(1, Math.min(coracoes, 512));
-        atributo(p, Attributes.MAX_HEALTH, c * 2.0);
-        p.setHealth(p.getMaxHealth());
-        ok(p, "Vida máxima: " + c + " corações.");
+    private static void alcance(ServerPlayer p, Pedido d) {
+        if (!d.ligar() || d.tem(" normal ")) {
+            Poderes.definirAlcance(p, 0);
+            ok(p, "alcance_normal");
+            return;
+        }
+        double r = d.valor(100);
+        Poderes.definirAlcance(p, r);
+        ok(p, "alcance_definido", formatar(r));
+    }
+
+    private static void dano(ServerPlayer p, Pedido d) {
+        ItemStack mao = itemNaMao(p);
+        if (mao.isEmpty()) return;
+        if (!d.ligar() || d.tem(" normal ")) {
+            CustomData.update(DataComponents.CUSTOM_DATA, mao, tag -> tag.remove(Poderes.TAG_DANO));
+            mao.set(DataComponents.ATTRIBUTE_MODIFIERS,
+                    mao.getItem().components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY));
+            ok(p, "dano_normal", mao.getHoverName());
+            return;
+        }
+        if (d.valores().isEmpty()) {
+            erro(p, "dano_sem_numero");
+            return;
+        }
+        double v = d.valores().get(0);
+        Poderes.definirDano(mao, v);
+        ok(p, "dano_definido", mao.getHoverName(), formatar(v));
+    }
+
+    private static Entity entidadeMirada(ServerPlayer p, double alcance) {
+        Vec3 olho = p.getEyePosition();
+        Vec3 dir = p.getViewVector(1.0F);
+        HitResult bloco = p.level().clip(new ClipContext(olho, olho.add(dir.scale(alcance)),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+        double limite = bloco.getType() == HitResult.Type.MISS ? alcance : bloco.getLocation().distanceTo(olho);
+        AABB caixa = p.getBoundingBox().expandTowards(dir.scale(limite)).inflate(1.0);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, olho, olho.add(dir.scale(limite)), caixa,
+                e -> e != p && !e.isSpectator() && e.isPickable(), limite * limite);
+        return hit == null ? null : hit.getEntity();
+    }
+
+    private static void hitbox(ServerPlayer p, Pedido d) {
+        float m;
+        if (!d.ligar() || d.tem(" normal ", " reset", " padrao ", " original ")) m = 1.0F;
+        else if (!d.valores().isEmpty()) m = (float) Math.max(0.05, Math.min(d.valores().get(0), 64.0));
+        else if (d.tem("diminu", "menor", "pequen", "smaller", "shrink", "decrease", "reduc", "achic")) m = 0.5F;
+        else m = 3.0F;
+
+        boolean mirado = d.tem(" desse ", " dessa ", " deste ", " desta ", " esse ", " essa ", " este ", " esta ",
+                " this ", " that ", " aquele ", " aquela ", " olhando ", " looking ", " ese ", " aquel ", " mirando ");
+        boolean monstros = d.tem("monstr", " mob", "inimig", "enem", "hostil");
+        boolean todos = d.tem(" todos ", " todas ", " tudo ", " all ", " everyone ", " everything ", " todo ");
+
+        if (mirado) {
+            Entity alvo = entidadeMirada(p, 128.0);
+            if (alvo == null) {
+                erro(p, "hitbox_sem_alvo");
+                return;
+            }
+            Poderes.definirHitbox(alvo, m);
+            ok(p, "hitbox_alvo", alvo.getDisplayName(), formatar(m));
+        } else if (monstros || todos) {
+            List<LivingEntity> alvos = p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(64.0),
+                    e -> e != p && e.isAlive() && (!monstros || e instanceof Enemy) && !(e instanceof Player));
+            for (LivingEntity e : alvos) Poderes.definirHitbox(e, m);
+            ok(p, "hitbox_varios", alvos.size(), formatar(m));
+        } else {
+            Poderes.definirHitbox(p, m);
+            ok(p, "hitbox_propria", formatar(m));
+        }
     }
 
     private static void modo(ServerPlayer p, GameType tipo) {
@@ -664,47 +1122,50 @@ public final class Desejos {
             p.getAbilities().mayfly = true;
             p.onUpdateAbilities();
         }
-        ok(p, Component.literal("Modo de jogo: ").append(tipo.getLongDisplayName()));
+        ok(p, "modo", tipo.getLongDisplayName());
     }
 
-    private static void hora(ServerPlayer p, long horaDoDia, String msg) {
+    private static void hora(ServerPlayer p, long horaDoDia, String chave) {
         ServerLevel level = p.serverLevel();
         long agora = level.getDayTime();
         long base = agora - (agora % 24000L);
         long novo = base + horaDoDia;
         if (novo < agora) novo += 24000L;
         level.setDayTime(novo);
-        ok(p, msg);
+        ok(p, chave);
+    }
+
+    private static void voltarTempo(ServerPlayer p, Pedido d) {
+        if (TempoParado.parado()) TempoParado.voltar(p);
+        else cicloDia(p, true);
     }
 
     private static void cicloDia(ServerPlayer p, boolean ativo) {
-        regraSilenciosa(p, GameRules.RULE_DAYLIGHT, ativo);
-        ok(p, ativo ? "O tempo volta a correr." : "O tempo parou.");
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        server.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(ativo, server);
+        ok(p, ativo ? "ciclo_volta" : "ciclo_parado");
     }
 
-    private static void clima(ServerPlayer p, boolean chuva, boolean trovao, String msg) {
+    private static void clima(ServerPlayer p, boolean chuva, boolean trovao, String chave) {
         ServerLevel level = p.serverLevel();
         if (chuva) level.setWeatherParameters(0, 12000, true, trovao);
         else level.setWeatherParameters(12000, 0, false, false);
-        ok(p, msg);
+        ok(p, chave);
     }
 
     private static void dificuldade(ServerPlayer p, Difficulty dif) {
         MinecraftServer server = p.getServer();
         if (server == null) return;
         server.setDifficulty(dif, true);
-        ok(p, Component.literal("Dificuldade: ").append(dif.getDisplayName()));
-    }
-
-    private static void regraSilenciosa(ServerPlayer p, GameRules.Key<GameRules.BooleanValue> chave, boolean valor) {
-        MinecraftServer server = p.getServer();
-        if (server == null) return;
-        server.getGameRules().getRule(chave).set(valor, server);
+        ok(p, "dificuldade", dif.getDisplayName());
     }
 
     private static void regra(ServerPlayer p, GameRules.Key<GameRules.BooleanValue> chave, boolean valor, String nome) {
-        regraSilenciosa(p, chave, valor);
-        ok(p, nome + ": " + (valor ? "ligado" : "desligado") + ".");
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        server.getGameRules().getRule(chave).set(valor, server);
+        ok(p, valor ? "regra_on" : "regra_off", msg(nome));
     }
 
     // ---------------- Viagem ----------------
@@ -727,8 +1188,10 @@ public final class Desejos {
 
     private static void teleportar(ServerPlayer p, Pedido d) {
         efeitoTeleporte(p);
-        if (d.numeros().size() >= 3) {
-            p.teleportTo(d.numeros().get(0) + 0.5, d.numeros().get(1), d.numeros().get(2) + 0.5);
+        List<Double> v = d.valores();
+        if (v.size() >= 3 && Double.isFinite(v.get(0)) && Double.isFinite(v.get(1)) && Double.isFinite(v.get(2))) {
+            double lim = 29_999_000;
+            p.teleportTo(Math.max(-lim, Math.min(lim, v.get(0))) + 0.5, v.get(1), Math.max(-lim, Math.min(lim, v.get(2))) + 0.5);
         } else {
             BlockPos destino = posicaoLivre(alvo(p, 256.0));
             p.teleportTo(destino.getX() + 0.5, destino.getY(), destino.getZ() + 0.5);
@@ -755,11 +1218,11 @@ public final class Desejos {
         return pos;
     }
 
-    private static void viajar(ServerPlayer p, ServerLevel destino, BlockPos pos, String msg) {
+    private static void viajar(ServerPlayer p, ServerLevel destino, BlockPos pos, String chave) {
         efeitoTeleporte(p);
         p.teleportTo(destino, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, p.getYRot(), p.getXRot());
         p.resetFallDistance();
-        ok(p, msg);
+        ok(p, chave);
     }
 
     private static int superficie(ServerLevel level, int x, int z) {
@@ -769,17 +1232,17 @@ public final class Desejos {
     private static void irNether(ServerPlayer p) {
         MinecraftServer server = p.getServer();
         ServerLevel nether = server == null ? null : server.getLevel(Level.NETHER);
-        if (nether == null) { erro(p, "O Nether não existe neste mundo."); return; }
+        if (nether == null) { erro(p, "nether_nao_existe"); return; }
         int x = (int) Math.floor(p.getX() / 8.0);
         int z = (int) Math.floor(p.getZ() / 8.0);
-        viajar(p, nether, lugarSeguro(nether, x, z, 118), "Bem-vindo ao Nether.");
+        viajar(p, nether, lugarSeguro(nether, x, z, 118), "bem_vindo_nether");
     }
 
     private static void irEnd(ServerPlayer p) {
         MinecraftServer server = p.getServer();
         ServerLevel end = server == null ? null : server.getLevel(Level.END);
-        if (end == null) { erro(p, "O End não existe neste mundo."); return; }
-        viajar(p, end, lugarSeguro(end, 10, 0, 120), "Bem-vindo ao End.");
+        if (end == null) { erro(p, "end_nao_existe"); return; }
+        viajar(p, end, lugarSeguro(end, 10, 0, 120), "bem_vindo_end");
     }
 
     private static void irOverworld(ServerPlayer p) {
@@ -795,7 +1258,7 @@ public final class Desejos {
             x = spawn.getX();
             z = spawn.getZ();
         }
-        viajar(p, mundo, new BlockPos(x, superficie(mundo, x, z), z), "De volta ao mundo normal.");
+        viajar(p, mundo, new BlockPos(x, superficie(mundo, x, z), z), "mundo_normal");
     }
 
     private static void irSpawn(ServerPlayer p) {
@@ -803,7 +1266,7 @@ public final class Desejos {
         if (server == null) return;
         ServerLevel mundo = server.overworld();
         BlockPos spawn = mundo.getSharedSpawnPos();
-        viajar(p, mundo, new BlockPos(spawn.getX(), superficie(mundo, spawn.getX(), spawn.getZ()), spawn.getZ()), "Você está no spawn.");
+        viajar(p, mundo, new BlockPos(spawn.getX(), superficie(mundo, spawn.getX(), spawn.getZ()), spawn.getZ()), "no_spawn");
     }
 
     private static void irCasa(ServerPlayer p) {
@@ -811,11 +1274,11 @@ public final class Desejos {
         BlockPos casa = p.getRespawnPosition();
         ServerLevel dim = server == null ? null : server.getLevel(p.getRespawnDimension());
         if (casa == null || dim == null) {
-            ok(p, "Você ainda não tem uma cama/âncora, então vou te levar ao spawn.");
+            ok(p, "sem_casa");
             irSpawn(p);
             return;
         }
-        viajar(p, dim, casa.above(), "Lar, doce lar.");
+        viajar(p, dim, casa.above(), "em_casa");
     }
 
     private static void subir(ServerPlayer p) {
@@ -824,7 +1287,7 @@ public final class Desejos {
         efeitoTeleporte(p);
         p.teleportTo(p.getBlockX() + 0.5, y, p.getBlockZ() + 0.5);
         p.resetFallDistance();
-        ok(p, "Você subiu até o topo.");
+        ok(p, "topo");
     }
 
     private static void plataforma(ServerPlayer p, Pedido d) {
@@ -839,7 +1302,7 @@ public final class Desejos {
                 }
             }
         }
-        ok(p, "Uma plataforma surgiu sob seus pés.");
+        ok(p, "plataforma");
     }
 
     // ---------------- Poderes divinos ----------------
@@ -883,7 +1346,7 @@ public final class Desejos {
             tnt.setFuse(60 + r.nextInt(40));
             level.addFreshEntity(tnt);
         }
-        ok(p, "Que chovam meteoros!");
+        ok(p, "meteoros");
     }
 
     private static void julgamento(ServerPlayer p, int raioBusca) {
@@ -895,7 +1358,7 @@ public final class Desejos {
             raio(level, e.position(), true);
             e.kill();
         }
-        ok(p, alvos.size() + " criaturas hostis foram julgadas.");
+        ok(p, "julgados", alvos.size());
     }
 
     private static void matarTudo(ServerPlayer p, int raioBusca) {
@@ -904,14 +1367,14 @@ public final class Desejos {
         List<LivingEntity> alvos = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r),
                 e -> !(e instanceof Player) && e.isAlive());
         for (LivingEntity e : alvos) e.kill();
-        ok(p, alvos.size() + " criaturas foram eliminadas.");
+        ok(p, "eliminados", alvos.size());
     }
 
     // ---------------- Itens ----------------
 
     private static ItemStack itemNaMao(ServerPlayer p) {
         ItemStack mao = p.getMainHandItem();
-        if (mao.isEmpty()) erro(p, "Segure um item na mão principal primeiro.");
+        if (mao.isEmpty()) erro(p, "segure_item");
         return mao;
     }
 
@@ -919,7 +1382,7 @@ public final class Desejos {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         mao.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
-        ok(p, Component.empty().append(mao.getHoverName()).append(Component.literal(" agora é inquebrável.")));
+        ok(p, "inquebravel", mao.getHoverName());
     }
 
     private static int encantarTudo(ServerLevel level, ItemStack stack, int nivel) {
@@ -937,11 +1400,11 @@ public final class Desejos {
     private static void encantarMao(ServerPlayer p, Pedido d) {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
-        boolean supremo = d.texto().contains("suprem") || d.texto().contains("maxim");
+        boolean supremo = d.tem("suprem", "maxim", " max ");
         int nivel = supremo ? 255 : Math.max(1, Math.min(d.numero(10), 255));
         int n = encantarTudo(p.serverLevel(), mao, nivel);
-        if (n == 0) erro(p, "Esse item não aceita encantamentos. Tente: encantar com afiação 10");
-        else ok(p, n + " encantamentos nível " + nivel + " aplicados.");
+        if (n == 0) erro(p, "encantar_nao_aceita");
+        else ok(p, "encantados", n, nivel);
     }
 
     private static void duplicar(ServerPlayer p, Pedido d) {
@@ -950,14 +1413,14 @@ public final class Desejos {
         ItemStack copia = mao.copy();
         copia.setCount(Math.max(1, Math.min(d.numero(mao.getCount()), mao.getMaxStackSize())));
         dar(p, copia);
-        ok(p, "Item duplicado.");
+        ok(p, "duplicado");
     }
 
     private static void encher(ServerPlayer p, Pedido d) {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         mao.setCount(mao.getMaxStackSize());
-        ok(p, "Pilha cheia.");
+        ok(p, "pilha_cheia");
     }
 
     private static void limparInventario(ServerPlayer p, Pedido d) {
@@ -966,7 +1429,7 @@ public final class Desejos {
                 p.getInventory().setItem(i, ItemStack.EMPTY);
             }
         }
-        ok(p, "Inventário limpo (o Infinito ficou).");
+        ok(p, "inventario_limpo");
     }
 
     private static void dar(ServerPlayer p, ItemStack s) {
@@ -978,18 +1441,22 @@ public final class Desejos {
 
     private static void status(ServerPlayer p, Pedido d) {
         EstadoOnipotente e = ModAttachments.get(p);
-        responder(p, Component.literal("═══ Seu estado ═══").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        linha(p, "Onipotente", e.onipotente() ? "sim" : "não");
-        linha(p, "Voo", e.voo() ? "ligado" : "desligado");
-        linha(p, "Imortal", e.invencivel() ? "sim (nada te mata)" : "não");
+        responder(p, msg("status_titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        linha(p, "status_onipotente", msg(e.onipotente() ? "sim" : "nao"));
+        linha(p, "status_voo", msg(e.voo() ? "ligado" : "desligado"));
+        linha(p, "status_imortal", msg(e.intocavel() ? "sim" : "nao"));
+        linha(p, "status_vida", Component.literal(formatar(Poderes.vidaTotalCoracoes(p)) + " ❤"));
+        linha(p, "status_alcance", Component.literal(e.alcance() > 0 ? formatar(e.alcance()) : "3"));
         AttributeInstance escala = p.getAttribute(Attributes.SCALE);
-        linha(p, "Tamanho", escala == null ? "1.0x" : escala.getBaseValue() + "x");
-        linha(p, "Vida máxima", (int) (p.getMaxHealth() / 2) + " corações");
+        linha(p, "status_tamanho", Component.literal((escala == null ? "1" : formatar(escala.getBaseValue())) + "x"));
+        linha(p, "status_hitbox", Component.literal(formatar(Poderes.hitboxSalva(p)) + "x"));
+        linha(p, "status_tempo", msg(TempoParado.parado() ? "parado" : "correndo"));
     }
 
-    private static void linha(ServerPlayer p, String nome, String valor) {
-        responder(p, Component.literal("  " + nome + ": ").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(valor).withStyle(ChatFormatting.WHITE)));
+    private static void linha(ServerPlayer p, String chave, Component valor) {
+        responder(p, Component.literal("  ").append(msg(chave).withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(": ").withStyle(ChatFormatting.YELLOW))
+                .append(valor.copy().withStyle(ChatFormatting.WHITE)));
     }
 
     private static void abdicar(ServerPlayer p, Pedido d) {
@@ -1002,36 +1469,29 @@ public final class Desejos {
         p.onUpdateAbilities();
         atributo(p, Attributes.SCALE, 1.0);
         atributo(p, Attributes.GRAVITY, 0.08);
-        atributo(p, Attributes.BLOCK_INTERACTION_RANGE, 4.5);
-        atributo(p, Attributes.ENTITY_INTERACTION_RANGE, 3.0);
-        atributo(p, Attributes.MAX_HEALTH, 20.0);
+        Poderes.vidaNormal(p);
+        Poderes.definirAlcance(p, 0);
+        Poderes.definirHitbox(p, 1.0F);
         p.removeAllEffects();
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             if (p.getInventory().getItem(i).is(ModItems.INFINITO.get())) {
                 p.getInventory().setItem(i, ItemStack.EMPTY);
             }
         }
-        responder(p, Component.literal("Você abriu mão da onipotência e voltou a ser mortal.")
-                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        responder(p, msg("abdicou").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
+
+    private static final String[] TOPICOS_AJUDA = {
+            "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "tempo", "mundo",
+            "regras", "destruicao", "viagem", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
-        responder(p, Component.literal("═══ O que o Onipotente pode pedir ═══").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        topico(p, "Poderes", "voar · parar de voar · voo rápido · invencível · vulnerável · gigante · pequeno · tamanho 3 · sem gravidade · alcance infinito · vida máxima 100");
-        topico(p, "Corpo", "curar · comida · xp 500 · super força · super velocidade · super pulo · visão noturna · invisível · limpar efeitos · qualquer efeito: regeneração 5, tirar lentidão");
-        topico(p, "Itens", "espada de diamante · 64 diamantes · picareta encantada inquebrável · encantar · encantar com afiação 50 · inquebrável · duplicar · encher · consertar · limpar inventário");
-        topico(p, "Criaturas", "invocar lobo domado · 5 vacas bebê · zumbi gigante · matar zumbis · matar monstros · matar tudo");
-        topico(p, "Mundo", "dia · noite · meio-dia · parar o tempo · sol · chuva · tempestade · pacífico · difícil · manter inventário · câmera lenta · acelerar o jogo");
-        topico(p, "Destruição", "raio · raio 10 · explosão 20 · chuva de meteoros · chuva de diamantes · chuva de porcos · colocar bloco de ouro");
-        topico(p, "Viagem", "teleportar (para onde você olha) · tp 100 64 200 · nether · end · mundo normal · spawn · casa · subir · plataforma");
-        topico(p, "Comandos", "qualquer comando, com ou sem / (ex: time set day, give @s elytra) — funciona sem cheats");
-        topico(p, "Vários de uma vez", "voar, invencível e uma espada de diamante");
-        topico(p, "Outros", "status · desativar onipotência · tecla I abre esta tela");
-    }
-
-    private static void topico(ServerPlayer p, String nome, String exemplos) {
-        responder(p, Component.literal(nome + ": ").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(exemplos).withStyle(ChatFormatting.GRAY)));
+        responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        for (String t : TOPICOS_AJUDA) {
+            responder(p, Component.translatable("onipotencia.ajuda." + t + ".nome").withStyle(ChatFormatting.YELLOW)
+                    .append(Component.literal(": ").withStyle(ChatFormatting.YELLOW))
+                    .append(Component.translatable("onipotencia.ajuda." + t + ".ex").withStyle(ChatFormatting.GRAY)));
+        }
     }
 
     // =====================================================================
@@ -1049,7 +1509,7 @@ public final class Desejos {
             case "#chuva" -> chuvaItem(p, a);
             case "#chuvamob" -> chuvaMob(p, a);
             case "#bloco" -> colocarBloco(p, a);
-            default -> naoEntendi(p, texto);
+            default -> erro(p, "desconhecido");
         }
     }
 
@@ -1066,13 +1526,15 @@ public final class Desejos {
 
     private static void darItem(ServerPlayer p, String[] a) {
         Item item = a.length > 1 ? itemPorId(a[1]) : null;
-        if (item == null) { erro(p, "Item desconhecido."); return; }
+        if (item == null) { erro(p, "item_desconhecido"); return; }
         int qtd = Math.max(1, Math.min(inteiro(a, 2, 1), 6400));
         int enc = 0;
         boolean inq = false;
+        Double danoArma = null;
         for (int i = 3; i < a.length; i++) {
             if (a[i].startsWith("enc=")) enc = Math.max(0, Math.min(inteiro(new String[]{a[i].substring(4)}, 0, 10), 255));
             else if (a[i].equals("inq")) inq = true;
+            else if (a[i].startsWith("dano=")) danoArma = valor(a[i].substring(5));
         }
         int max = new ItemStack(item).getMaxStackSize();
         int restante = qtd;
@@ -1081,17 +1543,21 @@ public final class Desejos {
             ItemStack s = new ItemStack(item, Math.min(restante, max));
             if (enc > 0) encantarTudo(p.serverLevel(), s, enc);
             if (inq) s.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
+            if (danoArma != null) Poderes.definirDano(s, danoArma);
             restante -= s.getCount();
             if (exemplo.isEmpty()) exemplo = s.copy();
             dar(p, s);
         }
-        ok(p, Component.literal("Você recebeu " + qtd + "x ").append(exemplo.getHoverName())
-                .append(Component.literal((enc > 0 ? " (encantado)" : "") + (inq ? " (inquebrável)" : ""))));
+        MutableComponent extras = Component.empty();
+        if (enc > 0) extras.append(Component.literal(" (")).append(msg("encantado")).append(Component.literal(")"));
+        if (inq) extras.append(Component.literal(" (")).append(msg("inquebravel_curto")).append(Component.literal(")"));
+        if (danoArma != null) extras.append(Component.literal(" (⚔ " + formatar(danoArma) + ")"));
+        ok(p, "recebeu", qtd, exemplo.getHoverName(), extras);
     }
 
     private static void invocarMob(ServerPlayer p, String[] a) {
         Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
-        if (tipo.isEmpty()) { erro(p, "Criatura desconhecida."); return; }
+        if (tipo.isEmpty()) { erro(p, "criatura_desconhecida"); return; }
         int qtd = Math.max(1, Math.min(inteiro(a, 2, 1), 100));
         Set<String> flags = new HashSet<>(Arrays.asList(a).subList(Math.min(3, a.length), a.length));
         BlockPos pos = posicaoLivre(alvo(p, 24.0));
@@ -1111,8 +1577,8 @@ public final class Desejos {
                 if (flags.contains("mini")) atributo(le, Attributes.SCALE, 0.3);
             }
         }
-        if (feitos == 0) erro(p, "Essa criatura não pode ser invocada aqui.");
-        else ok(p, Component.literal("Invocado: " + feitos + "x ").append(tipo.get().getDescription()));
+        if (feitos == 0) erro(p, "invocar_falhou");
+        else ok(p, "invocado", feitos, tipo.get().getDescription());
     }
 
     private static Optional<Holder.Reference<MobEffect>> efeitoPorNome(String id) {
@@ -1123,35 +1589,35 @@ public final class Desejos {
 
     private static void efeitoPorId(ServerPlayer p, String[] a) {
         Optional<Holder.Reference<MobEffect>> ef = a.length > 1 ? efeitoPorNome(a[1]) : Optional.empty();
-        if (ef.isEmpty()) { erro(p, "Efeito desconhecido."); return; }
+        if (ef.isEmpty()) { erro(p, "efeito_desconhecido"); return; }
         int nivel = Math.max(1, Math.min(inteiro(a, 2, 1), 256));
         p.addEffect(new MobEffectInstance(ef.get(), MobEffectInstance.INFINITE_DURATION, nivel - 1, true, false, true));
-        ok(p, Component.empty().append(ef.get().value().getDisplayName()).append(Component.literal(" " + nivel + " para sempre.")));
+        ok(p, "efeito_nivel", ef.get().value().getDisplayName(), nivel);
     }
 
     private static void tirarEfeito(ServerPlayer p, String[] a) {
         Optional<Holder.Reference<MobEffect>> ef = a.length > 1 ? efeitoPorNome(a[1]) : Optional.empty();
-        if (ef.isEmpty()) { erro(p, "Efeito desconhecido."); return; }
+        if (ef.isEmpty()) { erro(p, "efeito_desconhecido"); return; }
         p.removeEffect(ef.get());
-        ok(p, Component.empty().append(ef.get().value().getDisplayName()).append(Component.literal(" removido(a).")));
+        ok(p, "efeito_off", ef.get().value().getDisplayName());
     }
 
     private static void encantarPorId(ServerPlayer p, String[] a) {
         ResourceLocation rl = a.length > 1 ? ResourceLocation.tryParse(a[1]) : null;
-        if (rl == null) { erro(p, "Encantamento desconhecido."); return; }
+        if (rl == null) { erro(p, "encantamento_desconhecido"); return; }
         Registry<Enchantment> reg = p.serverLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         Optional<Holder.Reference<Enchantment>> h = reg.getHolder(ResourceKey.create(Registries.ENCHANTMENT, rl));
-        if (h.isEmpty()) { erro(p, "Encantamento desconhecido."); return; }
+        if (h.isEmpty()) { erro(p, "encantamento_desconhecido"); return; }
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         int nivel = Math.max(1, Math.min(inteiro(a, 2, 10), 255));
         mao.enchant(h.get(), nivel);
-        ok(p, Component.empty().append(h.get().value().description()).append(Component.literal(" " + nivel + " aplicado.")));
+        ok(p, "encantamento_aplicado", h.get().value().description(), nivel);
     }
 
     private static void chuvaItem(ServerPlayer p, String[] a) {
         Item item = a.length > 1 ? itemPorId(a[1]) : null;
-        if (item == null) { erro(p, "Item desconhecido."); return; }
+        if (item == null) { erro(p, "item_desconhecido"); return; }
         int qtd = Math.max(1, Math.min(inteiro(a, 2, 64), 512));
         ServerLevel level = p.serverLevel();
         RandomSource r = p.getRandom();
@@ -1161,12 +1627,12 @@ public final class Desejos {
             double y = p.getY() + 15 + r.nextDouble() * 10;
             level.addFreshEntity(new ItemEntity(level, x, y, z, new ItemStack(item)));
         }
-        ok(p, Component.literal("Que chova ").append(new ItemStack(item).getHoverName()).append(Component.literal("!")));
+        ok(p, "chova", new ItemStack(item).getHoverName());
     }
 
     private static void chuvaMob(ServerPlayer p, String[] a) {
         Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
-        if (tipo.isEmpty()) { erro(p, "Criatura desconhecida."); return; }
+        if (tipo.isEmpty()) { erro(p, "criatura_desconhecida"); return; }
         int qtd = Math.max(1, Math.min(inteiro(a, 2, 10), 100));
         ServerLevel level = p.serverLevel();
         RandomSource r = p.getRandom();
@@ -1174,14 +1640,14 @@ public final class Desejos {
             BlockPos pos = BlockPos.containing(p.getX() + (r.nextDouble() - 0.5) * 20, p.getY() + 20, p.getZ() + (r.nextDouble() - 0.5) * 20);
             tipo.get().spawn(level, pos, MobSpawnType.COMMAND);
         }
-        ok(p, Component.literal("Que chova ").append(tipo.get().getDescription()).append(Component.literal("!")));
+        ok(p, "chova", tipo.get().getDescription());
     }
 
     private static void colocarBloco(ServerPlayer p, String[] a) {
         Item item = a.length > 1 ? itemPorId(a[1]) : null;
-        if (!(item instanceof BlockItem bloco)) { erro(p, "Isso não é um bloco."); return; }
+        if (!(item instanceof BlockItem bloco)) { erro(p, "nao_e_bloco"); return; }
         BlockPos pos = posicaoLivre(alvo(p, 64.0));
         p.serverLevel().setBlockAndUpdate(pos, bloco.getBlock().defaultBlockState());
-        ok(p, Component.empty().append(new ItemStack(item).getHoverName()).append(Component.literal(" colocado.")));
+        ok(p, "colocado", new ItemStack(item).getHoverName());
     }
 }

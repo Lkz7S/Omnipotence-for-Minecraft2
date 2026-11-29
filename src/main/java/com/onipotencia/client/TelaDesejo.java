@@ -110,8 +110,9 @@ public class TelaDesejo extends Screen {
         posHistorico = -1;
 
         adicionar(Component.literal("» " + texto).withStyle(ChatFormatting.WHITE));
+        String idioma = Minecraft.getInstance().getLanguageManager().getSelected();
         for (String desejo : Interpretador.converter(texto)) {
-            PacketDistributor.sendToServer(new DesejoPayload(desejo));
+            PacketDistributor.sendToServer(new DesejoPayload(desejo, idioma));
         }
         caixa.setValue("");
     }

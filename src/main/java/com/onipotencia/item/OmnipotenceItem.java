@@ -1,5 +1,6 @@
 package com.onipotencia.item;
 
+import com.onipotencia.Desejos;
 import com.onipotencia.EstadoOnipotente;
 import com.onipotencia.ModAttachments;
 import com.onipotencia.ModItems;
@@ -43,7 +44,7 @@ public class OmnipotenceItem extends Item {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
             EstadoOnipotente estado = ModAttachments.get(sp);
             if (estado.onipotente()) {
-                sp.displayClientMessage(Component.literal("Você já é onipotente.").withStyle(ChatFormatting.GOLD), true);
+                sp.displayClientMessage(Desejos.msg("ja_onipotente").withStyle(ChatFormatting.GOLD), true);
                 darInfinito(sp);
                 return InteractionResultHolder.fail(stack);
             }
@@ -92,9 +93,9 @@ public class OmnipotenceItem extends Item {
         // ...e o título na tela.
         sp.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
         sp.connection.send(new ClientboundSetTitleTextPacket(
-                Component.literal("∞ ONIPOTENTE ∞").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+                Desejos.msg("transformacao_titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
         sp.connection.send(new ClientboundSetSubtitleTextPacket(
-                Component.literal("Use o Infinito (ou aperte I) e deseje qualquer coisa").withStyle(ChatFormatting.LIGHT_PURPLE)));
+                Desejos.msg("transformacao_sub").withStyle(ChatFormatting.LIGHT_PURPLE)));
     }
 
     public static void darInfinito(ServerPlayer sp) {
