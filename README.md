@@ -97,8 +97,13 @@ Se outro mod ou um chefe tentar segurar o golpe, o dano onipotente vence: quando
 Também em outros: "resistência desse mob 50", "resistência dos monstros 10".
 
 ### 👻 Atravessar paredes
-"atravessar paredes" / "walk through walls" / "atravesar paredes": ande contra uma parede e passe por ela.
-Pule contra o teto para subir; agache olhando para baixo para descer pelo chão. Ninguém consegue te prender.
+"atravessar paredes" / "walk through walls" / "atravesar paredes": você anda através dos blocos como um fantasma, mas o chão continua te segurando.
+Agache olhando para baixo para afundar pelo chão; pule dentro de um bloco para subir por ele; voando, atravessa tudo para qualquer lado.
+Desde a 1.7 isso é feito por dentro do movimento do jogo: o jogo não te empurra mais para fora dos blocos (o "puxão para trás") e a câmera vê através das paredes.
+
+### 📏 Altura e regeneração sem limite
+- **Altura:** "mais alto", "mais baixo", "altura 3", "altura 0.5", "altura desse mob 2", "altura normal". Estica só na vertical: corpo, hitbox e câmera ficam mais altos ou mais baixos (para crescer por inteiro, use "tamanho 3" / "gigante").
+- **Regeneração:** "regeneração 1000" = 1000 corações por segundo, para sempre. Aceita qualquer número (2000000000000000, 1e100, infinito); "regeneração constante" também vale. O que passar da vida cheia enche a vida extra. "tirar regeneração" desliga.
 
 ### ☠ Remover a alma
 "remova a alma desse mob", "tire a alma do zumbi" (o mais perto), "remova a alma dos zumbis" (todos por perto), "remover a alma do Steve", "remover a alma dos monstros".
@@ -179,10 +184,39 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 "encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
 
 ### 🌊 Catástrofes
-- **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade), "dilúvio gigante", "dilúvio 40" (altura). "secar" faz a água baixar.
-- **Tsunami:** "crie um tsunami" (uma onda anda para onde você olha, arrasta tudo e leva folhas, plantas e vidro), "tsunami gigante", "tsunami 300" (distância).
+- **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade). Você controla a área e a altura: "dilúvio 300" (raio de 300 blocos), "dilúvio raio 200 altura 40", "dilúvio gigante". Vai até 512 blocos de raio; os grandes sobem mais devagar para não travar. "secar" faz a água baixar.
+- **Tsunami:** "crie um tsunami": uma onda 3D de verdade (com a água animada do jogo, crista de espuma e o tubo da onda) anda para onde você olha, arrasta tudo, quebra folhas, plantas e vidro e deixa uma inundação rasa que recua depois de 30 segundos. "tsunami gigante", "tsunami 300" (distância), "tsunami altura 40 largura 200", "parar o tsunami".
 - **Chuva de raios:** "chuva de raios" ou "quero muitos raios": raios caem sem parar **onde você mira**, seguindo o cursor. "parar os raios" desliga.
 - **Aura de raios:** "raios saindo do meu corpo" / "aura de raios": raios saem de você e acertam monstros e quem te atacar. "aura de raios em todos" acerta qualquer um por perto.
+
+### ☄ Meteoros
+- "crie um meteoro gigante": uma rocha 3D em brasa, girando, com cauda de fogo, cai do céu onde você está olhando.
+- Ao bater: explosão, cratera (com magma, basalto e obsidiana), o núcleo do meteoro enterrado no fundo (pedra-negra, magma, ferro bruto e às vezes detrito ancestral), onda de choque e um **incêndio que se espalha em anel por 200 blocos**.
+- "meteoro 500" (área do fogo, até 1000), "meteoro tamanho 30", "meteoro de 30 blocos com área de 400", "chuva de meteoros 20".
+- A antiga chuva de TNT continua: "chuva de tnt" / "bombardeio".
+
+### ⚫ Buraco negro
+- "crie um buraco negro": ele nasce só com a sombra negra (o horizonte de eventos) e o espaço em volta já se dobra: a imagem atrás dele curva, gira e separa as cores (lente gravitacional, um efeito de tela).
+- Conforme engole matéria, ganha o **disco de acreção** no estilo do Interstellar: fino, com anéis laranja e amarelos, mais quente perto do centro, girando mais rápido por dentro, com o arco do disco de trás por cima e por baixo da sombra e o anel de fótons na borda.
+- A maré gravitacional **arranca blocos de todo o alcance** e eles voam para dentro; perto do horizonte, tudo some direto. Criaturas são esticadas (espaguetificação) e a sua câmera distorce.
+- **Nada escapa:** dentro do alcance a gravidade arrasta mais rápido do que se consegue voar (até voando no criativo). Só foge quem tiver velocidade maior que a de escape daquele ponto (veja *Velocidades*); dentro do horizonte, só mais rápido que a luz; da singularidade, só o imensurável. Isso vale até para você: fique invencível para não morrer lá dentro.
+- **Horizonte de eventos:** 66576776 de dano por tick. **Singularidade:** dano infinito constante.
+- "buraco negro 15" (horizonte, até 100), "buraco negro alcance 300", "aumentar o buraco negro", "apagar o buraco negro". Ele nasce longe o bastante para não te puxar na hora.
+
+### ☀ Estrela e supernova
+- "supernova": uma estrela enorme (64 blocos de raio) nasce no céu na sua frente, com a superfície fervendo e a coroa brilhando. Ela incha e avermelha (gigante vermelha), colapsa e **explode**: clarão na tela, tremor, uma bolha de luz se espalhando até 5× o tamanho da estrela, **2500 de dano** em quem ela pegar, tudo pegando fogo e o chão queimando em anel. No centro sobra um pulsar girando.
+- "supernova 120" (raio da estrela, até 400), "supernova área 800", "supernova dano 9999".
+- "crie uma estrela": só a estrela, brilhando. "exploda a estrela" faz a supernova depois. "apague a estrela".
+
+### ✋ Telecinese
+- "telecinese": o botão de atacar passa a **pegar** o que você olha (criatura, item ou até um bloco), que flutua na frente dos seus olhos e segue a sua mira com suavidade, balançando de leve, com contorno brilhante, runas entrando nele e um fio de energia saindo da sua mão.
+- Clique de novo: **arremessa** (o que for atingido toma dano). Agachado + clique: solta devagar. Agachar segurando: puxa para mais perto.
+- "levantar tudo com telecinese": tudo em volta sobe e gira em volta da sua mira; um clique arremessa tudo. "parar telecinese".
+
+### 🚀 Velocidades (estilo wiki de powerscaling)
+- "velocidade 1000" (m/s), "mach 10", "300 km/h", ou pelo nome da faixa: "supersônico", "hipersônico", "relativístico", "velocidade da luz", "FTL", "massivamente FTL", "10 vezes a luz", "velocidade infinita", "imensurável". "velocidade normal" volta ao normal.
+- A tabela é a mesma do print (de Imóvel até Massivamente FTL+, mais Infinita e Imensurável), e a resposta mostra a faixa, Mach e % da luz.
+- No mundo do jogo o movimento vai até 60 blocos por tick (o terreno não carrega mais rápido); para o resto (escapar de buraco negro) vale a velocidade de verdade.
 
 ### 🌑 O fim
 - "apague o planeta": o mundo normal vira vazio, bloco por bloco (inclusive o que ainda vai ser gerado). Quem renasce ganha uma plataforma. "restaure o planeta" faz ele nascer de novo, inteiro, da próxima vez que o mundo for aberto.
@@ -245,7 +279,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.6.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.8.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
