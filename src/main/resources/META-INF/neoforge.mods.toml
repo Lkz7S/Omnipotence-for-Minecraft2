@@ -4,13 +4,17 @@ license="MIT"
 
 [[mods]]
 modId="onipotencia"
-version="1.5.0"
+version="1.6.0"
 displayName="Onipotência"
 authors="Você"
 description='''
 Torne-se onipotente no Minecraft.
 Cetro com seis poderes divinos, uma Coroa que te deixa invencível e o Fruto Proibido.
 '''
+
+# Mixins: a blindagem da imortalidade (remoção, vida e teleporte forçados)
+[[mixins]]
+config="onipotencia.mixins.json"
 
 [[dependencies.onipotencia]]
 modId="neoforge"
