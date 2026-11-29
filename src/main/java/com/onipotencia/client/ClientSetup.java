@@ -5,7 +5,7 @@ import com.onipotencia.Encantos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemEnchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantment;
 import com.onipotencia.Onipotencia;
 import com.onipotencia.Poderes;
