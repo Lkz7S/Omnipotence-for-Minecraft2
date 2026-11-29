@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="onipotencia"
+version="1.0.0"
+displayName="Onipotência"
+authors="Você"
+description='''
+Torne-se onipotente no Minecraft.
+Cetro com seis poderes divinos, uma Coroa que te deixa invencível e o Fruto Proibido.
+'''
+
+[[dependencies.onipotencia]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.onipotencia]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
