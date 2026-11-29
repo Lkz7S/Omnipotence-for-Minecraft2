@@ -546,11 +546,37 @@ public final class Desejos {
         Intencao construir = def("estrutura", false, (p, d) -> Estruturas.criar(p, d));
         t(construir, PT, null, "criar casa", "construir casa", "criar ponte", "construir ponte",
                 "criar muro", "construir muro", "cubo", "criar cubo", "mina abandonada", "tesouro enterrado",
-                "posto avancado", "cabana bruxa", "construir", "criar estrutura");
-        t(construir, EN, null, "build house", "build bridge", "build wall", "cube",
+                "posto avancado", "cabana bruxa", "construir", "criar estrutura", "apagar casa", "apagar ponte", "apagar muro",
+                "apagar cubo", "destruir casa", "destruir ponte", "destruir muro", "demolir", "demolir casa");
+        t(construir, EN, null, "build house", "build bridge", "build wall", "cube", "erase house", "destroy house", "demolish",
                 "buried treasure", "witch hut", "build", "make structure");
         t(construir, ES, null, "crear casa", "construir casa", "crear puente", "construir puente", "crear muro",
                 "construir muro", "cubo", "tesoro enterrado", "construir");
+        Intencao cancelar = def("cancelar", false, (p, d) -> {
+            if (Apocalipse.cancelar(p)) ok(p, "cancelado");
+            else erro(p, "nada_cancelar");
+        });
+        t(cancelar, PT, null, "cancelar", "cancela", "cancele", "nao confirmar", "desistir", "cancelar apagar");
+        t(cancelar, EN, null, "cancel", "abort", "dont confirm");
+        t(cancelar, ES, null, "cancelar", "cancela", "no confirmar", "abortar");
+        Intencao diluvio = def("diluvio", true, Catastrofes::diluvio);
+        t(diluvio, PT, null, "diluvio", "inundacao", "inundar", "enchente", "secar diluvio", "secar agua",
+                "secar", "drenar");
+        t(diluvio, EN, null, "flood", "deluge", "great flood", "drain flood");
+        t(diluvio, ES, null, "diluvio", "inundacion", "inundar", "secar");
+        Intencao tsunami = def("tsunami", true, Catastrofes::tsunami);
+        t(tsunami, PT, null, "tsunami", "maremoto", "onda gigante", "onda enorme");
+        t(tsunami, EN, null, "tsunami", "tidal wave", "giant wave", "huge wave");
+        t(tsunami, ES, null, "tsunami", "maremoto", "ola gigante");
+        Intencao tempestadeCursor = def("tempestade_raios", true, Catastrofes::tempestade);
+        t(tempestadeCursor, PT, null, "chuva raio", "chuva trovao", "chuva relampago", "tempestade raio", "tempestade eletrica",
+                "raio cursor", "trovao cursor");
+        t(tempestadeCursor, EN, null, "lightning storm", "lightning rain", "rain lightning", "thunder rain", "lightning cursor");
+        t(tempestadeCursor, ES, null, "lluvia rayo", "lluvia trueno", "tormenta electrica", "tormenta rayo");
+        Intencao auraRaios = def("aura_raios", true, Catastrofes::aura);
+        t(auraRaios, PT, null, "aura raio", "aura eletrica", "raio corpo", "raio saindo corpo", "poder passivo raio", "corpo eletrico");
+        t(auraRaios, EN, null, "lightning aura", "electric aura", "lightning body", "passive lightning");
+        t(auraRaios, ES, null, "aura rayo", "aura electrica", "rayo cuerpo", "cuerpo electrico");
         Intencao velocidade = def("velocidade", true, (p, d) -> efeito(p, MobEffects.MOVEMENT_SPEED, 4, d.ligar()));
         t(velocidade, PT, null, "super velocidade", "velocidade", "rapido", "correr", "correr rapido", "flash", "super rapido");
         t(velocidade, EN, null, "super speed", "speed", "fast", "run fast", "speedy", "run faster");
@@ -989,6 +1015,8 @@ public final class Desejos {
                 "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
         prioridade(def("portal", true, Desejos::portal),
                 "portal", "portais", "portales", "portals");
+        prioridade(def("raios", true, Desejos::raiosPedido),
+                "raios", "relampagos", "trovoes", "lightnings", "thunderbolts", "rayos", "truenos");
         prioridade(def("clones", false, Desejos::clones),
                 "clone", "clones", "clon", "clonar", "clonarme", "cloname", "clonem", "clonen", "clonate",
                 "corpo", "corpos", "body", "bodies", "cuerpo", "cuerpos");
@@ -1424,6 +1452,17 @@ public final class Desejos {
 
     private static void apagar(ServerPlayer p, Pedido d) {
         ServerLevel level = p.serverLevel();
+        // 0) o planeta inteiro ou o mundo inteiro (pedem confirmação)
+        if (d.tem(" planeta", " planet", " overworld", " mundo normal", " normal world")) {
+            Apocalipse.pedirPlaneta(p);
+            return;
+        }
+        if (d.tem(" o mundo ", " the world ", " el mundo ", " mundo inteiro", " whole world", " entire world", " universo",
+                " universe", " este mundo", " esse mundo", " this world", " meu mundo", " my world", " mi mundo", " mundo todo")
+                && !d.tem(" todo o mundo", " todo mundo", " todo el mundo", " everyone")) {
+            Apocalipse.pedirMundo(p);
+            return;
+        }
         // 1) jogador pelo nome
         List<ServerPlayer> citados = Alvos.jogadoresCitados(p, d.texto());
         citados.remove(p);
@@ -1495,6 +1534,10 @@ public final class Desejos {
     private static void restaurar(ServerPlayer p, Pedido d) {
         MinecraftServer server = p.getServer();
         if (server == null) return;
+        if (d.tem(" planeta", " planet", " overworld", " mundo normal")) {
+            Apocalipse.restaurarPlaneta(p);
+            return;
+        }
         String nome = Existencia.restaurarJogador(server, d.texto());
         if (nome != null) {
             ok(p, "jogador_restaurado", nome);
@@ -1546,6 +1589,7 @@ public final class Desejos {
     }
 
     private static void confirmar(ServerPlayer p, Pedido d) {
+        if (Apocalipse.confirmar(p)) return;
         if (!Dimensoes.confirmar(p)) erro(p, "nada_confirmar");
     }
 
@@ -1831,13 +1875,13 @@ public final class Desejos {
         ok(p, "inquebravel", mao.getHoverName());
     }
 
-    private static int encantarTudo(ServerLevel level, ItemStack stack, int nivel) {
+    private static int encantarTudo(ServerLevel level, ItemStack stack, double nivel) {
         Registry<Enchantment> reg = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         int n = 0;
         for (Holder.Reference<Enchantment> h : reg.holders().toList()) {
             if (h.is(EnchantmentTags.CURSE)) continue;
             if (!h.value().canEnchant(stack)) continue;
-            stack.enchant(h, nivel);
+            Encantos.definir(stack, h, nivel);
             n++;
         }
         return n;
@@ -1847,10 +1891,10 @@ public final class Desejos {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         boolean supremo = d.tem("suprem", "maxim", " max ");
-        int nivel = supremo ? 255 : Math.max(1, Math.min(d.numero(10), 255));
+        double nivel = supremo ? 255 : Math.max(1, d.valor(10));
         int n = encantarTudo(p.serverLevel(), mao, nivel);
         if (n == 0) erro(p, "encantar_nao_aceita");
-        else ok(p, "encantados", n, nivel);
+        else ok(p, "encantados", n, formatar(nivel));
     }
 
     private static void duplicar(ServerPlayer p, Pedido d) {
@@ -1915,6 +1959,25 @@ public final class Desejos {
         Golpe.definirDestruicao(p, r);
         ok(p, "destruicao_definida", formatar(Math.min(r, Golpe.RAIO_MAXIMO)));
         if (r > Golpe.RAIO_MAXIMO) responder(p, msg("destruicao_limite", formatar(Golpe.RAIO_MAXIMO)).withStyle(ChatFormatting.GRAY));
+    }
+
+    /** "raios": chuva que segue o cursor, aura saindo do corpo, ou alguns raios onde você olha. */
+    private static void raiosPedido(ServerPlayer p, Pedido d) {
+        if (!d.ligar()) {
+            Catastrofes.pararRaios(p);
+            return;
+        }
+        if (d.tem(" corpo", " saindo", " sair do", " passiv", " aura", " body", " cuerpo", " pasiv", " de mim", " from me",
+                " de mi ")) {
+            Catastrofes.aura(p, d);
+            return;
+        }
+        if (d.tem(" chuva", " tempestade", " storm", " rain", " lluvia", " tormenta", " muit", " cursor", " segue", " seguem",
+                " siga", " follow", " sigan", " varios", " many", " lots", " monte", " sem parar", " non stop", " sin parar")) {
+            Catastrofes.tempestade(p, d);
+            return;
+        }
+        raios(p, d.numero(3));
     }
 
     private static void portal(ServerPlayer p, Pedido d) {
@@ -2091,7 +2154,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "portais", "estruturas", "comandos", "varios", "outros"};
+            "controle", "golpe", "portais", "estruturas", "catastrofes", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2225,9 +2288,17 @@ public final class Desejos {
         if (h.isEmpty()) { erro(p, "encantamento_desconhecido"); return; }
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
-        int nivel = Math.max(1, Math.min(inteiro(a, 2, 10), 255));
-        mao.enchant(h.get(), nivel);
-        ok(p, "encantamento_aplicado", h.get().value().description(), nivel);
+        double nivel = 10;
+        if (a.length > 2) {
+            try {
+                nivel = Double.parseDouble(a[2]);
+            } catch (NumberFormatException e) {
+                nivel = a[2].startsWith("inf") ? Double.POSITIVE_INFINITY : 10;
+            }
+        }
+        if (Double.isNaN(nivel) || nivel < 1) nivel = 1;
+        Encantos.definir(mao, h.get(), nivel);
+        ok(p, "encantamento_aplicado", h.get().value().description(), formatar(nivel));
     }
 
     private static void chuvaItem(ServerPlayer p, String[] a) {

@@ -35,7 +35,7 @@ import java.util.Set;
  */
 public final class Corpos {
     public static final ResourceLocation PODER = ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, "corpo_poderoso");
-    public static final int MAXIMO = 32;
+    public static final int MAXIMO = 60;
 
     private Corpos() {}
 

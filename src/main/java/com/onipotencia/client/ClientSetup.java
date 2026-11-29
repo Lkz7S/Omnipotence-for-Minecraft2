@@ -1,6 +1,12 @@
 package com.onipotencia.client;
 
 import com.onipotencia.Desejos;
+import com.onipotencia.Encantos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemEnchantments;
+import net.minecraft.world.item.enchantment.Enchantment;
 import com.onipotencia.Onipotencia;
 import com.onipotencia.Poderes;
 import com.onipotencia.network.DesejoPayload;
@@ -172,6 +178,18 @@ public final class ClientSetup {
 
     /** Mostra "⚔ Dano onipotente: ∞" nos itens com dano personalizado. */
     private static void aoMostrarDescricao(ItemTooltipEvent event) {
+        ItemStack item = event.getItemStack();
+        if (Encantos.temAlgum(item)) {
+            // o jogo só mostraria até 255: aqui vai o nível de verdade
+            ItemEnchantments lista = item.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            int linha = Math.min(1, event.getToolTip().size());
+            for (Holder<Enchantment> h : lista.keySet()) {
+                double real = Encantos.nivel(item, Encantos.id(h));
+                String nivel = real > 255 ? Desejos.formatar(real) : String.valueOf(lista.getLevel(h));
+                event.getToolTip().add(linha++, h.value().description().copy().append(" " + nivel)
+                        .withStyle(real > 255 ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+            }
+        }
         double dano = Poderes.lerDano(event.getItemStack());
         if (dano < 0) return;
         event.getToolTip().add(Component.translatable("onipotencia.msg.tooltip_dano", Desejos.formatar(dano))

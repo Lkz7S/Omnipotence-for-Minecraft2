@@ -1,6 +1,16 @@
 package com.onipotencia;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -16,6 +26,13 @@ import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Criar estruturas: as do próprio jogo (vila, templos, mansão, cidade antiga, fortalezas...)
@@ -80,7 +97,17 @@ public final class Estruturas {
         return null;
     }
 
+    /** Palavras de apagar: "apague a vila", "destrua a torre", "remova a esfera". */
+    private static boolean querApagar(Desejos.Pedido d) {
+        return !d.ligar() || d.tem(" apag", " remov", " destru", " delet", " erase", " borr", " desfaz", " desfa", " sumir",
+                " suma ", " some ", " elimin", " quit", " tire ", " tira ", " desconstr", " demol", " remove", " destroy");
+    }
+
     public static void criar(ServerPlayer p, Desejos.Pedido d) {
+        if (querApagar(d)) {
+            apagar(p, d);
+            return;
+        }
         String id = idDoJogo(d);
         if (id != null) {
             criarDoJogo(p, id);
@@ -108,6 +135,7 @@ public final class Estruturas {
     private static final class Obra {
         final ServerLevel nivel;
         int blocos;
+        long[] posicoes = new long[1024];
 
         Obra(ServerLevel nivel) {
             this.nivel = nivel;
@@ -117,9 +145,16 @@ public final class Estruturas {
             if (pos.getY() < nivel.getMinBuildHeight() || pos.getY() >= nivel.getMaxBuildHeight()) return;
             if (nivel.getBlockState(pos).getDestroySpeed(nivel, pos) < 0) return; // não apaga bedrock, portais...
             nivel.setBlock(pos, estado, Block.UPDATE_CLIENTS);
-            blocos++;
+            if (estado.isAir()) return;
+            if (blocos == posicoes.length) posicoes = Arrays.copyOf(posicoes, blocos * 2);
+            posicoes[blocos++] = pos.asLong();
         }
     }
+
+    /** Uma forma criada pelo Onipotente (lembrada até o servidor desligar, para poder apagar depois). */
+    private record Construcao(UUID dono, String dim, Forma forma, long[] posicoes, BlockPos centro) {}
+
+    private static final List<Construcao> CONSTRUIDAS = new ArrayList<>();
 
     private static void criarForma(ServerPlayer p, Desejos.Pedido d, Forma f) {
         Block citado = Alvos.blocoCitado(d.texto(), d.idioma());
@@ -178,10 +213,132 @@ public final class Estruturas {
             }
         }
         ServerLevel nivel = p.serverLevel();
+        if (obra.blocos > 0) {
+            CONSTRUIDAS.add(new Construcao(p.getUUID(), nivel.dimension().location().toString(), f,
+                    Arrays.copyOf(obra.posicoes, obra.blocos), base.relative(frente, 6)));
+            while (CONSTRUIDAS.size() > 64) CONSTRUIDAS.remove(0);
+        }
         nivel.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 30, 1.5, 0.5, 1.5, 0.05);
         nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.6F, 1.6F);
         Component nomeBloco = material.getBlock().getName();
         Desejos.ok(p, "estrutura_criada", Desejos.msg("forma_" + f.name().toLowerCase()), nomeBloco, obra.blocos);
+    }
+
+    // =====================================================================
+    // Apagar estruturas
+    // =====================================================================
+
+    public static void apagar(ServerPlayer p, Desejos.Pedido d) {
+        String id = idDoJogo(d);
+        Forma f = forma(d);
+        boolean todas = d.tem(" todas", " todos", " all ", " every", " todo ");
+        if (id == null) {
+            int n = apagarConstrucoes(p, f, todas);
+            if (n > 0) {
+                Desejos.ok(p, "estrutura_apagada", n);
+                return;
+            }
+            if (f != null) {
+                Desejos.erro(p, "estrutura_nao_achada");
+                return;
+            }
+        }
+        StructureStart inicio = acharDoJogo(p, id);
+        if (inicio == null) {
+            Desejos.erro(p, "estrutura_nao_achada");
+            return;
+        }
+        int n = apagarDoJogo(p.serverLevel(), inicio);
+        Desejos.ok(p, "estrutura_apagada", n);
+    }
+
+    private static int apagarConstrucoes(ServerPlayer p, Forma f, boolean todas) {
+        String dim = p.level().dimension().location().toString();
+        ServerLevel nivel = p.serverLevel();
+        int n = 0;
+        for (int i = CONSTRUIDAS.size() - 1; i >= 0; i--) {
+            Construcao c = CONSTRUIDAS.get(i);
+            if (!c.dim().equals(dim) || (f != null && c.forma() != f)) continue;
+            if (c.centro().distSqr(p.blockPosition()) > 256.0 * 256.0) continue;
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (long l : c.posicoes()) {
+                m.set(l);
+                if (!nivel.getBlockState(m).isAir()) nivel.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            nivel.sendParticles(ParticleTypes.POOF, c.centro().getX() + 0.5, c.centro().getY() + 2.0, c.centro().getZ() + 0.5,
+                    40, 3.0, 2.0, 3.0, 0.05);
+            CONSTRUIDAS.remove(i);
+            n++;
+            if (!todas) break;
+        }
+        return n;
+    }
+
+    /** A estrutura do jogo (vila, templo...) em que você está ou que está mais perto (até ~96 blocos). */
+    private static StructureStart acharDoJogo(ServerPlayer p, String id) {
+        ServerLevel nivel = p.serverLevel();
+        Predicate<Holder<Structure>> filtro = h -> {
+            if (id == null) return true;
+            String nome = h.unwrapKey().map(k -> k.location().toString()).orElse("");
+            if (id.contains("village")) return nome.contains("village");
+            if (id.contains("ocean_ruin")) return nome.contains("ocean_ruin");
+            return nome.startsWith(id);
+        };
+        BlockPos centro = p.blockPosition();
+        List<BlockPos> pontos = new ArrayList<>();
+        for (int dx = -96; dx <= 96; dx += 8) {
+            for (int dz = -96; dz <= 96; dz += 8) pontos.add(centro.offset(dx, 0, dz));
+        }
+        pontos.sort(Comparator.comparingDouble(b -> b.distSqr(centro)));
+        for (BlockPos b : pontos) {
+            if (!nivel.hasChunkAt(b)) continue;
+            int topo = nivel.getHeight(Heightmap.Types.WORLD_SURFACE, b.getX(), b.getZ());
+            for (int y : new int[]{centro.getY(), topo - 1, topo - 4}) {
+                StructureStart s = nivel.structureManager().getStructureWithPieceAt(new BlockPos(b.getX(), y, b.getZ()), filtro);
+                if (s != null && s.isValid()) return s;
+            }
+        }
+        return null;
+    }
+
+    /** Tira tudo o que foi construído (mantém o terreno natural) e as criaturas de dentro. */
+    private static int apagarDoJogo(ServerLevel nivel, StructureStart inicio) {
+        int n = 0;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (StructurePiece peca : inicio.getPieces()) {
+            BoundingBox caixa = peca.getBoundingBox();
+            for (int x = caixa.minX(); x <= caixa.maxX(); x++) {
+                for (int z = caixa.minZ(); z <= caixa.maxZ(); z++) {
+                    for (int y = caixa.minY(); y <= caixa.maxY(); y++) {
+                        m.set(x, y, z);
+                        if (!nivel.hasChunkAt(m)) continue;
+                        BlockState s = nivel.getBlockState(m);
+                        if (s.isAir() || s.getDestroySpeed(nivel, m) < 0) continue;
+                        if (s.is(Blocks.DIRT_PATH) || s.is(Blocks.FARMLAND)) {
+                            nivel.setBlock(m, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            continue;
+                        }
+                        if (natural(s)) continue;
+                        nivel.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        n++;
+                    }
+                }
+            }
+        }
+        AABB tudo = AABB.of(inicio.getBoundingBox()).inflate(2.0);
+        for (Entity e : nivel.getEntities((Entity) null, tudo, x -> x instanceof Mob)) e.discard();
+        BlockPos c = inicio.getBoundingBox().getCenter();
+        nivel.sendParticles(ParticleTypes.POOF, c.getX() + 0.5, c.getY() + 2.0, c.getZ() + 0.5, 80, 8.0, 3.0, 8.0, 0.05);
+        return n;
+    }
+
+    /** Terreno do próprio mundo (fica): terra, pedra, areia, neve, gelo, folhas, plantas, água... */
+    private static boolean natural(BlockState s) {
+        return s.is(BlockTags.DIRT) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER)
+                || s.is(BlockTags.SAND) || s.is(BlockTags.SNOW) || s.is(BlockTags.ICE) || s.is(BlockTags.TERRACOTTA)
+                || s.is(BlockTags.NYLIUM) || s.is(BlockTags.LEAVES) || s.is(Blocks.GRAVEL) || s.is(Blocks.SANDSTONE)
+                || s.is(Blocks.RED_SANDSTONE) || s.is(Blocks.CLAY) || s.is(Blocks.END_STONE) || s.is(Blocks.BEDROCK)
+                || !s.getFluidState().isEmpty() || s.canBeReplaced();
     }
 
     private static Block padrao(Forma f) {

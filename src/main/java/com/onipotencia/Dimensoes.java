@@ -490,6 +490,8 @@ public final class Dimensoes {
     private static final Map<ResourceKey<Level>, Map<Block, BlockState>> REGRAS = new ConcurrentHashMap<>();
     private static final Map<ResourceKey<Level>, BlockState> PREENCHIMENTO = new ConcurrentHashMap<>();
     private static final Map<ResourceKey<Level>, Integer> ALTURA = new ConcurrentHashMap<>();
+    /** Dimensões apagadas por inteiro: todo bloco vira ar (o planeta apagado). */
+    private static final Set<ResourceKey<Level>> VAZIAS = ConcurrentHashMap.newKeySet();
 
     public static void recarregarCache(MinecraftServer server) {
         MundoOnipotente m = MundoOnipotente.get(server);
@@ -507,6 +509,8 @@ public final class Dimensoes {
         }
         PREENCHIMENTO.clear();
         ALTURA.clear();
+        VAZIAS.clear();
+        if (m.planetaApagado) VAZIAS.add(Level.OVERWORLD);
         for (Map.Entry<Integer, MundoOnipotente.Criada> c : m.criadas.entrySet()) {
             Block b = bloco(c.getValue().bloco());
             if (b == null || b == Blocks.AIR) continue;
@@ -516,12 +520,17 @@ public final class Dimensoes {
     }
 
     private static boolean temTrabalho(ResourceKey<Level> dim) {
-        return REGRAS.containsKey(dim) || PREENCHIMENTO.containsKey(dim);
+        return REGRAS.containsKey(dim) || PREENCHIMENTO.containsKey(dim) || VAZIAS.contains(dim);
     }
 
     private static void enfileirar(ResourceKey<Level> dim, ChunkPos pos) {
         Tarefa t = new Tarefa(dim, pos);
         if (NA_FILA.add(t.chave())) FILA.add(t);
+    }
+
+    /** Coloca na fila todos os chunks carregados, para serem apagados. */
+    public static void esvaziarCarregados(MinecraftServer server, ResourceKey<Level> dim) {
+        enfileirarCarregados(server, dim);
     }
 
     private static void enfileirarCarregados(MinecraftServer server, ResourceKey<Level> dim) {
@@ -566,6 +575,8 @@ public final class Dimensoes {
         ResourceKey<Level> dim = level.dimension();
         Map<Block, BlockState> regras = REGRAS.get(dim);
         BlockState preencher = PREENCHIMENTO.get(dim);
+        boolean vazia = VAZIAS.contains(dim);
+        BlockState ar = Blocks.AIR.defaultBlockState();
         int topo = level.getMinBuildHeight() + ALTURA.getOrDefault(dim, 0);
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
@@ -579,7 +590,8 @@ public final class Dimensoes {
             boolean encher = preencher != null && baseY < topo && secao.getStates().maybeHas(BlockState::isAir);
             boolean trocar = regras != null && !secao.hasOnlyAir()
                     && secao.getStates().maybeHas(st -> regras.containsKey(st.getBlock()));
-            if (!encher && !trocar) continue;
+            boolean apagar = vazia && !secao.hasOnlyAir();
+            if (!encher && !trocar && !apagar) continue;
             examinados += 4096;
             for (int y = 0; y < 16; y++) {
                 int wy = baseY + y;
@@ -587,7 +599,8 @@ public final class Dimensoes {
                     for (int x = 0; x < 16; x++) {
                         BlockState atual = secao.getBlockState(x, y, z);
                         BlockState novo = null;
-                        if (encher && wy < topo && atual.isAir()) novo = preencher;
+                        if (apagar) novo = atual.isAir() ? null : ar;
+                        else if (encher && wy < topo && atual.isAir()) novo = preencher;
                         else if (trocar) novo = regras.get(atual.getBlock());
                         if (novo != null && novo != atual) {
                             level.setBlock(pos.set(minX + x, wy, minZ + z), novo, 2 | 16);

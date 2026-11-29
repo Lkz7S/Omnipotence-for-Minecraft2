@@ -56,6 +56,7 @@ public final class Interpretador {
             "traz", "trazer", "traga", "ve", "todo", "toda", "todos", "todas", "algum", "alguma", "alguns",
             "all", "every", "especie", "especies", "species", "raca", "race", "tipo", "type", "inteira", "inteiro",
             "whole", "entire", "cada", "existencia", "existence", "sempre", "forever", "siempre", "mundo",
+            "infinito", "infinita", "infinitos", "infinitas", "infinitamente", "infinite", "ilimitado", "ilimitada",
             "algumas", "itens", "item", "receber", "quero", "queria", "preciso", "precisando", "dai", "unidade",
             "give", "me", "some", "get", "want", "a", "an", "the", "items", "need", "bring",
             "dame", "unos", "unas", "un", "una", "algunos", "algunas", "objeto", "objetos", "necesito", "trae",
@@ -273,7 +274,12 @@ public final class Interpretador {
         }
         if ((resto = depoisDe(n, PREF_ENCANTAR)) != null && !resto.isEmpty()) {
             Achado a = achar(resto, ENCANTAMENTO, id);
-            if (a != null) return a.resultado(40);
+            if (a != null) {
+                // qualquer número: 1000, 1e100, infinito...
+                List<Double> numeros = Desejos.valores(resto);
+                if (!numeros.isEmpty()) return bruto(40, "#encantar " + a.id + " " + numeros.get(0));
+                return a.resultado(40);
+            }
         }
         if ((resto = depoisDe(n, PREF_CRIAR_DIM)) != null) {
             Resultado r = criarDimensao(resto, id);
@@ -572,6 +578,8 @@ public final class Interpretador {
                 }
                 continue;
             }
+            // números escritos como 1e100, 10^50, 2.5: não fazem parte do nome
+            if (limpo.matches(".*\\d.*") && !Desejos.valores(limpo).isEmpty()) continue;
             Integer porExtenso = NUMEROS.get(w);
             if (porExtenso == null && id == Idioma.ES && w.equals("dos")) porExtenso = 2;
             if (porExtenso != null) {

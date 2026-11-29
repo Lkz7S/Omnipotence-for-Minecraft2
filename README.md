@@ -139,10 +139,11 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 - "crie um corpo poderoso": vida 1000, dano 500, armadura máxima, maior e mais rápido.
 - **Trocar de corpo:** "trocar de corpo", "trocar para o corpo poderoso", "trocar para o clone 2", ou **Shift + clique direito** num clone. Você vai para o lugar do corpo e o seu antigo fica onde você estava. No corpo poderoso, você ganha os poderes dele.
 - "clones me sigam" · "clones parem" · "clones ataquem" (ou "ataquem os zumbis") · "clones livres" · "lista de clones" · "apagar clones" (ou "apagar o clone 3").
+- Até 60 corpos ao mesmo tempo.
 
 ### 🎮 Controlar com o cursor
 - "controlar esse mob", "controlar os zumbis", "controlar Steve", "controlar os clones".
-- Eles vão até **onde você está olhando** e atacam **o que você bater**. Mobs que não sabem atacar (ovelha, vaca...) ganham um ataque.
+- Eles vão até **onde você está olhando** (uma marca verde aparece no chão) e atacam **o que você bater**. Mobs que não sabem atacar (ovelha, vaca...) ganham um ataque. Se o lugar for longe, eles vão em etapas; se não houver caminho, vão reto.
 - Jogadores controlados não conseguem agir por conta própria. Outro Onipotente não pode ser controlado.
 - "controlados parem" · "me sigam" · "sigam o cursor" · "soltar" (ou "parar de controlar").
 
@@ -160,6 +161,21 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 ### 🏰 Estruturas
 - **Do jogo:** "crie uma vila" (ou do deserto / da savana / da neve / da taiga), "templo do deserto", "templo da selva", "mansão", "cidade antiga", "fortaleza", "fortaleza do nether", "bastião", "cidade do end", "monumento", "câmaras de provação", "naufrágio", "iglu", "posto avançado", "portal em ruínas"...
 - **Formas de qualquer bloco:** "esfera de vidro 10", "cúpula de vidro 15", "cubo de diamante 9", "pirâmide de ouro 20", "torre de pedra 30", "casa de madeira", "muro de pedra 40", "ponte 50", "castelo". Use "maciça" para encher por dentro.
+- **Apagar:** "apague a vila", "destrua o templo", "apague a esfera", "apague a casa", "apague todas as estruturas". Nas estruturas do jogo, sai tudo o que foi construído (o terreno natural fica, e as ruas viram grama); as formas criadas pelo Infinito somem por inteiro.
+
+### 🔮 Encantamentos em qualquer número
+"encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
+
+### 🌊 Catástrofes
+- **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade), "dilúvio gigante", "dilúvio 40" (altura). "secar" faz a água baixar.
+- **Tsunami:** "crie um tsunami" (uma onda anda para onde você olha, arrasta tudo e leva folhas, plantas e vidro), "tsunami gigante", "tsunami 300" (distância).
+- **Chuva de raios:** "chuva de raios" ou "quero muitos raios": raios caem sem parar **onde você mira**, seguindo o cursor. "parar os raios" desliga.
+- **Aura de raios:** "raios saindo do meu corpo" / "aura de raios": raios saem de você e acertam monstros e quem te atacar. "aura de raios em todos" acerta qualquer um por perto.
+
+### 🌑 O fim
+- "apague o planeta": o mundo normal vira vazio, bloco por bloco (inclusive o que ainda vai ser gerado). Quem renasce ganha uma plataforma. "restaure o planeta" faz ele nascer de novo, inteiro, da próxima vez que o mundo for aberto.
+- "apague o mundo": contagem de 5 segundos, todos são desconectados e **a pasta do mundo é apagada do computador**. Não tem volta.
+- Os dois pedem "confirmar". "cancelar" desiste (até durante a contagem).
 
 ### Imortalidade absoluta
 Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
@@ -209,7 +225,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.4.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.5.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
@@ -237,7 +253,10 @@ src/main/java/com/onipotencia/
   Controle.java             controlar mobs, clones e jogadores com o cursor
   Golpe.java                força do golpe e crateras ao clicar
   Portais.java              portais para qualquer lugar (block/PortalBlock.java é a superfície)
-  Estruturas.java           estruturas do jogo e formas de qualquer bloco
+  Estruturas.java           estruturas do jogo e formas de qualquer bloco (criar e apagar)
+  Encantos.java             encantamentos acima de 255 e seus efeitos
+  Catastrofes.java          dilúvio, tsunami, chuva de raios no cursor e aura de raios
+  Apocalipse.java           apagar o planeta e apagar o mundo
   Existencia.java           apagamento existencial (jogadores, espécies, blocos)
   Dimensoes.java            criar/destruir/reescrever dimensões e a 4ª dimensão
   MundoOnipotente.java      o que fica salvo no mundo (apagados, dimensões, regras)

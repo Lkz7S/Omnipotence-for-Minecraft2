@@ -205,7 +205,15 @@ public final class Controle {
             if (dono == null) continue;
             ServerLevel nivel = dono.serverLevel();
             long agora = nivel.getGameTime();
-            Vec3 ponto = cursor(dono);
+            Vec3 ponto = chao(nivel, cursor(dono));
+            // marca no chão para onde eles vão (só você vê) e um lembrete na barra
+            if (estado.modo == Modo.CURSOR && agora % 4 == 0) {
+                nivel.sendParticles(dono, ParticleTypes.HAPPY_VILLAGER, true, ponto.x, ponto.y + 0.2, ponto.z, 4, 0.4, 0.1, 0.4, 0.0);
+            }
+            if (agora % 40 == 0) {
+                dono.displayClientMessage(Desejos.msg("controle_barra", estado.alvos.size(),
+                        Desejos.msg("controle_modo_" + estado.modo.name().toLowerCase())), true);
+            }
             LivingEntity foco = null;
             if (estado.foco != null && agora < estado.focoAte && nivel.getEntity(estado.foco) instanceof LivingEntity f && f.isAlive()) {
                 foco = f;
@@ -239,6 +247,35 @@ public final class Controle {
         }
     }
 
+    /** Desce (ou sobe) até achar chão firme, para o destino ser um lugar onde dá para andar. */
+    private static Vec3 chao(ServerLevel nivel, Vec3 ponto) {
+        BlockPos pos = BlockPos.containing(ponto);
+        if (!nivel.hasChunkAt(pos)) return ponto;
+        int min = nivel.getMinBuildHeight();
+        int max = nivel.getMaxBuildHeight() - 1;
+        BlockPos.MutableBlockPos m = pos.mutable();
+        if (!nivel.getBlockState(m).getCollisionShape(nivel, m).isEmpty()) {
+            for (int i = 0; i < 48 && m.getY() < max && !nivel.getBlockState(m).getCollisionShape(nivel, m).isEmpty(); i++) m.move(0, 1, 0);
+            return new Vec3(ponto.x, m.getY(), ponto.z);
+        }
+        for (int i = 0; i < 64 && m.getY() > min; i++) {
+            BlockPos abaixo = m.below();
+            if (!nivel.getBlockState(abaixo).getCollisionShape(nivel, abaixo).isEmpty()) break;
+            m.move(0, -1, 0);
+        }
+        return new Vec3(ponto.x, m.getY(), ponto.z);
+    }
+
+    /** Faz o mob andar até o destino: por caminho, em etapas de até 12 blocos; se não achar caminho, vai reto. */
+    private static void andar(Mob mob, ServerLevel nivel, Vec3 destino, double velocidade) {
+        Vec3 meu = mob.position();
+        Vec3 falta = destino.subtract(meu);
+        Vec3 etapa = falta.lengthSqr() > 14.0 * 14.0 ? chao(nivel, meu.add(falta.normalize().scale(12.0))) : destino;
+        boolean foi = mob.getNavigation().moveTo(etapa.x, etapa.y, etapa.z, velocidade);
+        if (!foi) mob.getMoveControl().setWantedPosition(etapa.x, etapa.y, etapa.z, velocidade);
+        mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(etapa, (float) velocidade, 1));
+    }
+
     /** O ponto do mundo para onde o jogador está olhando (até 128 blocos). */
     private static Vec3 cursor(ServerPlayer p) {
         HitResult hit = p.pick(128.0, 0.0F, false);
@@ -269,14 +306,13 @@ public final class Controle {
                 return;
             }
             double dist = mob.position().distanceToSqr(destino);
-            double perto = estado.modo == Modo.SEGUIR ? 9.0 : 1.5;
+            double perto = estado.modo == Modo.SEGUIR ? 9.0 : 2.0;
             if (dist <= perto) {
                 mob.getNavigation().stop();
                 return;
             }
             if ((agora + mob.getId()) % 5 == 0 || mob.getNavigation().isDone()) {
-                mob.getNavigation().moveTo(destino.x, destino.y, destino.z, 1.3);
-                mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(destino, 1.3F, 1));
+                andar(mob, (ServerLevel) mob.level(), destino, 1.35);
             }
             return;
         }

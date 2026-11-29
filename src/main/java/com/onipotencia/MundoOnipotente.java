@@ -39,6 +39,10 @@ public class MundoOnipotente extends SavedData {
     /** portais abertos pelo Onipotente */
     public final Map<Integer, Portais.Portal> portais = new LinkedHashMap<>();
     public int proximoPortal = 1;
+    /** O planeta (overworld) foi apagado: todo bloco vira ar. */
+    public boolean planetaApagado = false;
+    /** Ao desligar, apagar os arquivos do overworld para ele nascer de novo. */
+    public boolean planetaRestaurar = false;
 
     private static MundoOnipotente atual;
 
@@ -88,6 +92,8 @@ public class MundoOnipotente extends SavedData {
         for (Portais.Portal pt : portais.values()) tagPortais.add(pt.salvar());
         tag.put("portais", tagPortais);
         tag.putInt("proximo_portal", proximoPortal);
+        tag.putBoolean("planeta_apagado", planetaApagado);
+        tag.putBoolean("planeta_restaurar", planetaRestaurar);
         return tag;
     }
 
@@ -122,6 +128,8 @@ public class MundoOnipotente extends SavedData {
             if (pt != null) m.portais.put(pt.id(), pt);
         }
         m.proximoPortal = Math.max(1, tag.getInt("proximo_portal"));
+        m.planetaApagado = tag.getBoolean("planeta_apagado");
+        m.planetaRestaurar = tag.getBoolean("planeta_restaurar");
         for (int id : m.portais.keySet()) m.proximoPortal = Math.max(m.proximoPortal, id + 1);
         return m;
     }
