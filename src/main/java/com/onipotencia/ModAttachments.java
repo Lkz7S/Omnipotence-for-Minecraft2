@@ -22,6 +22,14 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Double>> FORCA = ATTACHMENTS.register("forca",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());
 
+    /** Nível da força: 0 finito, 1 ∞, 2 transfinito, 3 Infinito Absoluto. */
+    public static final Supplier<AttachmentType<Integer>> FORCA_NIVEL = ATTACHMENTS.register("forca_nivel",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).copyOnDeath().build());
+
+    /** A força exatamente como foi pedida ("" = mostrar o número). */
+    public static final Supplier<AttachmentType<String>> FORCA_TEXTO = ATTACHMENTS.register("forca_texto",
+            () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
+
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
     public static final Supplier<AttachmentType<Double>> DESTRUICAO = ATTACHMENTS.register("destruicao",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());

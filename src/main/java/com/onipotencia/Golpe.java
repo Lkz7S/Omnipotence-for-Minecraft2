@@ -52,7 +52,31 @@ public final class Golpe {
         return f > 0 ? f : -1;
     }
 
+    /** Nível do golpe: o do item (se o dano dele foi mudado) ou o da força da mão. */
+    public static int nivel(Player p) {
+        int item = Poderes.nivelDano(p.getMainHandItem());
+        if (item >= 0) return item;
+        return forca(p) > 0 ? p.getData(ModAttachments.FORCA_NIVEL) : Numeros.FINITO;
+    }
+
+    public static net.minecraft.network.chat.MutableComponent mostrarForca(Player p) {
+        String t = p.getData(ModAttachments.FORCA_TEXTO);
+        return Numeros.mostrar(forca(p), p.getData(ModAttachments.FORCA_NIVEL), t.isEmpty() ? null : t);
+    }
+
+    public static void definirForca(ServerPlayer p, double valor, boolean ajustarEmpurrao, int nivel, String literal) {
+        double v = nivel >= Numeros.INFINITO ? Double.POSITIVE_INFINITY : valor;
+        int n = v <= 0 ? Numeros.FINITO : (nivel >= Numeros.INFINITO ? nivel : (Double.isInfinite(v) ? Numeros.INFINITO : Numeros.FINITO));
+        gravarForca(p, v, ajustarEmpurrao);
+        p.setData(ModAttachments.FORCA_NIVEL, n);
+        p.setData(ModAttachments.FORCA_TEXTO, v > 0 && n == Numeros.FINITO && literal != null ? literal : "");
+    }
+
     public static void definirForca(ServerPlayer p, double valor, boolean ajustarEmpurrao) {
+        definirForca(p, valor, ajustarEmpurrao, Double.isInfinite(valor) ? Numeros.INFINITO : Numeros.FINITO, null);
+    }
+
+    private static void gravarForca(ServerPlayer p, double valor, boolean ajustarEmpurrao) {
         p.setData(ModAttachments.FORCA, Math.max(0.0, valor));
         if (ajustarEmpurrao) {
             double emp = valor <= 0 ? 0.0 : Math.min(10.0, Math.log10(valor + 1.0) * 1.5);

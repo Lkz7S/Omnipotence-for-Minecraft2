@@ -1,6 +1,7 @@
 package com.onipotencia.client;
 
 import com.onipotencia.Desejos;
+import com.onipotencia.Numeros;
 import com.onipotencia.Desejos.Idioma;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Registry;
@@ -276,8 +277,13 @@ public final class Interpretador {
             Achado a = achar(resto, ENCANTAMENTO, id);
             if (a != null) {
                 // qualquer número: 1000, 1e100, infinito...
-                List<Double> numeros = Desejos.valores(resto);
-                if (!numeros.isEmpty()) return bruto(40, "#encantar " + a.id + " " + numeros.get(0));
+                // vai o número como foi escrito (o servidor guarda o literal: 2000000000000000 continua igual)
+                List<String> numeros = Desejos.literais(Desejos.normalizar(resto));
+                if (!numeros.isEmpty()) {
+                    String lit = numeros.get(0).replace("∞", "infinito").replace("×", "*");
+                    if (!lit.contains("*")) return bruto(40, "#encantar " + a.id + " " + lit);
+                    return bruto(40, "#encantar " + a.id + " " + Desejos.valores(Desejos.normalizar(resto)).get(0));
+                }
                 return a.resultado(40);
             }
         }
@@ -535,6 +541,11 @@ public final class Interpretador {
         return melhor;
     }
 
+    /** Número de dano: 1000, 1e100, infinito, transfinito, absoluto... */
+    private static boolean ehNumeroDeDano(String w) {
+        return Desejos.valor(w) != null || Numeros.nivelDaPalavra(w) > Numeros.FINITO;
+    }
+
     private static boolean ehPalavraDano(String w) {
         return w.equals("dano") || w.equals("damage") || w.equals("danos");
     }
@@ -548,16 +559,26 @@ public final class Interpretador {
             if (!ehPalavraDano(palavras.get(i))) continue;
             int j = i + 1;
             while (j < palavras.size() && LIGACAO.contains(palavras.get(j))) j++;
-            if (j < palavras.size() && Desejos.valor(palavras.get(j)) != null) {
+            if (j < palavras.size() && ehNumeroDeDano(palavras.get(j))) {
                 dano = palavras.get(j);
-                palavras.subList(i, j + 1).clear();
+                int fim = j;
+                // "dano infinito absoluto" / "dano infinito transfinito"
+                if (fim + 1 < palavras.size() && Numeros.nivelDaPalavra(palavras.get(fim + 1)) > Numeros.nivelDaPalavra(dano)) {
+                    dano = palavras.get(++fim);
+                }
+                palavras.subList(i, fim + 1).clear();
             } else {
                 int k = i - 1;
                 while (k >= 0 && LIGACAO.contains(palavras.get(k))) k--;
-                if (k >= 0 && Desejos.valor(palavras.get(k)) != null) {
+                if (k >= 0 && ehNumeroDeDano(palavras.get(k))) {
                     dano = palavras.get(k);
-                    palavras.subList(k, i + 1).clear();
-                    i = k;
+                    int inicio = k;
+                    // "absolute infinity damage"
+                    if (inicio - 1 >= 0 && Numeros.nivelDaPalavra(palavras.get(inicio - 1)) > Numeros.nivelDaPalavra(dano)) {
+                        dano = palavras.get(--inicio);
+                    }
+                    palavras.subList(inicio, i + 1).clear();
+                    i = inicio;
                 }
             }
             if (dano != null && i > 0 && i - 1 < palavras.size() && LIGACAO.contains(palavras.get(i - 1))) {

@@ -31,10 +31,27 @@ public final class Poderes {
 
     // ---------------- Dano do item ----------------
 
+    public static final String TAG_DANO_NIVEL = "onipotencia_dano_nivel";
+    public static final String TAG_DANO_TEXTO = "onipotencia_dano_texto";
+
     /** Define o dano de um item (pode ser gigante ou infinito). O limite de 2048 do Minecraft é removido (Limites). */
     public static void definirDano(ItemStack stack, double dano) {
-        double d = Double.isNaN(dano) ? Double.POSITIVE_INFINITY : Math.max(0.0, dano);
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putDouble(TAG_DANO, d));
+        definirDano(stack, dano, Double.isInfinite(dano) || Double.isNaN(dano) ? Numeros.INFINITO : Numeros.FINITO, null);
+    }
+
+    /**
+     * Dano com nível (0 finito, 1 ∞, 2 transfinito, 3 Infinito Absoluto) e o número exatamente como foi pedido.
+     */
+    public static void definirDano(ItemStack stack, double dano, int nivel, String literal) {
+        double d = nivel >= Numeros.INFINITO || Double.isNaN(dano) ? Double.POSITIVE_INFINITY : Math.max(0.0, dano);
+        String texto = nivel == Numeros.FINITO && literal != null && !literal.isEmpty() ? literal : null;
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            tag.putDouble(TAG_DANO, d);
+            if (nivel >= Numeros.TRANSFINITO) tag.putInt(TAG_DANO_NIVEL, nivel);
+            else tag.remove(TAG_DANO_NIVEL);
+            if (texto != null) tag.putString(TAG_DANO_TEXTO, texto);
+            else tag.remove(TAG_DANO_TEXTO);
+        });
 
         // O atributo de verdade (o jogador tem 1 de dano base, por isso o -1)
         double valor = Double.isInfinite(d) ? Double.MAX_VALUE : Math.max(0.0, d - 1.0);
@@ -58,6 +75,22 @@ public final class Poderes {
         return dados.copyTag().getDouble(TAG_DANO);
     }
 
+    /** Nível do dano do item: 0 finito, 1 ∞, 2 transfinito, 3 Infinito Absoluto (-1 se não tem dano mudado). */
+    public static int nivelDano(ItemStack stack) {
+        CustomData dados = stack.get(DataComponents.CUSTOM_DATA);
+        if (dados == null || !dados.contains(TAG_DANO)) return -1;
+        var tag = dados.copyTag();
+        if (tag.contains(TAG_DANO_NIVEL)) return Math.max(Numeros.TRANSFINITO, tag.getInt(TAG_DANO_NIVEL));
+        return Double.isInfinite(tag.getDouble(TAG_DANO)) ? Numeros.INFINITO : Numeros.FINITO;
+    }
+
+    /** O número do dano como foi pedido (null se não tem texto guardado). */
+    public static String textoDano(ItemStack stack) {
+        CustomData dados = stack.get(DataComponents.CUSTOM_DATA);
+        if (dados == null || !dados.contains(TAG_DANO_TEXTO)) return null;
+        return dados.copyTag().getString(TAG_DANO_TEXTO);
+    }
+
     // ---------------- Resistência ----------------
 
     /** Resistência N: a entidade recebe o dano dividido por N. Infinita = não recebe dano. 1 = normal. */
@@ -76,6 +109,7 @@ public final class Poderes {
     /** Define a vida em corações. Acima de 512 corações (limite do jogo), o resto vira "vida extra". */
     public static void definirVida(ServerPlayer p, double coracoes) {
         double pontos = Double.isNaN(coracoes) ? Double.POSITIVE_INFINITY : Math.max(1.0, coracoes) * 2.0;
+        if (Double.isInfinite(pontos) && !Double.isInfinite(coracoes)) pontos = Double.MAX_VALUE; // gigante, mas finito
         double normal = Math.min(pontos, 1024.0);
         double extra = Math.max(0.0, pontos - 1024.0);
         AttributeInstance a = p.getAttribute(Attributes.MAX_HEALTH);

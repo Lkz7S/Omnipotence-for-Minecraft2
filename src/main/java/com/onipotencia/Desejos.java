@@ -193,10 +193,21 @@ public final class Desejos {
             String[] partes = s.split("\\^");
             double r = Double.parseDouble(partes[partes.length - 1]);
             for (int i = partes.length - 2; i >= 0; i--) r = Math.pow(Double.parseDouble(partes[i]), r);
-            return Double.isNaN(r) ? Double.POSITIVE_INFINITY : r;
+            if (Double.isNaN(r)) return Double.POSITIVE_INFINITY;
+            // 1e1000, 100^100^100: gigante, mas FINITO (só "infinito" é infinito de verdade)
+            if (Double.isInfinite(r)) return r > 0 ? Double.MAX_VALUE : -Double.MAX_VALUE;
+            return r;
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** Conta que não vira infinito por acidente: só é ∞ se um dos lados já era ∞. */
+    private static double finito(double resultado, double a, double b) {
+        if (Double.isInfinite(resultado) && !Double.isInfinite(a) && !Double.isInfinite(b)) {
+            return resultado > 0 ? Double.MAX_VALUE : -Double.MAX_VALUE;
+        }
+        return resultado;
     }
 
     private static boolean ehPalavraDeNumero(String w) {
@@ -213,7 +224,7 @@ public final class Desejos {
             if (v != null) {
                 if (potencia && !out.isEmpty()) {
                     int i = out.size() - 1;
-                    out.set(i, Math.pow(out.get(i), v));
+                    out.set(i, finito(Math.pow(out.get(i), v), out.get(i), v));
                 } else {
                     out.add(v);
                 }
@@ -223,7 +234,7 @@ public final class Desejos {
             Double mult = MULTIPLICADORES.get(w);
             if (mult != null) {
                 if (out.isEmpty()) out.add(mult);
-                else out.set(out.size() - 1, out.get(out.size() - 1) * mult);
+                else out.set(out.size() - 1, finito(out.get(out.size() - 1) * mult, out.get(out.size() - 1), mult));
                 continue;
             }
             if (POTENCIA.contains(w)) potencia = true;
@@ -231,11 +242,51 @@ public final class Desejos {
         return out;
     }
 
+    /**
+     * Os mesmos números de valores(), mas escritos exatamente como foram pedidos:
+     * "2000000000000000" continua 2000000000000000, "1e1000" continua 1e1000, "100^100^100" continua 100^100^100.
+     */
+    public static List<String> literais(String normalizado) {
+        List<String> out = new ArrayList<>();
+        boolean potencia = false;
+        for (String w : normalizado.split(" ")) {
+            if (w.isEmpty()) continue;
+            if (valor(w) != null) {
+                String lit = literal(w);
+                if (potencia && !out.isEmpty()) {
+                    int i = out.size() - 1;
+                    out.set(i, Numeros.potencia(out.get(i), lit));
+                } else {
+                    out.add(lit);
+                }
+                potencia = false;
+                continue;
+            }
+            Double mult = MULTIPLICADORES.get(w);
+            if (mult != null) {
+                String m = Numeros.bonito(java.math.BigDecimal.valueOf(mult));
+                if (out.isEmpty()) out.add(m);
+                else out.set(out.size() - 1, Numeros.vezes(out.get(out.size() - 1), m));
+                continue;
+            }
+            if (POTENCIA.contains(w)) potencia = true;
+        }
+        return out;
+    }
+
+    /** Uma palavra de número, do jeito que foi escrita (sem os pontos de milhar). */
+    public static String literal(String w) {
+        if (INFINITOS.contains(w)) return "∞";
+        String s = w;
+        if (s.matches("\\d{1,3}(\\.\\d{3})+")) s = s.replace(".", "");
+        return s;
+    }
+
     /** Número bonito: 1000, 2.5, 1.000e200, ∞. */
     public static String formatar(double v) {
         if (Double.isNaN(v)) return "?";
         if (Double.isInfinite(v)) return v > 0 ? "∞" : "-∞";
-        if (Math.abs(v) >= 1e9) return String.format(Locale.ROOT, "%.3e", v).replace("e+", "e");
+        if (Math.abs(v) >= 1e9) return Numeros.bonito(java.math.BigDecimal.valueOf(v));
         if (v == Math.rint(v)) return String.valueOf((long) v);
         return String.format(Locale.ROOT, "%.2f", v);
     }
@@ -413,6 +464,17 @@ public final class Desejos {
             return valores.isEmpty() ? padrao : valores.get(0);
         }
 
+        /** 0 = finito, 1 = infinito, 2 = transfinito, 3 = Infinito Absoluto. */
+        public int nivel() {
+            return Numeros.nivel(texto, valores);
+        }
+
+        /** O primeiro número exatamente como foi pedido (null se não tem número). */
+        public String literal() {
+            List<String> l = literais(texto);
+            return l.isEmpty() ? null : l.get(0);
+        }
+
         public boolean tem(String... pedacos) {
             String t = " " + texto + " ";
             for (String p : pedacos) if (t.contains(p)) return true;
@@ -505,7 +567,8 @@ public final class Desejos {
 
         // Efeitos (ligam para sempre; com negação, removem)
         Intencao forca = def("forca", true, (p, d) -> {
-            if (!d.valores().isEmpty() || d.tem(" soco", " golpe", " hit ", " punch", " mao ", " punho", " puno")) forcaGolpe(p, d);
+            if (!d.valores().isEmpty() || d.nivel() > Numeros.FINITO
+                    || d.tem(" soco", " golpe", " hit ", " punch", " mao ", " punho", " puno")) forcaGolpe(p, d);
             else efeito(p, MobEffects.DAMAGE_BOOST, 9, d.ligar());
         });
         t(forca, PT, null, "super forca", "forca", "forte", "super forte", "soco forte", "forca maxima");
@@ -1296,7 +1359,7 @@ public final class Desejos {
         }
         double coracoes = d.valor(50);
         Poderes.definirVida(p, coracoes);
-        ok(p, "vida_definida", formatar(coracoes));
+        ok(p, "vida_definida", Numeros.mostrar(coracoes, Numeros.FINITO, d.valores().isEmpty() ? null : d.literal()));
     }
 
     private static void alcance(ServerPlayer p, Pedido d) {
@@ -1324,13 +1387,23 @@ public final class Desejos {
             ok(p, "dano_normal", mao.getHoverName());
             return;
         }
-        if (d.valores().isEmpty()) {
+        int nivel = d.nivel();
+        if (d.valores().isEmpty() && nivel == Numeros.FINITO) {
             erro(p, "dano_sem_numero");
             return;
         }
-        double v = d.valores().get(0);
-        Poderes.definirDano(mao, v);
-        ok(p, "dano_definido", mao.getHoverName(), formatar(v));
+        double v = d.valor(Double.POSITIVE_INFINITY);
+        String literal = d.literal();
+        Poderes.definirDano(mao, v, nivel, literal);
+        ok(p, "dano_definido", mao.getHoverName(), Numeros.mostrar(v, nivel, literal));
+        notaNivel(p, nivel);
+    }
+
+    /** Explica o que o nível faz, na primeira vez que alguém pede. */
+    private static void notaNivel(ServerPlayer p, int nivel) {
+        if (nivel == Numeros.INFINITO) responder(p, msg("nivel_infinito_nota").withStyle(ChatFormatting.GRAY));
+        else if (nivel == Numeros.TRANSFINITO) responder(p, msg("nivel_transfinito_nota").withStyle(ChatFormatting.GRAY));
+        else if (nivel >= Numeros.ABSOLUTO) responder(p, msg("nivel_absoluto_nota").withStyle(ChatFormatting.GRAY));
     }
 
 
@@ -1379,12 +1452,13 @@ public final class Desejos {
             return;
         }
         for (Entity e : r.alvos()) Poderes.definirResistencia(e, v);
+        Component mostrar = Numeros.mostrar(v, Numeros.FINITO, d.valores().isEmpty() ? null : d.literal());
         if (v <= 1.0) ok(p, "resistencia_normal");
         else if (r.proprio()) {
-            ok(p, "resistencia_propria", formatar(v));
+            ok(p, "resistencia_propria", mostrar);
             notas(p, true, false);
         }
-        else ok(p, "resistencia_alvos", r.alvos().size(), formatar(v));
+        else ok(p, "resistencia_alvos", r.alvos().size(), mostrar);
     }
 
     private static boolean protegido(ServerPlayer p, Entity e) {
@@ -1876,12 +1950,16 @@ public final class Desejos {
     }
 
     private static int encantarTudo(ServerLevel level, ItemStack stack, double nivel) {
+        return encantarTudo(level, stack, nivel, null);
+    }
+
+    private static int encantarTudo(ServerLevel level, ItemStack stack, double nivel, String literal) {
         Registry<Enchantment> reg = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         int n = 0;
         for (Holder.Reference<Enchantment> h : reg.holders().toList()) {
             if (h.is(EnchantmentTags.CURSE)) continue;
             if (!h.value().canEnchant(stack)) continue;
-            Encantos.definir(stack, h, nivel);
+            Encantos.definir(stack, h, nivel, literal);
             n++;
         }
         return n;
@@ -1892,9 +1970,10 @@ public final class Desejos {
         if (mao.isEmpty()) return;
         boolean supremo = d.tem("suprem", "maxim", " max ");
         double nivel = supremo ? 255 : Math.max(1, d.valor(10));
-        int n = encantarTudo(p.serverLevel(), mao, nivel);
+        String literal = supremo || d.valores().isEmpty() ? null : d.literal();
+        int n = encantarTudo(p.serverLevel(), mao, nivel, literal);
         if (n == 0) erro(p, "encantar_nao_aceita");
-        else ok(p, "encantados", n, formatar(nivel));
+        else ok(p, "encantados", n, Numeros.mostrar(nivel, Numeros.FINITO, literal));
     }
 
     private static void duplicar(ServerPlayer p, Pedido d) {
@@ -1939,13 +2018,15 @@ public final class Desejos {
             ok(p, "forca_normal");
             return;
         }
-        if (d.valores().isEmpty()) {
+        int nivel = d.nivel();
+        if (d.valores().isEmpty() && nivel == Numeros.FINITO) {
             erro(p, "forca_numero");
             return;
         }
-        double v = d.valores().get(0);
-        Golpe.definirForca(p, v, true);
-        ok(p, "forca_definida", formatar(v), formatar(p.getData(ModAttachments.EMPURRAO)));
+        double v = d.valor(Double.POSITIVE_INFINITY);
+        Golpe.definirForca(p, v, true, nivel, d.literal());
+        ok(p, "forca_definida", Golpe.mostrarForca(p), formatar(p.getData(ModAttachments.EMPURRAO)));
+        notaNivel(p, nivel);
         notas(p, false, false);
     }
 
@@ -2090,8 +2171,10 @@ public final class Desejos {
         responder(p, msg("diag_tempo", msg(TempoParado.parado() ? "sim" : "nao")).withStyle(ChatFormatting.GRAY));
         responder(p, msg("diag_ia", msg(Comportamentos.reflexaoOk() ? "sim" : "nao"))
                 .withStyle(Comportamentos.reflexaoOk() ? ChatFormatting.GREEN : ChatFormatting.RED));
-        responder(p, msg("diag_golpe", formatar(Golpe.forca(p)), formatar(Golpe.destruicao(p)), Corpos.doDono(p).size(),
+        responder(p, msg("diag_golpe", Golpe.mostrarForca(p), formatar(Golpe.destruicao(p)), Corpos.doDono(p).size(),
                 Controle.quantos(p)).withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_blindagem", msg(Blindagem.protegido(p) ? "sim" : "nao"), Blindagem.estado())
+                .withStyle(ChatFormatting.GRAY));
         notas(p, true, true);
     }
 
@@ -2154,7 +2237,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "portais", "estruturas", "catastrofes", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "portais", "estruturas", "catastrofes", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2209,10 +2292,17 @@ public final class Desejos {
         int enc = 0;
         boolean inq = false;
         Double danoArma = null;
+        int nivelDano = Numeros.FINITO;
+        String literalDano = null;
         for (int i = 3; i < a.length; i++) {
             if (a[i].startsWith("enc=")) enc = Math.max(0, Math.min(inteiro(new String[]{a[i].substring(4)}, 0, 10), 255));
             else if (a[i].equals("inq")) inq = true;
-            else if (a[i].startsWith("dano=")) danoArma = valor(a[i].substring(5));
+            else if (a[i].startsWith("dano=")) {
+                String w = normalizar(a[i].substring(5));
+                nivelDano = Numeros.nivelDaPalavra(w);
+                danoArma = nivelDano >= Numeros.INFINITO ? Double.valueOf(Double.POSITIVE_INFINITY) : valor(w);
+                if (danoArma != null && nivelDano == Numeros.FINITO) literalDano = literal(w);
+            }
         }
         int max = new ItemStack(item).getMaxStackSize();
         int restante = qtd;
@@ -2221,7 +2311,7 @@ public final class Desejos {
             ItemStack s = new ItemStack(item, Math.min(restante, max));
             if (enc > 0) encantarTudo(p.serverLevel(), s, enc);
             if (inq) s.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
-            if (danoArma != null) Poderes.definirDano(s, danoArma);
+            if (danoArma != null) Poderes.definirDano(s, danoArma, nivelDano, literalDano);
             restante -= s.getCount();
             if (exemplo.isEmpty()) exemplo = s.copy();
             dar(p, s);
@@ -2229,7 +2319,8 @@ public final class Desejos {
         MutableComponent extras = Component.empty();
         if (enc > 0) extras.append(Component.literal(" (")).append(msg("encantado")).append(Component.literal(")"));
         if (inq) extras.append(Component.literal(" (")).append(msg("inquebravel_curto")).append(Component.literal(")"));
-        if (danoArma != null) extras.append(Component.literal(" (⚔ " + formatar(danoArma) + ")"));
+        if (danoArma != null) extras.append(Component.literal(" (⚔ ")).append(Numeros.mostrar(danoArma, nivelDano, literalDano))
+                .append(Component.literal(")"));
         ok(p, "recebeu", qtd, exemplo.getHoverName(), extras);
     }
 
@@ -2289,16 +2380,27 @@ public final class Desejos {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         double nivel = 10;
+        String literal = null;
         if (a.length > 2) {
-            try {
-                nivel = Double.parseDouble(a[2]);
-            } catch (NumberFormatException e) {
-                nivel = a[2].startsWith("inf") ? Double.POSITIVE_INFINITY : 10;
+            String w = normalizar(a[2]);
+            Double v = valor(w);
+            if (v == null) {
+                try {
+                    v = Double.parseDouble(a[2]);
+                } catch (NumberFormatException e) {
+                    v = a[2].startsWith("inf") ? Double.POSITIVE_INFINITY : 10.0;
+                }
+            } else {
+                literal = literal(w);
             }
+            nivel = v;
         }
-        if (Double.isNaN(nivel) || nivel < 1) nivel = 1;
-        Encantos.definir(mao, h.get(), nivel);
-        ok(p, "encantamento_aplicado", h.get().value().description(), formatar(nivel));
+        if (Double.isNaN(nivel) || nivel < 1) {
+            nivel = 1;
+            literal = null;
+        }
+        Encantos.definir(mao, h.get(), nivel, literal);
+        ok(p, "encantamento_aplicado", h.get().value().description(), Numeros.mostrar(nivel, Numeros.FINITO, literal));
     }
 
     private static void chuvaItem(ServerPlayer p, String[] a) {

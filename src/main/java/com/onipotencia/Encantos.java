@@ -44,17 +44,30 @@ public final class Encantos {
         return h.unwrapKey().map(k -> k.location().toString()).orElse("");
     }
 
+    /** Os níveis escritos como foram pedidos (2000000000000000, 1e1000...). */
+    public static final String TAG_TEXTO = "onipotencia_niveis_texto";
+
     /** Encanta com qualquer nível (1e100, infinito...). */
     public static void definir(ItemStack item, Holder<Enchantment> encantamento, double nivel) {
+        definir(item, encantamento, nivel, null);
+    }
+
+    public static void definir(ItemStack item, Holder<Enchantment> encantamento, double nivel, String literal) {
         int doJogo = (int) Math.max(1, Math.min(nivel, 255));
         item.enchant(encantamento, doJogo);
         String id = id(encantamento);
+        String texto = nivel > 255 && !Double.isInfinite(nivel) && literal != null && !literal.isEmpty() ? literal : null;
         CustomData.update(DataComponents.CUSTOM_DATA, item, tag -> {
             CompoundTag niveis = tag.getCompound(TAG);
             if (nivel > 255) niveis.putDouble(id, nivel);
             else niveis.remove(id);
             if (niveis.isEmpty()) tag.remove(TAG);
             else tag.put(TAG, niveis);
+            CompoundTag textos = tag.getCompound(TAG_TEXTO);
+            if (texto != null) textos.putString(id, texto);
+            else textos.remove(id);
+            if (textos.isEmpty()) tag.remove(TAG_TEXTO);
+            else tag.put(TAG_TEXTO, textos);
         });
         if (nivel > 255 && id.equals("minecraft:unbreaking")) item.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
         // a lista do jogo mostraria "255"; o mod mostra o nível de verdade na descrição
@@ -73,6 +86,15 @@ public final class Encantos {
         if (item == null || !temAlgum(item)) return 0;
         CustomData d = item.get(DataComponents.CUSTOM_DATA);
         return d == null ? 0 : d.copyTag().getCompound(TAG).getDouble(id);
+    }
+
+    /** O nível exatamente como foi pedido (null se não tem). */
+    public static String texto(ItemStack item, String id) {
+        if (item == null || !temAlgum(item)) return null;
+        CustomData d = item.get(DataComponents.CUSTOM_DATA);
+        if (d == null) return null;
+        CompoundTag t = d.copyTag().getCompound(TAG_TEXTO);
+        return t.contains(id) ? t.getString(id) : null;
     }
 
     /** Quanto passa de 255. */

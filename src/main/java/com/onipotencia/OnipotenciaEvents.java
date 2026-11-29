@@ -202,6 +202,9 @@ public final class OnipotenciaEvents {
     public static void resistencia(LivingDamageEvent.Pre event) {
         double r = Poderes.resistencia(event.getEntity());
         if (r <= 1.0) return;
+        // ∞ atravessa resistência finita; transfinito e absoluto atravessam até a infinita
+        int nivel = Aniquilacao.nivelDaFonte(event.getSource());
+        if (nivel >= Numeros.TRANSFINITO || (nivel == Numeros.INFINITO && !Double.isInfinite(r))) return;
         event.setNewDamage(Double.isInfinite(r) ? 0.0F : (float) (event.getNewDamage() / r));
     }
 
@@ -211,6 +214,10 @@ public final class OnipotenciaEvents {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         EstadoOnipotente e = ModAttachments.get(sp);
         if (e.vidaExtra() <= 0) return;
+        if (Aniquilacao.nivelDaFonte(event.getSource()) >= Numeros.INFINITO && !Double.isInfinite(e.vidaExtra())) {
+            ModAttachments.set(sp, e.comVidaExtra(0)); // vida extra finita não segura o infinito
+            return;
+        }
         double dano = event.getNewDamage();
         if (dano <= 0) return;
         double absorvido = Math.min(dano, e.vidaExtra());

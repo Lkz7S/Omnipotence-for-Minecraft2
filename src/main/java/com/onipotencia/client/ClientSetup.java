@@ -2,6 +2,7 @@ package com.onipotencia.client;
 
 import com.onipotencia.Desejos;
 import com.onipotencia.Encantos;
+import com.onipotencia.Numeros;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
@@ -184,15 +185,18 @@ public final class ClientSetup {
             ItemEnchantments lista = item.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
             int linha = Math.min(1, event.getToolTip().size());
             for (Holder<Enchantment> h : lista.keySet()) {
-                double real = Encantos.nivel(item, Encantos.id(h));
-                String nivel = real > 255 ? Desejos.formatar(real) : String.valueOf(lista.getLevel(h));
+                String id = Encantos.id(h);
+                double real = Encantos.nivel(item, id);
+                String texto = Encantos.texto(item, id);
+                String nivel = real > 255 ? (texto != null ? texto : Desejos.formatar(real)) : String.valueOf(lista.getLevel(h));
                 event.getToolTip().add(linha++, h.value().description().copy().append(" " + nivel)
                         .withStyle(real > 255 ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
             }
         }
         double dano = Poderes.lerDano(event.getItemStack());
         if (dano < 0) return;
-        event.getToolTip().add(Component.translatable("onipotencia.msg.tooltip_dano", Desejos.formatar(dano))
+        Component numero = Numeros.mostrar(dano, Poderes.nivelDano(item), Poderes.textoDano(item));
+        event.getToolTip().add(Component.translatable("onipotencia.msg.tooltip_dano", numero)
                 .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
     }
 }
