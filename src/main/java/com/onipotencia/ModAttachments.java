@@ -30,6 +30,14 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<String>> FORCA_TEXTO = ATTACHMENTS.register("forca_texto",
             () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
 
+    /** Regeneração própria: corações por segundo (0 = desligada, ∞ = vida sempre cheia). */
+    public static final Supplier<AttachmentType<Double>> REGENERACAO = ATTACHMENTS.register("regeneracao",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());
+
+    /** A regeneração exatamente como foi pedida. */
+    public static final Supplier<AttachmentType<String>> REGENERACAO_TEXTO = ATTACHMENTS.register("regeneracao_texto",
+            () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
+
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
     public static final Supplier<AttachmentType<Double>> DESTRUICAO = ATTACHMENTS.register("destruicao",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());

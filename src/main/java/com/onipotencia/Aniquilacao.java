@@ -41,6 +41,10 @@ public final class Aniquilacao {
     public static final ResourceKey<DamageType> INFINITO = chave("infinito");
     public static final ResourceKey<DamageType> TRANSFINITO = chave("transfinito");
     public static final ResourceKey<DamageType> ABSOLUTO = chave("absoluto");
+    /** Horizonte de eventos do buraco negro (66576776 por tick). */
+    public static final ResourceKey<DamageType> BURACO_NEGRO = chave("buraco_negro");
+    /** A singularidade: dano infinito (conta como nível ∞). */
+    public static final ResourceKey<DamageType> SINGULARIDADE = chave("singularidade");
 
     private static ResourceKey<DamageType> chave(String nome) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, nome));
@@ -51,8 +55,16 @@ public final class Aniquilacao {
         if (f == null) return 0;
         if (f.is(ABSOLUTO)) return Numeros.ABSOLUTO;
         if (f.is(TRANSFINITO)) return Numeros.TRANSFINITO;
-        if (f.is(INFINITO)) return Numeros.INFINITO;
+        if (f.is(INFINITO) || f.is(SINGULARIDADE)) return Numeros.INFINITO;
         return 0;
+    }
+
+    /** Fonte de dano sem atacante (buraco negro, singularidade...). */
+    public static DamageSource fonteSemAtacante(net.minecraft.world.level.Level nivel, ResourceKey<DamageType> k) {
+        Registry<DamageType> reg = nivel.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
+        Holder<DamageType> tipo = reg.getHolder(k).<Holder<DamageType>>map(h -> h)
+                .orElseGet(() -> reg.getHolderOrThrow(DamageTypes.GENERIC_KILL));
+        return new DamageSource(tipo);
     }
 
     public static DamageSource fonte(Entity atacante, int nivel) {

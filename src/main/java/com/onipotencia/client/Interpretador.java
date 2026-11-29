@@ -419,6 +419,8 @@ public final class Interpretador {
         int pontos;
         int quantidade = -1;
         String dano;
+        /** Número grande ou infinito escrito no pedido (1e100, 2000000000000000, infinito): vai como foi escrito. */
+        String numero;
         boolean ruim;
         boolean temPalavraChave;
         boolean plural;
@@ -442,7 +444,9 @@ public final class Interpretador {
                 }
                 case EFEITO -> {
                     int nivelEf = quantidade > 0 ? quantidade : (supremo || superForte ? 10 : (ruim ? 1 : 3));
-                    sb.append("#efeito ").append(id).append(' ').append(nivelEf);
+                    // número gigante ou infinito vai como foi escrito (a regeneração do mod aceita qualquer um)
+                    if (quantidade <= 0 && numero != null) sb.append("#efeito ").append(id).append(' ').append(numero);
+                    else sb.append("#efeito ").append(id).append(' ').append(nivelEf);
                 }
                 default -> {
                     int nivelEnc = quantidade > 0 ? quantidade : (supremo ? 255 : 10);
@@ -588,6 +592,7 @@ public final class Interpretador {
 
         // Quantidade: "64", "x64", "três", "a stack"...
         int quantidade = -1;
+        String numero = null;
         List<String> resto = new ArrayList<>();
         for (String w : palavras) {
             if (w.isEmpty()) continue;
@@ -600,7 +605,12 @@ public final class Interpretador {
                 continue;
             }
             // números escritos como 1e100, 10^50, 2.5: não fazem parte do nome
-            if (limpo.matches(".*\\d.*") && !Desejos.valores(limpo).isEmpty()) continue;
+            if (limpo.matches(".*\\d.*") && !Desejos.valores(limpo).isEmpty()) {
+                if (numero == null) numero = Desejos.literal(limpo);
+                continue;
+            }
+            Double inf = Desejos.valor(w);
+            if (inf != null && inf == Double.POSITIVE_INFINITY && numero == null) numero = "infinito";
             Integer porExtenso = NUMEROS.get(w);
             if (porExtenso == null && id == Idioma.ES && w.equals("dos")) porExtenso = 2;
             if (porExtenso != null) {
@@ -658,6 +668,7 @@ public final class Interpretador {
         if (a == null) return null;
         a.quantidade = quantidade;
         a.dano = dano;
+        a.numero = numero;
         // Plural ("zumbis", "zombies"): alguma palavra mudou ao virar singular
         for (String w : resto) {
             if (!Desejos.singular(w, id).equals(w)) {

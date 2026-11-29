@@ -37,6 +37,7 @@ public final class ClientHooks {
     public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao) {
         alcance = valorAlcance;
         atravessar = valorAtravessar;
+        com.onipotencia.Atravessar.cliente = valorAtravessar;
         destruicao = valorDestruicao;
     }
 
@@ -49,6 +50,18 @@ public final class ClientHooks {
 
     public static float hitbox(int entidade) {
         return HITBOX.getOrDefault(entidade, 1.0F);
+    }
+
+    private static final Map<Integer, Float> ALTURA = new HashMap<>();
+
+    public static float altura(int entidade) {
+        return ALTURA.getOrDefault(entidade, 1.0F);
+    }
+
+    public static void definirHitbox(int entidade, float multiplicador, float altura) {
+        if (Math.abs(altura - 1.0F) < 0.001F) ALTURA.remove(entidade);
+        else ALTURA.put(entidade, altura);
+        definirHitbox(entidade, multiplicador);
     }
 
     public static void definirHitbox(int entidade, float multiplicador) {

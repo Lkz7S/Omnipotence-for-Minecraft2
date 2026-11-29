@@ -1,6 +1,7 @@
 package com.onipotencia;
 
 import com.onipotencia.entity.Corpo;
+import com.onipotencia.entity.Tsunami;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -53,15 +55,24 @@ public final class Catastrofes {
     // Dilúvio
     // =====================================================================
 
+    /** Colunas por tick (o dilúvio de 500 blocos sobe mais devagar, mas não trava o jogo). */
+    private static final int ORCAMENTO_DILUVIO = 16384;
+    public static final int RAIO_MAXIMO_DILUVIO = 512;
+
     private static final class Diluvio {
         final ResourceKey<Level> dim;
         final BlockPos centro;
         final int raio;
         final int base;
         final int topo;
+        final int lado;
         int nivel;
         boolean secando;
-        final List<LongArrayList> camadas = new ArrayList<>();
+        int cursor;
+        int espera;
+        BitSet atual;
+        /** Uma camada por altura: quais colunas viraram água (para secar só o que o dilúvio pôs). */
+        final List<BitSet> camadas = new ArrayList<>();
 
         Diluvio(ResourceKey<Level> dim, BlockPos centro, int raio, int base, int topo) {
             this.dim = dim;
@@ -70,19 +81,36 @@ public final class Catastrofes {
             this.base = base;
             this.topo = topo;
             this.nivel = base;
+            this.lado = 2 * raio + 1;
         }
     }
 
     private static final List<Diluvio> DILUVIOS = new ArrayList<>();
 
+    /**
+     * "crie um dilúvio" · "dilúvio 200" (raio/área de 200 blocos) · "dilúvio raio 300 altura 40" · "dilúvio gigante" · "secar".
+     */
     public static void diluvio(ServerPlayer p, Desejos.Pedido d) {
         if (!d.ligar() || d.tem(" sec", " drena", " parar", " pare ", " acab", " stop", " dry", " drain", " termin", " fim ")) {
             secar(p);
             return;
         }
         boolean gigante = d.tem(" gigante", " giant", " enorme", " huge", " mundial", " global", " universal");
-        int raio = gigante ? 96 : 48;
-        int altura = (int) Math.max(4, Math.min(d.valor(24), gigante ? 64 : 96));
+        Double pedidoRaio = Numeros.depois(d.texto(), "raio", "area", "tamanho", "largura", "radius", "size", "width",
+                "radio", "tamano", "ancho", "diametro");
+        Double pedidoAltura = Numeros.depois(d.texto(), "altura", "alto", "nivel", "height", "high", "profundidade",
+                "depth", "profundidad", "sobe", "subir");
+        // número solto (sem dizer o quê) = a área
+        if (pedidoRaio == null && !d.valores().isEmpty()) {
+            for (Double v : d.valores()) {
+                if (pedidoAltura == null || !v.equals(pedidoAltura)) {
+                    pedidoRaio = v;
+                    break;
+                }
+            }
+        }
+        int raio = (int) Math.max(4, Math.min(pedidoRaio != null ? pedidoRaio : (gigante ? 128 : 48), RAIO_MAXIMO_DILUVIO));
+        int altura = (int) Math.max(2, Math.min(pedidoAltura != null ? pedidoAltura : (gigante ? 48 : 24), 128));
         BlockPos centro = p.blockPosition();
         ServerLevel nivel = p.serverLevel();
         DILUVIOS.add(new Diluvio(nivel.dimension(), centro, raio, centro.getY() - 6, centro.getY() + altura));
@@ -96,6 +124,12 @@ public final class Catastrofes {
         for (Diluvio dl : DILUVIOS) {
             if (dl.dim == p.level().dimension() && !dl.secando) {
                 dl.secando = true;
+                if (dl.atual != null) {
+                    dl.camadas.add(dl.atual);
+                    dl.atual = null;
+                    dl.nivel++;
+                }
+                dl.cursor = 0;
                 n++;
             }
         }
@@ -110,189 +144,159 @@ public final class Catastrofes {
                 DILUVIOS.remove(dl);
                 continue;
             }
-            if (nivel.getGameTime() % 6 != 0) continue;
+            if (dl.espera > 0) {
+                dl.espera--;
+                continue;
+            }
             if (!dl.secando) {
-                if (dl.nivel <= dl.topo) {
-                    dl.camadas.add(encher(nivel, dl, dl.nivel));
+                if (dl.nivel > dl.topo) continue;
+                if (dl.atual == null) dl.atual = new BitSet();
+                if (encher(nivel, dl)) {
+                    dl.camadas.add(dl.atual);
+                    dl.atual = null;
                     dl.nivel++;
+                    dl.cursor = 0;
+                    dl.espera = 3; // dá para ver a água subindo
                 }
             } else {
                 if (dl.camadas.isEmpty()) {
                     DILUVIOS.remove(dl);
                     continue;
                 }
-                LongArrayList camada = dl.camadas.remove(dl.camadas.size() - 1);
-                BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-                for (int i = 0; i < camada.size(); i++) {
-                    m.set(camada.getLong(i));
-                    if (nivel.getBlockState(m).is(Blocks.WATER)) nivel.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                if (esvaziar(nivel, dl, dl.camadas.get(dl.camadas.size() - 1), dl.nivel - 1)) {
+                    dl.camadas.remove(dl.camadas.size() - 1);
+                    dl.nivel--;
+                    dl.cursor = 0;
+                    dl.espera = 2;
                 }
-                dl.nivel--;
             }
         }
     }
 
-    private static LongArrayList encher(ServerLevel nivel, Diluvio dl, int y) {
-        LongArrayList postos = new LongArrayList();
-        if (y < nivel.getMinBuildHeight() || y >= nivel.getMaxBuildHeight()) return postos;
+    /** Enche a camada atual aos poucos. true = terminou a camada. */
+    private static boolean encher(ServerLevel nivel, Diluvio dl) {
+        int y = dl.nivel;
+        if (y < nivel.getMinBuildHeight() || y >= nivel.getMaxBuildHeight()) return true;
         BlockState agua = Blocks.WATER.defaultBlockState();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        int r2 = dl.raio * dl.raio;
-        for (int dx = -dl.raio; dx <= dl.raio; dx++) {
-            for (int dz = -dl.raio; dz <= dl.raio; dz++) {
-                if (dx * dx + dz * dz > r2) continue;
-                m.set(dl.centro.getX() + dx, y, dl.centro.getZ() + dz);
-                if (!nivel.hasChunkAt(m)) continue;
-                BlockState s = nivel.getBlockState(m);
-                if (s.isAir() || (s.canBeReplaced() && s.getFluidState().isEmpty())) {
-                    nivel.setBlock(m, agua, Block.UPDATE_CLIENTS);
-                    postos.add(m.asLong());
-                }
+        long r2 = (long) dl.raio * dl.raio;
+        int total = dl.lado * dl.lado;
+        int orcamento = ORCAMENTO_DILUVIO;
+        while (dl.cursor < total && orcamento-- > 0) {
+            int i = dl.cursor++;
+            int dx = i / dl.lado - dl.raio, dz = i % dl.lado - dl.raio;
+            if ((long) dx * dx + (long) dz * dz > r2) continue;
+            m.set(dl.centro.getX() + dx, y, dl.centro.getZ() + dz);
+            if (!nivel.hasChunkAt(m)) continue;
+            BlockState s = nivel.getBlockState(m);
+            if (s.isAir() || (s.canBeReplaced() && s.getFluidState().isEmpty())) {
+                nivel.setBlock(m, agua, Block.UPDATE_CLIENTS);
+                dl.atual.set(i);
             }
         }
-        return postos;
+        return dl.cursor >= total;
     }
 
-    // =====================================================================
-    // Tsunami
-    // =====================================================================
-
-    private static final class Onda {
-        final ResourceKey<Level> dim;
-        final UUID dono;
-        final double ox, oz, dx, dz;
-        final int largura, altura, distancia;
-        int passo;
-        final LongArrayList agua = new LongArrayList();
-
-        Onda(ResourceKey<Level> dim, UUID dono, double ox, double oz, double dx, double dz, int largura, int altura, int distancia) {
-            this.dim = dim;
-            this.dono = dono;
-            this.ox = ox;
-            this.oz = oz;
-            this.dx = dx;
-            this.dz = dz;
-            this.largura = largura;
-            this.altura = altura;
-            this.distancia = distancia;
+    /** Tira a água que o dilúvio pôs numa camada, aos poucos. true = terminou. */
+    private static boolean esvaziar(ServerLevel nivel, Diluvio dl, BitSet camada, int y) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int orcamento = ORCAMENTO_DILUVIO;
+        int i = camada.nextSetBit(dl.cursor);
+        while (i >= 0 && orcamento-- > 0) {
+            int dx = i / dl.lado - dl.raio, dz = i % dl.lado - dl.raio;
+            m.set(dl.centro.getX() + dx, y, dl.centro.getZ() + dz);
+            if (nivel.hasChunkAt(m) && nivel.getBlockState(m).is(Blocks.WATER)) {
+                nivel.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            dl.cursor = i + 1;
+            i = camada.nextSetBit(dl.cursor);
         }
+        return i < 0;
     }
 
-    private static final List<Onda> ONDAS = new ArrayList<>();
+    // =====================================================================
+    // Tsunami (uma onda 3D de verdade: entity/Tsunami + client/TsunamiRenderer)
+    // =====================================================================
 
+    /** "crie um tsunami" · "tsunami gigante" · "tsunami 300" (distância) · "tsunami altura 40 largura 200" · "parar o tsunami". */
     public static void tsunami(ServerPlayer p, Desejos.Pedido d) {
-        if (!d.ligar()) {
+        ServerLevel nivel = p.serverLevel();
+        if (!d.ligar() || d.tem(" parar", " pare ", " stop", " acab", " termin", " sumir", " some ")) {
             int n = 0;
-            MinecraftServer server = p.getServer();
-            for (Onda o : new ArrayList<>(ONDAS)) {
-                if (!o.dono.equals(p.getUUID()) || server == null) continue;
-                ServerLevel nivel = server.getLevel(o.dim);
-                if (nivel != null) limparOnda(nivel, o);
-                ONDAS.remove(o);
-                n++;
+            for (Tsunami t : nivel.getEntities(ModEntities.TSUNAMI.get(), e -> true)) {
+                if (t.dono() == null || t.dono().equals(p.getUUID())) {
+                    t.discard();
+                    n++;
+                }
             }
             if (n == 0) Desejos.erro(p, "tsunami_nenhum");
             else Desejos.ok(p, "tsunami_parou");
             return;
         }
         boolean gigante = d.tem(" gigante", " giant", " enorme", " huge", " colossal", " mega");
+        Double altura = Numeros.depois(d.texto(), "altura", "alto", "height", "tall", "alta");
+        Double largura = Numeros.depois(d.texto(), "largura", "largo", "width", "wide", "ancho", "tamanho", "size", "tamano");
+        Double distancia = Numeros.depois(d.texto(), "distancia", "distance", "longe", "far", "lejos", "blocos", "blocks", "bloques");
+        if (distancia == null) {
+            for (Double v : d.valores()) {
+                if ((altura == null || !v.equals(altura)) && (largura == null || !v.equals(largura))) {
+                    distancia = v;
+                    break;
+                }
+            }
+        }
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
         if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0, 0, 1);
         dir = dir.normalize();
-        int distancia = (int) Math.max(32, Math.min(d.valor(150), 500));
-        ONDAS.add(new Onda(p.level().dimension(), p.getUUID(), p.getX() + dir.x * 6, p.getZ() + dir.z * 6, dir.x, dir.z,
-                gigante ? 96 : 48, gigante ? 28 : 14, distancia));
-        p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.WEATHER, 1.5F, 0.5F);
-        Desejos.ok(p, "tsunami_comecou", distancia);
+        double h = altura != null ? altura : (gigante ? 30 : 15);
+        double w = largura != null ? largura : (gigante ? 120 : 56);
+        double dist = Math.max(32, Math.min(distancia != null ? distancia : 150, 1000));
+        Tsunami onda = ModEntities.TSUNAMI.get().create(nivel);
+        if (onda == null) return;
+        onda.configurar(w, h, dist, dir, p.getUUID());
+        onda.moveTo(p.getX() + dir.x * 8, p.getY() - 1, p.getZ() + dir.z * 8, 0, 0);
+        nivel.addFreshEntity(onda);
+        nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.WEATHER, 1.5F, 0.5F);
+        Desejos.ok(p, "tsunami_comecou", (int) dist);
     }
 
-    private static void limparOnda(ServerLevel nivel, Onda o) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < o.agua.size(); i++) {
-            m.set(o.agua.getLong(i));
-            if (nivel.getBlockState(m).is(Blocks.WATER)) nivel.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+    /** A água que a onda deixou recua depois de 30 segundos. */
+    private static final class Recuo {
+        final ResourceKey<Level> dim;
+        final LongArrayList posicoes;
+        int espera = 600;
+        int indice = 0;
+
+        Recuo(ResourceKey<Level> dim, LongArrayList posicoes) {
+            this.dim = dim;
+            this.posicoes = posicoes;
         }
-        o.agua.clear();
     }
 
-    /** Folhas, plantas, vidro, tochas, lã...: a onda leva embora. Terra, pedra e areia ficam. */
-    private static boolean fragil(ServerLevel nivel, BlockPos pos, BlockState s) {
-        float dureza = s.getDestroySpeed(nivel, pos);
-        if (dureza < 0 || dureza > 0.9F) return false;
-        return !s.is(BlockTags.DIRT) && !s.is(BlockTags.SAND) && !s.is(Blocks.GRAVEL) && !s.is(Blocks.CLAY)
-                && !s.is(Blocks.SOUL_SAND) && !s.is(Blocks.NETHERRACK);
+    private static final List<Recuo> RECUOS = new ArrayList<>();
+
+    public static void recuar(ServerLevel nivel, LongArrayList posicoes) {
+        if (posicoes.isEmpty()) return;
+        RECUOS.add(new Recuo(nivel.dimension(), new LongArrayList(posicoes)));
     }
 
-    private static void tickOndas(MinecraftServer server) {
-        for (Onda o : new ArrayList<>(ONDAS)) {
-            ServerLevel nivel = server.getLevel(o.dim);
+    private static void tickRecuos(MinecraftServer server) {
+        for (Recuo r : new ArrayList<>(RECUOS)) {
+            if (r.espera-- > 0) continue;
+            ServerLevel nivel = server.getLevel(r.dim);
             if (nivel == null) {
-                ONDAS.remove(o);
+                RECUOS.remove(r);
                 continue;
             }
-            limparOnda(nivel, o);
-            o.passo++;
-            if (o.passo > o.distancia) {
-                ONDAS.remove(o);
-                continue;
-            }
-            double cx = o.ox + o.dx * o.passo;
-            double cz = o.oz + o.dz * o.passo;
-            double px = -o.dz, pz = o.dx;
-            int meio = o.largura / 2;
-            BlockState agua = Blocks.WATER.defaultBlockState();
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-            double topoMedio = 0;
-            int colunas = 0;
-            for (int w = -meio; w <= meio; w++) {
-                double frac = Math.abs(w) / (double) meio;
-                int h = (int) Math.round(o.altura * (1.0 - Math.pow(frac, 4)));
-                if (h <= 0) continue;
-                for (int fileira = 0; fileira < 3; fileira++) {
-                    int hf = fileira == 0 ? h : (fileira == 1 ? (int) (h * 0.75) : (int) (h * 0.4));
-                    int x = (int) Math.floor(cx + px * w - o.dx * fileira);
-                    int z = (int) Math.floor(cz + pz * w - o.dz * fileira);
-                    m.set(x, 0, z);
-                    if (!nivel.hasChunkAt(m)) continue;
-                    int chao = nivel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                    if (fileira == 0) {
-                        topoMedio += chao + hf;
-                        colunas++;
-                    }
-                    for (int y = chao; y < chao + hf && y < nivel.getMaxBuildHeight(); y++) {
-                        m.set(x, y, z);
-                        BlockState s = nivel.getBlockState(m);
-                        boolean livre = s.isAir() || (s.canBeReplaced() && s.getFluidState().isEmpty());
-                        if (livre || fragil(nivel, m, s)) {
-                            nivel.setBlock(m, agua, Block.UPDATE_CLIENTS);
-                            o.agua.add(m.asLong());
-                        }
-                    }
+            for (int n = 0; n < 200 && r.indice < r.posicoes.size(); n++, r.indice++) {
+                m.set(r.posicoes.getLong(r.indice));
+                if (nivel.hasChunkAt(m) && nivel.getBlockState(m).is(Blocks.WATER)) {
+                    nivel.setBlock(m, Blocks.AIR.defaultBlockState(), 3);
                 }
             }
-            if (colunas == 0) continue;
-            double topo = topoMedio / colunas;
-            // empurra tudo o que a onda pega
-            AABB faixa = new AABB(cx - meio - 2, topo - o.altura - 4, cz - meio - 2, cx + meio + 2, topo + 2, cz + meio + 2);
-            for (Entity e : nivel.getEntities((Entity) null, faixa, x -> !x.isSpectator())) {
-                if (e.getUUID().equals(o.dono)) continue;
-                double rel = (e.getX() - cx) * o.dx + (e.getZ() - cz) * o.dz;
-                double lado = (e.getX() - cx) * px + (e.getZ() - cz) * pz;
-                if (rel < -3 || rel > 2 || Math.abs(lado) > meio) continue;
-                e.setDeltaMovement(e.getDeltaMovement().add(o.dx * 1.1, 0.35, o.dz * 1.1));
-                e.hurtMarked = true;
-                if (e instanceof LivingEntity vivo && o.passo % 10 == 0) vivo.hurt(nivel.damageSources().drown(), 3.0F);
-            }
-            RandomSource r = nivel.getRandom();
-            for (int i = 0; i < 12; i++) {
-                double w = (r.nextDouble() * 2 - 1) * meio;
-                nivel.sendParticles(ParticleTypes.SPLASH, cx + px * w, topo + 0.5, cz + pz * w, 6, 0.5, 0.3, 0.5, 0.2);
-                nivel.sendParticles(ParticleTypes.CLOUD, cx + px * w, topo + 0.5, cz + pz * w, 1, 0.3, 0.2, 0.3, 0.02);
-            }
-            if (o.passo % 8 == 0) {
-                nivel.playSound(null, cx, topo, cz, SoundEvents.GENERIC_SPLASH, SoundSource.WEATHER, 3.0F, 0.5F);
-            }
+            if (r.indice >= r.posicoes.size()) RECUOS.remove(r);
         }
     }
 
@@ -440,7 +444,7 @@ public final class Catastrofes {
     public static void aoTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         if (!DILUVIOS.isEmpty()) tickDiluvios(server);
-        if (!ONDAS.isEmpty()) tickOndas(server);
+        if (!RECUOS.isEmpty()) tickRecuos(server);
         tickTempestades(server);
         tickAuras(server);
     }
@@ -453,13 +457,8 @@ public final class Catastrofes {
 
     @SubscribeEvent
     public static void aoDesligar(ServerStoppingEvent event) {
-        MinecraftServer server = event.getServer();
-        for (Onda o : ONDAS) {
-            ServerLevel nivel = server.getLevel(o.dim);
-            if (nivel != null) limparOnda(nivel, o);
-        }
-        ONDAS.clear();
         DILUVIOS.clear();
+        RECUOS.clear();
         TEMPESTADES.clear();
         AURAS.clear();
     }

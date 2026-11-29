@@ -163,16 +163,36 @@ public final class Poderes {
         if (Math.abs(m - 1.0F) < 0.001F) e.getPersistentData().remove(TAG_HITBOX);
         else e.getPersistentData().putFloat(TAG_HITBOX, m);
         e.refreshDimensions();
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new HitboxPayload(e.getId(), m));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new HitboxPayload(e.getId(), m, alturaSalva(e)));
     }
 
-    /** Manda a hitbox do próprio jogador para ele, mesmo se for 1 (limpa valores antigos no cliente). */
+    /** Manda a hitbox e a altura do próprio jogador para ele, mesmo se forem 1 (limpa valores antigos no cliente). */
     public static void sincronizarHitboxPropria(ServerPlayer p) {
-        PacketDistributor.sendToPlayer(p, new HitboxPayload(p.getId(), hitboxSalva(p)));
+        PacketDistributor.sendToPlayer(p, new HitboxPayload(p.getId(), hitboxSalva(p), alturaSalva(p)));
     }
 
     public static void enviarHitbox(ServerPlayer para, Entity e) {
         float m = hitboxSalva(e);
-        if (m != 1.0F) PacketDistributor.sendToPlayer(para, new HitboxPayload(e.getId(), m));
+        float a = alturaSalva(e);
+        if (m != 1.0F || a != 1.0F) PacketDistributor.sendToPlayer(para, new HitboxPayload(e.getId(), m, a));
+    }
+
+    // ---------------- Altura ----------------
+
+    public static final String TAG_ALTURA = "onipotencia_altura";
+
+    public static float alturaSalva(Entity e) {
+        float a = e.getPersistentData().contains(TAG_ALTURA) ? e.getPersistentData().getFloat(TAG_ALTURA) : 1.0F;
+        return a > 0 ? a : 1.0F;
+    }
+
+    /** Estica (ou encolhe) só a altura: o corpo, a hitbox e a câmera ficam mais altos ou mais baixos; a largura não muda. */
+    public static float definirAltura(Entity e, double altura) {
+        float a = (float) Math.max(0.1, Math.min(Double.isNaN(altura) ? 1.0 : altura, 64.0));
+        if (Math.abs(a - 1.0F) < 0.001F) e.getPersistentData().remove(TAG_ALTURA);
+        else e.getPersistentData().putFloat(TAG_ALTURA, a);
+        e.refreshDimensions();
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new HitboxPayload(e.getId(), hitboxSalva(e), a));
+        return a;
     }
 }

@@ -555,6 +555,22 @@ public final class Desejos {
         t(xp, PT, null, "xp", "experiencia", "nivel", "level", "exp", "subir nivel");
         t(xp, EN, null, "xp", "experience", "levels", "level", "exp", "level up");
         t(xp, ES, null, "experiencia", "niveles", "nivel", "xp");
+        Intencao regen = def("regeneracao", true, (p, d) -> {
+            if (!d.ligar()) {
+                Regeneracao.desligar(p);
+                ok(p, "regeneracao_off");
+                return;
+            }
+            boolean inf = d.nivel() >= Numeros.INFINITO;
+            Regeneracao.definir(p, inf ? Double.POSITIVE_INFINITY : d.valor(5), d.valores().isEmpty() ? null : d.literal());
+        });
+        t(regen, PT, null, "regeneracao", "regeneracao constante", "regeneracao continua", "regeneracao permanente",
+                "regeneracao eterna", "regeneracao infinita", "regeneracao para sempre", "regen", "regen constante",
+                "cura constante", "cura continua", "cura permanente", "regenerar sempre", "me regenerar");
+        t(regen, EN, null, "regeneration", "regen", "constant regeneration", "permanent regeneration",
+                "infinite regeneration", "constant healing", "permanent healing");
+        t(regen, ES, null, "regeneracion", "regeneracion constante", "regeneracion permanente", "regeneracion infinita",
+                "curacion constante");
         Intencao consertar = def("consertar", false, Desejos::consertar);
         t(consertar, PT, null, "consertar", "reparar", "arrumar item", "conserta", "repara", "consertar tudo");
         t(consertar, EN, null, "repair", "fix", "fix items", "repair all", "mend");
@@ -689,8 +705,17 @@ public final class Desejos {
         t(pequeno, PT, null, "pequeno", "mini", "minusculo", "encolher", "formiga", "diminuir", "pequenininho");
         t(pequeno, EN, null, "small", "tiny", "shrink", "smaller", "ant");
         t(pequeno, ES, null, "pequeno", "diminuto", "encoger", "mini", "hormiga");
+        Intencao altura = def("altura", true, Desejos::altura);
+        t(altura, PT, null, "altura", "mais alto", "mais alta", "mais baixo", "mais baixa", "aumentar altura",
+                "diminuir altura", "ficar alto", "ficar alta", "ficar baixo", "ficar baixa", "minha altura", "mudar altura",
+                "esticar", "mais comprido");
+        t(altura, PT, false, "altura normal", "altura original", "voltar altura");
+        t(altura, EN, null, "height", "taller", "shorter", "make me taller", "make me shorter", "my height");
+        t(altura, EN, false, "normal height", "reset height");
+        t(altura, ES, null, "altura", "mas alto", "mas alta", "mas bajo", "mas baja", "mi altura");
+        t(altura, ES, false, "altura normal");
         Intencao tamanho = def("tamanho", false, (p, d) -> tamanho(p, d.valor(1)));
-        t(tamanho, PT, null, "tamanho", "tamanho normal", "altura normal", "voltar tamanho", "tamanho original");
+        t(tamanho, PT, null, "tamanho", "tamanho normal", "voltar tamanho", "tamanho original");
         t(tamanho, EN, null, "size", "normal size", "reset size");
         t(tamanho, ES, null, "tamano", "tamano normal");
         Intencao semGrav = def("sem_gravidade", false, (p, d) -> gravidade(p, d, 0.005, "gravidade_lua"));
@@ -1006,10 +1031,10 @@ public final class Desejos {
         t(explosao, PT, null, "explosao", "explodir", "boom", "bomba", "kaboom", "explode", "detonar");
         t(explosao, EN, null, "explosion", "explode", "boom", "bomb", "blow up", "kaboom", "nuke");
         t(explosao, ES, null, "explosion", "explotar", "bomba", "boom");
-        Intencao meteoros = def("meteoros", false, (p, d) -> meteoros(p, d.numero(20)));
-        t(meteoros, PT, null, "chuva meteoro", "meteoro", "chuva tnt", "bombardeio", "apocalipse", "chuva fogo", "bombardear");
-        t(meteoros, EN, null, "meteor shower", "meteors", "meteor", "tnt rain", "rain tnt", "bombard", "apocalypse");
-        t(meteoros, ES, null, "lluvia meteoros", "meteoros", "meteorito", "lluvia tnt", "bombardeo", "apocalipsis");
+        Intencao tnt = def("chuva_tnt", false, (p, d) -> chuvaDeTnt(p, d.numero(20)));
+        t(tnt, PT, null, "chuva tnt", "bombardeio", "apocalipse", "chuva fogo", "bombardear");
+        t(tnt, EN, null, "tnt rain", "rain tnt", "bombard", "apocalypse");
+        t(tnt, ES, null, "lluvia tnt", "bombardeo", "apocalipsis");
         Intencao julg = def("julgamento", false, (p, d) -> julgamento(p, d.numero(64)));
         t(julg, PT, null, "matar monstro", "julgamento", "julgamento divino", "matar mob", "matar inimigo", "matar hostil",
                 "exterminar monstro", "limpar monstro", "eliminar monstro", "mata monstro", "mate monstro", "mata mob");
@@ -1073,7 +1098,14 @@ public final class Desejos {
         // Frases mais longas têm prioridade ("voar mais rápido" antes de "voar")
         GATILHOS.sort(Comparator.comparingInt((Gatilho g) -> -g.tokens().size()));
 
-        // Palavras que decidem sozinhas o que é o pedido (qualquer frase com elas vai direto para a intenção)
+        // Palavras que decidem sozinhas o que é o pedido (qualquer frase com elas vai direto para a intenção).
+        // Frases com espaço ("buraco negro") valem como frase inteira.
+        prioridade(def("buraco_negro", true, BuracosNegros::comando),
+                "buraco negro", "buracos negros", "black hole", "black holes", "agujero negro", "agujeros negros",
+                "hoyo negro", "singularidade", "singularity", "singularidad");
+        prioridade(def("meteoro", true, Meteoros::comando),
+                "meteoro", "meteoros", "meteorito", "meteoritos", "asteroide", "asteroides", "meteor", "meteors",
+                "meteorite", "meteorites", "asteroid", "asteroids", "cometa", "cometas", "comet", "comets");
         prioridade(def("controle", true, (p, d) -> Controle.comando(p, d)),
                 "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
         prioridade(def("portal", true, Desejos::portal),
@@ -1113,7 +1145,14 @@ public final class Desejos {
         List<String> semNeg = new ArrayList<>();
         for (String t : semNum) if (!ehNegacao(t, id)) semNeg.add(t);
 
+        String comEspacos = " " + n + " ";
         for (Prioridade pr : PRIORIDADES) {
+            for (String frase : pr.palavras()) {
+                if (frase.indexOf(' ') > 0 && comEspacos.contains(" " + frase + " ")) {
+                    boolean ligar = !(negado && pr.intencao().negavel());
+                    return Optional.of(new Entendimento(pr.intencao(), ligar, valores, true));
+                }
+            }
             for (String w : n.split(" ")) {
                 if (w.isEmpty()) continue;
                 if (pr.palavras().contains(w) || pr.palavras().contains(singular(w, id))) {
@@ -1406,6 +1445,28 @@ public final class Desejos {
         else if (nivel >= Numeros.ABSOLUTO) responder(p, msg("nivel_absoluto_nota").withStyle(ChatFormatting.GRAY));
     }
 
+
+    /** "mais alto" / "mais baixo" / "altura 3" / "altura desse mob 2" / "altura normal": estica só na vertical. */
+    private static void altura(ServerPlayer p, Pedido d) {
+        Alvos.Resultado r = Alvos.escolher(p, d.texto(), true, d.idioma());
+        if (r.vazio()) {
+            semAlvo(p, r);
+            return;
+        }
+        boolean normal = !d.ligar() || d.tem(" normal", " original", " padrao", " reset");
+        boolean baixar = d.tem(" baix", " short", " bajo", " baja", " diminu", " menor", " encolh");
+        float ultima = 1.0F;
+        for (Entity e : r.alvos()) {
+            double atual = Poderes.alturaSalva(e);
+            double nova;
+            if (normal) nova = 1.0;
+            else if (!d.valores().isEmpty()) nova = d.valores().get(0);
+            else nova = baixar ? atual / 1.5 : atual * 1.5;
+            ultima = Poderes.definirAltura(e, nova);
+        }
+        if (r.proprio()) ok(p, normal ? "altura_normal" : "altura_propria", formatar(ultima));
+        else ok(p, "altura_alvos", r.alvos().size(), formatar(ultima));
+    }
 
     private static void hitbox(ServerPlayer p, Pedido d) {
         float m;
@@ -1897,7 +1958,8 @@ public final class Desejos {
         p.serverLevel().explode(null, v.x, v.y, v.z, f, Level.ExplosionInteraction.TNT);
     }
 
-    private static void meteoros(ServerPlayer p, int n) {
+    /** TNT caindo do céu (o antigo "chuva de meteoros"; os meteoros de verdade estão em Meteoros). */
+    public static void chuvaDeTnt(ServerPlayer p, int n) {
         int qtd = Math.max(1, Math.min(n, 200));
         ServerLevel level = p.serverLevel();
         Vec3 alvo = alvo(p, 256.0).getLocation();
@@ -2237,7 +2299,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "portais", "estruturas", "catastrofes", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2359,7 +2421,25 @@ public final class Desejos {
     private static void efeitoPorId(ServerPlayer p, String[] a) {
         Optional<Holder.Reference<MobEffect>> ef = a.length > 1 ? efeitoPorNome(a[1]) : Optional.empty();
         if (ef.isEmpty()) { erro(p, "efeito_desconhecido"); return; }
-        int nivel = Math.max(1, Math.min(inteiro(a, 2, 1), 256));
+        // qualquer número (1000, 1e100, infinito...): a regeneração do mod não tem limite
+        double pedido = 1;
+        String literal = null;
+        if (a.length > 2) {
+            String w = normalizar(a[2]);
+            Double v = valor(w);
+            if (v != null) {
+                pedido = v;
+                literal = literal(w);
+            } else {
+                pedido = inteiro(a, 2, 1);
+            }
+        }
+        if (ef.get().value() == MobEffects.REGENERATION.value()) {
+            Regeneracao.definir(p, Math.max(1, pedido), literal);
+            return;
+        }
+        if (pedido > 256) responder(p, msg("efeito_limite_jogo").withStyle(ChatFormatting.GRAY));
+        int nivel = (int) Math.max(1, Math.min(pedido, 256));
         p.addEffect(new MobEffectInstance(ef.get(), MobEffectInstance.INFINITE_DURATION, nivel - 1, true, false, true));
         ok(p, "efeito_nivel", ef.get().value().getDisplayName(), nivel);
     }
@@ -2367,6 +2447,7 @@ public final class Desejos {
     private static void tirarEfeito(ServerPlayer p, String[] a) {
         Optional<Holder.Reference<MobEffect>> ef = a.length > 1 ? efeitoPorNome(a[1]) : Optional.empty();
         if (ef.isEmpty()) { erro(p, "efeito_desconhecido"); return; }
+        if (ef.get().value() == MobEffects.REGENERATION.value()) Regeneracao.desligar(p);
         p.removeEffect(ef.get());
         ok(p, "efeito_off", ef.get().value().getDisplayName());
     }

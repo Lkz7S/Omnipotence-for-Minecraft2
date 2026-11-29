@@ -56,6 +56,24 @@ public final class Numeros {
         return Component.literal(Desejos.formatar(valor));
     }
 
+    /**
+     * O número que vem logo depois de uma palavra: depois("dilúvio raio 300 altura 40", "raio") = 300.
+     * As chaves valem pelo começo da palavra ("alt" pega altura/alto). null se não tiver.
+     */
+    public static Double depois(String texto, String... chaves) {
+        String[] w = texto.split(" ");
+        for (int i = 0; i < w.length; i++) {
+            for (String c : chaves) {
+                if (!w[i].startsWith(c)) continue;
+                for (int j = i + 1; j < Math.min(w.length, i + 4); j++) {
+                    Double v = Desejos.valor(w[j]);
+                    if (v != null) return v;
+                }
+            }
+        }
+        return null;
+    }
+
     // =====================================================================
     // Contas exatas (quando cabem) com o texto
     // =====================================================================

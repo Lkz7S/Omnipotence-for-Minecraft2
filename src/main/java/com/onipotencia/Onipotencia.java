@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.6.0";
+    public static final String VERSAO = "1.7.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -51,6 +51,8 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Apocalipse.class);
         NeoForge.EVENT_BUS.register(Blindagem.class);
         NeoForge.EVENT_BUS.register(Aniquilacao.class);
+        NeoForge.EVENT_BUS.register(Regeneracao.class);
+        NeoForge.EVENT_BUS.register(Meteoros.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -62,7 +64,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -104,6 +106,6 @@ public class Onipotencia {
         registrar.playToClient(SincPayload.TYPE, SincPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> ClientHooks.sincronizar(payload.alcance(), payload.atravessar(), payload.destruicao())));
         registrar.playToClient(HitboxPayload.TYPE, HitboxPayload.STREAM_CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> ClientHooks.definirHitbox(payload.entidade(), payload.multiplicador())));
+                ctx.enqueueWork(() -> ClientHooks.definirHitbox(payload.entidade(), payload.multiplicador(), payload.altura())));
     }
 }

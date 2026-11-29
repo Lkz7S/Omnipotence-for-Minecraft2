@@ -1,0 +1,322 @@
+# Onipotência ⚡👑
+
+Mod para **Minecraft 1.21.1** com **NeoForge** que te transforma num deus.
+
+## Como virar Onipotente
+
+1. Pegue o item **Onipotência** (símbolo do infinito dourado):
+   ```
+   /give @s onipotencia:omnipotence
+   ```
+   Também está na aba "Onipotência" do criativo.
+2. Clique com o botão direito com ele na mão. Você se **transforma**: levita, cai um raio, aparecem partículas e "∞ ONIPOTENTE ∞" na tela. A Onipotência vira o **Infinito** na sua mão.
+3. A transformação é **permanente**: continua mesmo se você sair do mundo.
+4. O **Infinito** (símbolo animado com as cores do arco-íris) nunca se perde. E mesmo sem ele, a **tecla I** abre a tela de desejos (dá pra trocar a tecla em Opções → Controles → Onipotência).
+
+## O Infinito: a tela de desejos
+
+Clique direito com o Infinito (ou tecla **I**) abre um chat separado. **O que você escreve acontece**, e a resposta aparece ali mesmo.
+Nenhum poder vem automático: você pede o que quiser, do jeito que falaria.
+
+### Ele entende frases de verdade
+- **Frases inteiras:** "quero ficar invencível", "me deixa voar", "me leva pro nether", "faz ser dia"
+- **Negação:** "não quero mais voar", "para de chover", "tira a super velocidade", "sair do criativo"
+- **Vários pedidos de uma vez:** "parar de voar e me dá uma espada de diamante", "voar, invencível e 64 diamantes"
+- **Plural, números e erros pequenos:** "3 maçãs douradas", "dez pães", "um pack de esmeraldas", "invensivel", "espada de diamente"
+- **Qualidades:** "picareta encantada inquebrável", "espada suprema" (encantamentos nível 255), "lobo domado", "5 vacas bebê", "zumbi gigante"
+- **Verbos em qualquer forma:** "apague", "apagar", "apaga"; "remova", "tire", "devolva", "inverta", "coloque", "crie", "destrua", "restaure"...
+- Acentos e maiúsculas não importam.
+- **Alguma coisa não funcionou?** Escreva **"diagnóstico"**: o mod mostra a versão, se as dimensões carregaram, se o limite de dano foi tirado, sua resistência, sua gravidade, se o tempo está parado e em qual camada W você está.
+
+### Exemplos do que dá pra pedir
+
+| Tipo | Exemplos |
+|---|---|
+| **Poderes** | voar · parar de voar · voo rápido · invencível · vulnerável · gigante · gigante 10 · pequeno · tamanho normal · sem gravidade · alcance infinito · vida máxima 100 |
+| **Corpo** | curar · comida · xp 500 · super força · super velocidade · super pulo · minerar rápido · visão noturna · respirar debaixo d'água · invisível · brilhar · limpar efeitos |
+| **Qualquer efeito** | regeneração 5 · levitação · super regeneração · tirar lentidão · curar veneno |
+| **Itens** | espada de diamante · 64 diamantes · élitros · livro encantado · picareta encantada inquebrável |
+| **Item na mão** | encantar · encantar supremo · encantar com afiação 50 · afiação 10 · inquebrável · duplicar · encher · consertar |
+| **Criaturas** | invocar lobo domado · 3 lobos · zumbi gigante · 5 vacas bebê · dragão do end |
+| **Matar** | matar zumbis · matar monstros (Julgamento Divino) · matar tudo |
+| **Tempo** | parar o tempo · voltar o tempo · dia eterno · dia · noite · meio-dia · meia-noite |
+| **Clima** | sol · chuva · tempestade |
+| **Sem limites** | dano infinito · dano 1e100 · vida infinita · vida 100^100 · alcance infinito · alcance 1000 · hitbox 5 · hitbox dos monstros 10 |
+| **Regras** | pacífico · fácil · difícil · manter inventário · câmera lenta · acelerar o jogo · velocidade normal |
+| **Destruição** | raio · raio 10 · explosão 20 · chuva de meteoros · chuva de diamantes · chuva de porcos · colocar bloco de ouro |
+| **Viagem** | teleportar (para onde você olha) · tp 100 64 200 · nether · end · mundo normal · spawn · casa · subir · plataforma |
+| **Comandos** | qualquer comando, com ou sem `/`: `time set day`, `give @s elytra`, `effect give @s speed`... funciona **sem cheats** |
+| **Outros** | status · ajuda · desativar onipotência |
+
+**Setas ↑↓** navegam pelo histórico e a **roda do mouse** rola a conversa.
+
+### 🌎 Português, English, Español
+O Infinito entende os três idiomas e **responde no idioma do seu jogo**:
+- 🇧🇷 "quero voar", "parar o tempo", "dano infinito", "me dá uma espada de diamante"
+- 🇺🇸 "I want to fly", "stop time", "infinite damage", "give me a diamond sword"
+- 🇪🇸 "quiero volar", "detener el tiempo", "daño infinito", "dame una espada de diamante"
+
+Itens, criaturas, efeitos e encantamentos são achados pelo nome que aparece no seu jogo.
+
+### ⏸ Parar o tempo de verdade
+`parar o tempo` / `stop time` / `detener el tiempo` (ou "za warudo" 😎):
+- Mobs, itens, flechas, TNT, água, lava, redstone e o sol **congelam** (usa o congelamento nativo do Minecraft, o mesmo do `/tick freeze`).
+- Jogadores que **não** são onipotentes ficam presos no lugar e não conseguem bater, quebrar, usar nem colocar nada.
+- Todo dano que você causa fica **guardado** e acontece de uma vez quando o tempo voltar.
+- A tela fica levemente roxa com "⏸ TEMPO PARADO" no topo.
+- Para voltar: `voltar o tempo` / `resume time` / `reanudar tiempo`.
+- Só quer o sol parado? Use `dia eterno` (congela só o ciclo do dia).
+
+### ♾ Números sem limite
+Aceita `1000`, `2 milhões`, `1e100`, `10 elevado a 50`, `100^100^100` e `infinito`/`infinite`/`∞`:
+- **Dano do item na mão:** "mude o dano dessa espada para infinito", "dano 1e100", "dano normal". Também dá pra pedir já pronto: "espada de netherite com dano infinito". (O Minecraft trava o dano em 2048; o mod ultrapassa isso.)
+- **Vida:** "vida infinita", "aumente minha vida para 1000000", "vida normal". Acima de 512 corações (limite do jogo), o resto vira **vida extra** que absorve o dano primeiro e se regenera. Vida infinita = nada te mata.
+- **Alcance para bater:** "alcance 1000", "aumente meu reach para 500 blocos", "alcance infinito", "alcance normal". Acima de 64 blocos o mod faz o ataque por você (até onde você enxerga).
+- **Hitbox:** "hitbox 5" (a sua), "hitbox desse mob 3" (o que você está olhando), "hitbox dos monstros 10" (todos os hostis num raio de 64 blocos), "hitbox de todos 2", "hitbox do Steve 4", "hitbox normal". Muda só a caixa de colisão: nem a aparência nem a câmera mudam. Cliente e servidor conferem a hitbox o tempo todo (sem "puxão para trás"), e **hitbox pequena é difícil de acertar**: com hitbox 0.5 três de cada quatro ataques erram; com 0.2, quase todos.
+
+### ∞ Números literais e níveis acima do infinito
+O número que você pede é **exatamente** esse número: `dano 2000000000000000` fica 2000000000000000 (não vira "2e15" nem é arredondado), `1e1000` continua 1e1000 e `100^100^100` continua 100^100^100. Número gigante é gigante, mas **finito**: só `infinito` é infinito.
+
+Para dano (item na mão, espada pedida pronta ou a força do seu soco) existem quatro níveis:
+- **Finito** (qualquer número): dano normal, sem limite.
+- **∞ Infinito** (`dano infinito`): atravessa armadura, encantamentos, efeitos, totem, resistência finita, vida extra finita e **até o modo criativo**.
+- **ℵ Transfinito** (`dano transfinito`, `dano mais que infinito`): maior que o infinito. Se a resistência infinita, um chefe ou outro mod segurar o dano ou cancelar a morte, a vida é zerada e a morte acontece mesmo assim.
+- **Ω Infinito Absoluto** (`dano infinito absoluto`, `dano absoluto`): não é dano. A vida é escrita como 0 direto no código, a morte é forçada e a criatura some do mundo na hora (o Ender Dragon ainda libera o portal e o ovo). Jogadores vão direto para a tela de morte.
+
+Exemplos: `espada de diamante com dano transfinito`, `espada com dano infinito absoluto`, `força do soco absoluta`.
+A única coisa que resiste até ao Absoluto é um Onipotente imortal (a blindagem acima).
+
+### ⚔ Sem limite de dano (nem de armadura)
+O mod tira o limite de 2048 do dano de ataque (e de armadura/resistência da armadura), como mods tipo AttributeFix.
+"dano 1e100" ou "dano infinito" vale de verdade, e a descrição do item mostra o valor real.
+Se outro mod ou um chefe tentar segurar o golpe, o dano onipotente vence: quando o dano da arma passa da vida da criatura, ela cai do mesmo jeito.
+
+### 🛡 Resistência com qualquer número
+(No criativo ou com invencível ligado você já não toma dano, então teste no sobrevivência.)
+"resistência 1000" = você recebe 1/1000 do dano. "resistência infinita" = nenhum dano. "resistência normal" desliga.
+Também em outros: "resistência desse mob 50", "resistência dos monstros 10".
+
+### 👻 Atravessar paredes
+"atravessar paredes" / "walk through walls" / "atravesar paredes": você anda através dos blocos como um fantasma, mas o chão continua te segurando.
+Agache olhando para baixo para afundar pelo chão; pule dentro de um bloco para subir por ele; voando, atravessa tudo para qualquer lado.
+Desde a 1.7 isso é feito por dentro do movimento do jogo: o jogo não te empurra mais para fora dos blocos (o "puxão para trás") e a câmera vê através das paredes.
+
+### 📏 Altura e regeneração sem limite
+- **Altura:** "mais alto", "mais baixo", "altura 3", "altura 0.5", "altura desse mob 2", "altura normal". Estica só na vertical: corpo, hitbox e câmera ficam mais altos ou mais baixos (para crescer por inteiro, use "tamanho 3" / "gigante").
+- **Regeneração:** "regeneração 1000" = 1000 corações por segundo, para sempre. Aceita qualquer número (2000000000000000, 1e100, infinito); "regeneração constante" também vale. O que passar da vida cheia enche a vida extra. "tirar regeneração" desliga.
+
+### ☠ Remover a alma
+"remova a alma desse mob", "tire a alma do zumbi" (o mais perto), "remova a alma dos zumbis" (todos por perto), "remover a alma do Steve", "remover a alma dos monstros".
+Não precisa mirar perfeitamente: se a mira passar perto de uma criatura, ela é escolhida.
+A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e toma dano que **dobra a cada segundo** (1, 2, 4, 8, 16...). "devolver a alma" desfaz.
+
+### 🌬 Ar e gravidade
+- "tirar o ar de todos" / "tirar o ar desse mob": sufocam em qualquer lugar. "devolver o ar" desfaz.
+- "vento" (empurra tudo), "puxar" (atrai tudo), "tornado" (joga tudo pro alto).
+- "gravidade 0.5", "inverta a gravidade" (cai para cima!), "sem gravidade dos monstros", "gravidade dos porcos invertida", "gravidade desse mob 1".
+- Voando você não sente a gravidade: pare de voar para testar.
+
+### 🕳 Apagamento existencial
+- **Jogador:** "apagar Steve". Ele some e vira um espírito preso no Limbo (Vazio Absoluto), sem poder renascer nem interagir, mesmo se sair e voltar, até você dizer "restaurar Steve".
+- **Uma criatura:** "apague esse mob" (o que você olha) ou "apague o zumbi" (o mais perto). Some sem morrer nem dropar nada.
+- **Os de perto:** "apague os slimes ao meu redor", "apague os zumbis num raio de 10". Só os de perto somem; a espécie continua nascendo.
+- **Espécie inteira:** "apagar os zumbis" / "apagar todos os zumbis". Todos somem e **nunca mais nascem** (nem natural, nem ovo, nem spawner, nem comando). "restaurar zumbis" traz de volta.
+- **Blocos:** "apagar esse bloco", "apagar pedra" (toda pedra num raio de 16), "apagar tudo num raio de 10".
+- "restaurar tudo" desfaz todos os apagamentos.
+
+### 🌌 Manipulação de dimensões
+- **Viajar:** "vazio" (Vazio Absoluto), "reino celestial" (ilhas flutuantes), além de nether, end e mundo normal.
+- **Criar:** "criar uma dimensão de ouro", "criar dimensão de água 100" (100 blocos de altura), "criar dimensão vazia". Até 5 dimensões criadas ao mesmo tempo; o terreno vai se formando à sua volta.
+- **Reescrever como uma dimensão é feita:** "trocar netherrack por gelo no nether", "transformar o end em ouro", "trocar pedra por ar no overworld". Vale para o terreno que já existe **e** para o que ainda vai ser gerado. "limpar regras do nether" para de aplicar.
+- **Destruir:** "destruir o nether" (pede "confirmar"). Todo mundo lá é expulso, ninguém entra mais, e os arquivos dela são **apagados de verdade** quando o servidor desligar. "recriar o nether" a traz de volta, nova em folha. O mundo normal não pode ser destruído.
+
+### 🧊 A 4ª dimensão espacial
+O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo normal é W=0). Mover-se em W leva você para a **mesma posição** em outra "fatia" do mundo:
+| W | Como é |
+|---|---|
+| +3 | ilhas de pedra do End com a natureza do mundo normal |
+| +2 | o mundo se desfaz em ilhas flutuantes |
+| +1 | o mesmo lugar, com montanhas exageradas |
+| 0 | o mundo normal |
+| -1 | biomas gigantes |
+| -2 | tudo é caverna |
+| -3 | terreno do Nether sob o céu do mundo normal |
+
+**Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão", "ir para a 4ª dimensão". A tela mostra "4D · W = n".
+
+### 🐑 Comportamento das criaturas
+- "deixe esse creeper pacífico": não ataca ninguém, não explode, não causa dano.
+- "deixe as ovelhas hostis": até vacas, ovelhas e aldeões passam a atacar jogadores.
+- "deixe os zumbis neutros": só revidam se apanharem.
+- No **plural** ("os creepers", "as ovelhas") vale para a espécie inteira, inclusive as que nascerem depois. No singular, só para aquela.
+- "comportamento normal dos creepers" desfaz. "modo pacífico" continua sendo a dificuldade do jogo.
+
+### 👥 Clones e corpos
+- "me clone", "crie 3 clones": clones com a sua skin e o seu equipamento, que te seguem e te defendem.
+- "crie um corpo poderoso": vida 1000, dano 500, armadura máxima, maior e mais rápido.
+- **Trocar de corpo:** "trocar de corpo", "trocar para o corpo poderoso", "trocar para o clone 2", ou **Shift + clique direito** num clone. Você vai para o lugar do corpo e o seu antigo fica onde você estava. No corpo poderoso, você ganha os poderes dele.
+- "clones me sigam" · "clones parem" · "clones ataquem" (ou "ataquem os zumbis") · "clones livres" · "lista de clones" · "apagar clones" (ou "apagar o clone 3").
+- Até 60 corpos ao mesmo tempo.
+
+### 🎮 Controlar com o cursor
+- "controlar esse mob", "controlar os zumbis", "controlar Steve", "controlar os clones".
+- Eles vão até **onde você está olhando** (uma marca verde aparece no chão) e atacam **o que você bater**. Mobs que não sabem atacar (ovelha, vaca...) ganham um ataque. Se o lugar for longe, eles vão em etapas; se não houver caminho, vão reto.
+- Jogadores controlados não conseguem agir por conta própria. Outro Onipotente não pode ser controlado.
+- "controlados parem" · "me sigam" · "sigam o cursor" · "soltar" (ou "parar de controlar").
+
+### 👊 Força e destruição do seu golpe
+- "força do meu soco 1000", "golpe infinito", "dano do soco 1e100" (com a mão vazia, "dano 5000" também vale para o soco).
+- "empurrão 20": o quanto você arremessa o que bate.
+- "destruição 8": **cada clique** abre uma cratera de raio 8 onde você mira (blocos, criaturas, tudo). Raio máximo de 32 por clique. "sem destruição" desliga.
+
+### 🌀 Portais
+- "portal para o nether", "portal para 1000 70 -300", "portal para a quarta dimensão", "portal para a W -2", "portal para Steve", "portal para o spawn".
+- Tamanho e cor: "portal pequeno / grande / gigante / colossal", "portal azul / vermelho / dourado / verde / ciano / rosa / branco / preto".
+- O portal tem moldura de obsidiana chorona e superfície animada, e **do outro lado já aparece o portal de volta**. "portal só de ida" não cria a volta. "portal com moldura de ouro" troca a moldura; "sem moldura" tira.
+- "fechar esse portal" · "fechar todos os portais" · "mudar o destino desse portal para o end" · "lista de portais".
+
+### 🏰 Estruturas
+- **Do jogo:** "crie uma vila" (ou do deserto / da savana / da neve / da taiga), "templo do deserto", "templo da selva", "mansão", "cidade antiga", "fortaleza", "fortaleza do nether", "bastião", "cidade do end", "monumento", "câmaras de provação", "naufrágio", "iglu", "posto avançado", "portal em ruínas"...
+- **Formas de qualquer bloco:** "esfera de vidro 10", "cúpula de vidro 15", "cubo de diamante 9", "pirâmide de ouro 20", "torre de pedra 30", "casa de madeira", "muro de pedra 40", "ponte 50", "castelo". Use "maciça" para encher por dentro.
+- **Apagar:** "apague a vila", "destrua o templo", "apague a esfera", "apague a casa", "apague todas as estruturas". Nas estruturas do jogo, sai tudo o que foi construído (o terreno natural fica, e as ruas viram grama); as formas criadas pelo Infinito somem por inteiro.
+
+### 🔮 Encantamentos em qualquer número
+"encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
+
+### 🌊 Catástrofes
+- **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade). Você controla a área e a altura: "dilúvio 300" (raio de 300 blocos), "dilúvio raio 200 altura 40", "dilúvio gigante". Vai até 512 blocos de raio; os grandes sobem mais devagar para não travar. "secar" faz a água baixar.
+- **Tsunami:** "crie um tsunami": uma onda 3D de verdade (com a água animada do jogo, crista de espuma e o tubo da onda) anda para onde você olha, arrasta tudo, quebra folhas, plantas e vidro e deixa uma inundação rasa que recua depois de 30 segundos. "tsunami gigante", "tsunami 300" (distância), "tsunami altura 40 largura 200", "parar o tsunami".
+- **Chuva de raios:** "chuva de raios" ou "quero muitos raios": raios caem sem parar **onde você mira**, seguindo o cursor. "parar os raios" desliga.
+- **Aura de raios:** "raios saindo do meu corpo" / "aura de raios": raios saem de você e acertam monstros e quem te atacar. "aura de raios em todos" acerta qualquer um por perto.
+
+### ☄ Meteoros
+- "crie um meteoro gigante": uma rocha 3D em brasa, girando, com cauda de fogo, cai do céu onde você está olhando.
+- Ao bater: explosão, cratera (com magma, basalto e obsidiana), o núcleo do meteoro enterrado no fundo (pedra-negra, magma, ferro bruto e às vezes detrito ancestral), onda de choque e um **incêndio que se espalha em anel por 200 blocos**.
+- "meteoro 500" (área do fogo, até 1000), "meteoro tamanho 30", "meteoro de 30 blocos com área de 400", "chuva de meteoros 20".
+- A antiga chuva de TNT continua: "chuva de tnt" / "bombardeio".
+
+### ⚫ Buraco negro
+- "crie um buraco negro": uma esfera totalmente negra (o horizonte de eventos), o disco de acreção laranja girando em volta (mais rápido perto do centro, e o lado que vem na sua direção brilha mais) e a imagem do disco de trás curvada por cima e por baixo, como no filme Interstellar.
+- "buraco negro 15" = horizonte de eventos de 15 blocos (até 100). "buraco negro alcance 300" = até onde a gravidade puxa (sem dizer, 8× o horizonte).
+- A gravidade puxa e faz girar tudo em volta; perto dele as criaturas são **esticadas** (espaguetificação) e a sua câmera distorce: o espaço-tempo dobrando.
+- **Horizonte de eventos:** nada sai, nem a luz. Quem está lá dentro toma **66576776 de dano por tick**. Na **singularidade** (o centro): **dano infinito** constante.
+- Os blocos dentro do horizonte são engolidos, de dentro para fora; os de perto são arrancados e sugados.
+- "aumentar o buraco negro", "diminuir o buraco negro", "apagar o buraco negro". Onipotentes não são puxados (deuses não se ferem entre si).
+
+### 🌑 O fim
+- "apague o planeta": o mundo normal vira vazio, bloco por bloco (inclusive o que ainda vai ser gerado). Quem renasce ganha uma plataforma. "restaure o planeta" faz ele nascer de novo, inteiro, da próxima vez que o mundo for aberto.
+- "apague o mundo": contagem de 5 segundos, todos são desconectados e **a pasta do mundo é apagada do computador**. Não tem volta.
+- Os dois pedem "confirmar". "cancelar" desiste (até durante a contagem).
+
+### Imortalidade absoluta (blindada)
+Com `invencível` ligado, **nada** te mata: dano, `/kill`, vazio, fome, afogamento, explosão... Sua vida fica sempre cheia.
+Se você cair no vazio, é levado de volta para cima (se não houver chão, o mod cria uma plataforma de obsidiana).
+Para desligar: `vulnerável` ou "não quero mais ser invencível".
+
+Desde a 1.6 a imortalidade é **blindada por dentro do código do jogo** (mixins), contra outros mods que tentam matar "por fora do dano":
+- **Remoção:** `discard()`, `remove()`, `setRemoved()` e `die()` não funcionam em você.
+- **Vida:** `setHealth()` e a escrita direta em `DATA_HEALTH_ID` nunca deixam sua vida abaixo do máximo (nem com NaN).
+- **Teleporte:** só vale o que é seu: os seus comandos (`/tp` que você digitou), portais e blocos em que você entra, pérola do End, fruta do coro, renascer, desmontar, acordar e os poderes do próprio mod. `/tp` de outro jogador, do console ou de command block, `teleportTo()` e mudanças de dimensão forçadas por outros mods não acontecem; `setPos()`/`moveTo()` silenciosos são desfeitos no tick seguinte.
+- `diagnóstico` mostra se cada parte da blindagem está funcionando.
+
+O que ainda pode te tirar do jogo (não é morte): ser kickado/banido, o servidor fechar, "apague o mundo", um crash, ou outro mod que também use mixin com prioridade maior que a nossa.
+
+---
+
+## Itens extras
+
+### 🔱 Cetro da Onipotência
+- **Clique direito**: usa o poder atual no ponto para onde você está olhando (até 128 blocos)
+- **Shift + clique direito**: troca de poder
+
+| Poder | O que faz |
+|---|---|
+| ⚡ Raio | Cai um raio onde você olha |
+| 💥 Explosão | Explosão mais forte que TNT |
+| 🌀 Teletransporte | Te leva instantaneamente até onde você olha |
+| ☀️ Julgamento Divino | Mata todos os monstros num raio de 48 blocos |
+| 🐣 Gênesis | Cria 5 animais aleatórios |
+| 🌙 Senhor do Tempo | Alterna entre dia e noite e limpa o clima |
+
+**Receita:** bloco de diamante, estrela do Nether, bloco de diamante / vara de blaze no meio / vara de blaze no meio
+
+### 👑 Coroa da Onipotência
+Enquanto estiver **em qualquer lugar do inventário**:
+- Invencível (só o `/kill` e o vazio te afetam)
+- Voo como no criativo
+- Regeneração V, Resistência V, Força X, Pressa X, Velocidade III, Visão Noturna, Respiração Aquática, Resistência ao Fogo e Saturação
+
+**Receita:** diamante, estrela do Nether, diamante / 3 blocos de ouro
+
+### 🍎 Fruto Proibido
+Recupera toda a vida e a fome, e dá 2 minutos de Absorção X, Regeneração III, Resistência III, Força III, Velocidade II, Resistência ao Fogo e Brilho.
+
+**Receita:** maçã dourada cercada por 8 diamantes
+
+Todos os itens também aparecem numa aba própria do modo criativo.
+
+---
+
+## Como compilar pelo GitHub
+
+1. Crie um repositório novo em https://github.com/new (pode ser público ou privado).
+2. Na página do repositório, clique em **"uploading an existing file"** e arraste **todo o conteúdo** desta pasta (não a pasta em si, e sim o que tem dentro dela).
+   - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
+3. Clique em **Commit changes**.
+4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.7.0.jar`.
+6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
+
+Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
+
+## Como testar no próprio PC (opcional)
+Com o Java 21 instalado:
+```
+./gradlew runClient      (Linux/Mac)
+gradlew.bat runClient    (Windows)
+```
+
+## Estrutura
+```
+src/main/java/com/onipotencia/
+  Onipotencia.java          classe principal do mod (registros e pacotes de rede)
+  Desejos.java              o "cérebro": entende frases, negação, números e executa os poderes
+  EstadoOnipotente.java     o que fica salvo no jogador (onipotente, voo, imortal, vida extra, alcance)
+  Poderes.java              dano, vida, alcance e hitbox sem limite
+  TempoParado.java          parar o tempo (congelamento, jogadores presos, dano guardado)
+  Limites.java              tira o limite de 2048 do dano
+  Alvos.java                descobre em quem o poder age (você, mob olhado, monstros, todos, jogador pelo nome)
+  Maldicoes.java            remover a alma e o ar
+  Comportamentos.java       mobs pacíficos, hostis ou neutros (um ou a espécie inteira)
+  Corpos.java               clones, corpo poderoso e trocar de corpo (entity/Corpo.java é o clone)
+  Controle.java             controlar mobs, clones e jogadores com o cursor
+  Golpe.java                força do golpe e crateras ao clicar
+  Portais.java              portais para qualquer lugar (block/PortalBlock.java é a superfície)
+  Estruturas.java           estruturas do jogo e formas de qualquer bloco (criar e apagar)
+  Encantos.java             encantamentos acima de 255 e seus efeitos
+  Catastrofes.java          dilúvio, tsunami, chuva de raios no cursor e aura de raios
+  Apocalipse.java           apagar o planeta e apagar o mundo
+  Existencia.java           apagamento existencial (jogadores, espécies, blocos)
+  Dimensoes.java            criar/destruir/reescrever dimensões e a 4ª dimensão
+  MundoOnipotente.java      o que fica salvo no mundo (apagados, dimensões, regras)
+  ModAttachments.java       salva esse estado (sobrevive à morte)
+  ModItems.java             registro dos itens
+  ModCreativeTabs.java      aba do criativo
+  OnipotenciaEvents.java    imortalidade, vida extra, dano das armas, hitbox, poderes da Coroa
+  client/TelaDesejo.java    a tela do Infinito (chat com respostas)
+  client/ClientSetup.java   tecla I, ataque de longe, tela roxa do tempo parado, dano na descrição
+  client/ClientHooks.java   recebe respostas, alcance e hitbox do servidor
+  client/Interpretador.java acha itens/criaturas/efeitos/encantamentos pelo nome e divide vários pedidos
+  network/                  pacotes entre cliente e servidor
+  item/OmnipotenceItem.java a transformação
+  item/InfinitoItem.java    abre a tela de desejos
+  item/CetroItem.java       os 6 poderes do Cetro
+  item/CoroaItem.java
+  item/FrutoProibidoItem.java
+src/main/resources/
+  META-INF/neoforge.mods.toml        informações do mod
+  assets/onipotencia/lang/           traduções (português, inglês e espanhol)
+  assets/onipotencia/textures/item/  texturas 16x16
+  data/onipotencia/recipe/           receitas
+  data/onipotencia/dimension/        dimensões do mod (vazio, celestial, camadas W, vagas)
+```

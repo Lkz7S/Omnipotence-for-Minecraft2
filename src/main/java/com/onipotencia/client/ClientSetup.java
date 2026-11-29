@@ -21,7 +21,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -70,6 +69,7 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoAtacar);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoDesenharHud);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoMostrarDescricao);
+        NeoForge.EVENT_BUS.register(EfeitosEspaco.class);
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
@@ -80,6 +80,9 @@ public final class ClientSetup {
 
     private static void registrarRenderizadores(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CorpoRenderer::new);
+        event.registerEntityRenderer(ModEntities.BURACO_NEGRO.get(), BuracoNegroRenderer::new);
+        event.registerEntityRenderer(ModEntities.METEORO.get(), MeteoroRenderer::new);
+        event.registerEntityRenderer(ModEntities.TSUNAMI.get(), TsunamiRenderer::new);
     }
 
     /** O portal é tingido com a cor escolhida (a textura é cinza). */
@@ -97,37 +100,12 @@ public final class ClientSetup {
         }
         while (ANA.consumeClick()) desejar(mc, "ana");
         while (KATA.consumeClick()) desejar(mc, "kata");
-        atravessarParedes(mc);
         if (mc.player != null && mc.player.tickCount % 10 == 0) ClientHooks.conferirHitboxPropria();
     }
 
     private static void desejar(Minecraft mc, String texto) {
         if (mc.player != null && mc.screen == null) {
             PacketDistributor.sendToServer(new DesejoPayload(texto, mc.getLanguageManager().getSelected()));
-        }
-    }
-
-    /**
-     * Atravessar paredes: andando contra uma parede, você passa por ela.
-     * Pulando contra o teto, sobe através dele. Agachado olhando para baixo, desce pelo chão.
-     */
-    private static void atravessarParedes(Minecraft mc) {
-        LocalPlayer p = mc.player;
-        if (p == null || !ClientHooks.atravessar || mc.screen != null) return;
-        Input in = p.input;
-        double passo = 0.45;
-        if (p.horizontalCollision && (in.forwardImpulse != 0 || in.leftImpulse != 0)) {
-            float yaw = p.getYRot() * Mth.DEG_TO_RAD;
-            double mx = in.leftImpulse * Mth.cos(yaw) - in.forwardImpulse * Mth.sin(yaw);
-            double mz = in.forwardImpulse * Mth.cos(yaw) + in.leftImpulse * Mth.sin(yaw);
-            double len = Math.sqrt(mx * mx + mz * mz);
-            if (len > 1.0E-4) p.setPos(p.getX() + mx / len * passo, p.getY(), p.getZ() + mz / len * passo);
-        }
-        if (in.jumping && p.verticalCollision && !p.onGround()) {
-            p.setPos(p.getX(), p.getY() + 0.6, p.getZ());
-        }
-        if (in.shiftKeyDown && p.onGround() && p.getXRot() > 50.0F) {
-            p.setPos(p.getX(), p.getY() - 0.6, p.getZ());
         }
     }
 

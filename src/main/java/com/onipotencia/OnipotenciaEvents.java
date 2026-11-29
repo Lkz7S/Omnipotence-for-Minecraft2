@@ -268,7 +268,12 @@ public final class OnipotenciaEvents {
         Entity e = event.getEntity();
         if (e == null || e.level() == null) return;
         float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
+        float alt = e.level().isClientSide() ? ClientHooks.altura(e.getId()) : Poderes.alturaSalva(e);
         (e.level().isClientSide() ? HITBOX_CLIENTE : HITBOX_SERVIDOR).put(e, m);
+        if (alt != 1.0F) {
+            // Mais alto ou mais baixo: corpo, hitbox e olhos (câmera) esticam só na vertical
+            event.setNewSize(event.getNewSize().scale(1.0F, alt));
+        }
         if (m != 1.0F) {
             // Muda só a caixa de colisão; a altura dos olhos (câmera) continua a mesma
             EntityDimensions antes = event.getNewSize();
@@ -281,7 +286,8 @@ public final class OnipotenciaEvents {
     public static void aoEntrarNoNivel(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         float m = e.level().isClientSide() ? ClientHooks.hitbox(e.getId()) : Poderes.hitboxSalva(e);
-        if (m != 1.0F) e.refreshDimensions();
+        float alt = e.level().isClientSide() ? ClientHooks.altura(e.getId()) : Poderes.alturaSalva(e);
+        if (m != 1.0F || alt != 1.0F) e.refreshDimensions();
     }
 
     /** Hitbox pequena = difícil de acertar: ataques de criaturas e flechas erram na proporção do tamanho. */
