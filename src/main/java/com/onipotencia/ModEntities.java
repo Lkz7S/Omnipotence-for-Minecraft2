@@ -2,6 +2,7 @@ package com.onipotencia;
 
 import com.onipotencia.entity.BuracoNegro;
 import com.onipotencia.entity.Corpo;
+import com.onipotencia.entity.Estrela;
 import com.onipotencia.entity.Meteoro;
 import com.onipotencia.entity.Tsunami;
 import net.minecraft.core.registries.Registries;
@@ -54,6 +55,16 @@ public final class ModEntities {
                     .clientTrackingRange(16)
                     .updateInterval(1)
                     .build("tsunami"));
+
+    /** Estrela (e a supernova). */
+    public static final DeferredHolder<EntityType<?>, EntityType<Estrela>> ESTRELA = ENTIDADES.register("estrela",
+            () -> EntityType.Builder.<Estrela>of(Estrela::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F)
+                    .fireImmune()
+                    .noSummon()
+                    .clientTrackingRange(32)
+                    .updateInterval(20)
+                    .build("estrela"));
 
     public static void atributos(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), Corpo.atributos().build());

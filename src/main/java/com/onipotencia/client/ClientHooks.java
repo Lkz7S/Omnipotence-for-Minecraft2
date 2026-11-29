@@ -34,7 +34,11 @@ public final class ClientHooks {
         }
     }
 
-    public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao) {
+    /** Telecinese ligada: o botão de atacar pega / arremessa. */
+    public static boolean telecinese = false;
+
+    public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao, boolean valorTelecinese) {
+        telecinese = valorTelecinese;
         alcance = valorAlcance;
         atravessar = valorAtravessar;
         com.onipotencia.Atravessar.cliente = valorAtravessar;

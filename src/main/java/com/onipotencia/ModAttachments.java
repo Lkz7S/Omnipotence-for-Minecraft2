@@ -38,6 +38,17 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<String>> REGENERACAO_TEXTO = ATTACHMENTS.register("regeneracao_texto",
             () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
 
+    /** Velocidade pedida em m/s (-1 = a normal do jogo). */
+    public static final Supplier<AttachmentType<Double>> VELOCIDADE = ATTACHMENTS.register("velocidade",
+            () -> AttachmentType.builder(() -> -1.0).serialize(Codec.DOUBLE).copyOnDeath().build());
+
+    /** 0 = número, 1 = velocidade infinita, 2 = imensurável. */
+    public static final Supplier<AttachmentType<Integer>> VELOCIDADE_NIVEL = ATTACHMENTS.register("velocidade_nivel",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).copyOnDeath().build());
+
+    public static final Supplier<AttachmentType<String>> VELOCIDADE_TEXTO = ATTACHMENTS.register("velocidade_texto",
+            () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
+
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
     public static final Supplier<AttachmentType<Double>> DESTRUICAO = ATTACHMENTS.register("destruicao",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());

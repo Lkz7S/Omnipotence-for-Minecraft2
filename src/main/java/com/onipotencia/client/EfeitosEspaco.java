@@ -2,6 +2,7 @@ package com.onipotencia.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.onipotencia.entity.BuracoNegro;
+import com.onipotencia.entity.Estrela;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -10,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Quaternionf;
@@ -29,15 +31,22 @@ public final class EfeitosEspaco {
     private EfeitosEspaco() {}
 
     private static final List<BuracoNegro> BURACOS = new ArrayList<>();
+    private static final List<Estrela> ESTRELAS = new ArrayList<>();
     private static final Deque<Boolean> PILHA = new ArrayDeque<>();
+
+    public static List<BuracoNegro> buracos() {
+        return BURACOS;
+    }
 
     @SubscribeEvent
     public static void aoTick(ClientTickEvent.Post event) {
         BURACOS.clear();
+        ESTRELAS.clear();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof BuracoNegro b) BURACOS.add(b);
+            else if (e instanceof Estrela st) ESTRELAS.add(st);
         }
         PILHA.clear();
     }
@@ -120,9 +129,49 @@ public final class EfeitosEspaco {
 
     @SubscribeEvent
     public static void angulos(ViewportEvent.ComputeCameraAngles event) {
-        double k = proximidade(event.getCamera().getPosition());
-        if (k <= 0) return;
         double tempo = (Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime()) + event.getPartialTick();
-        event.setRoll(event.getRoll() + (float) (k * k * 22.0 * Math.sin(tempo * 0.06)));
+        double k = proximidade(event.getCamera().getPosition());
+        if (k > 0) event.setRoll(event.getRoll() + (float) (k * k * 22.0 * Math.sin(tempo * 0.06)));
+        // a onda da supernova sacode a tela
+        double tremor = tremorSupernova(event.getCamera().getPosition());
+        if (tremor > 0) {
+            event.setYaw(event.getYaw() + (float) (tremor * 3.0 * Math.sin(tempo * 2.3)));
+            event.setPitch(event.getPitch() + (float) (tremor * 2.5 * Math.sin(tempo * 3.1 + 1.0)));
+            event.setRoll(event.getRoll() + (float) (tremor * 4.0 * Math.sin(tempo * 1.7 + 2.0)));
+        }
+    }
+
+    private static double tremorSupernova(Vec3 camera) {
+        double max = 0;
+        for (Estrela e : ESTRELAS) {
+            if (e.isRemoved() || e.fase() != Estrela.SUPERNOVA) continue;
+            double d = e.position().distanceTo(camera);
+            double onda = Estrela.raioDaOnda(e.explosao(), e.idade());
+            // treme forte quando a onda passa por você, e um pouco no começo
+            double perto = Math.max(0, 1.0 - Math.abs(d - onda) / 40.0);
+            double comeco = Math.max(0, 1.0 - e.idade() / 40.0) * Math.max(0, 1.0 - d / (e.explosao() * 3.0));
+            max = Math.max(max, Math.max(perto, comeco));
+        }
+        return max;
+    }
+
+    /** O clarão da supernova: a tela fica branca e vai voltando. */
+    @SubscribeEvent
+    public static void clarao(RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || ESTRELAS.isEmpty()) return;
+        float max = 0;
+        for (Estrela e : ESTRELAS) {
+            if (e.isRemoved() || e.fase() != Estrela.SUPERNOVA) continue;
+            double d = e.position().distanceTo(mc.player.getEyePosition());
+            double alcance = e.explosao() * 3.0;
+            if (d > alcance) continue;
+            float a = Mth.clamp(1.0F - e.idade() / 45.0F, 0, 1) * (float) Math.min(1.0, 1.3 - d / alcance);
+            max = Math.max(max, a);
+        }
+        if (max <= 0.01F) return;
+        int alfa = (int) (Mth.clamp(max, 0, 1) * 255);
+        event.getGuiGraphics().fill(0, 0, event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(),
+                (alfa << 24) | 0xFFF8F0);
     }
 }

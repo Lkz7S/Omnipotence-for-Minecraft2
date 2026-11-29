@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.onipotencia.entity.BuracoNegro;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -15,12 +14,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * O buraco negro em 3D, no estilo do Gargântua (Interstellar):
- * - a esfera negra do horizonte de eventos (nada de luz sai dali);
- * - o disco de acreção em volta, com faixas girando (mais rápido perto do centro, como na física de verdade)
- *   e o lado que vem na sua direção mais brilhante (efeito Doppler);
- * - a imagem do disco de trás curvada por cima e por baixo do buraco (lente gravitacional) e o anel de fótons;
- * - um brilho fraco em volta.
+ * O buraco negro, no estilo do Gargântua (Interstellar):
+ * - nasce só com a sombra negra (o horizonte de eventos) e a lente dobrando o espaço em volta (Lente);
+ * - conforme engole matéria, ganha o disco de acreção: fino, com anéis concêntricos laranja/amarelos,
+ *   mais quente e brilhante perto do centro, girando mais rápido por dentro;
+ * - o anel de fótons fininho na borda da sombra;
+ * - o arco do disco de trás, por cima (grosso) e por baixo (fino); a lente de tela (Lente) curva e empurra tudo isso.
  */
 public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
     public BuracoNegroRenderer(EntityRendererProvider.Context contexto) {
@@ -41,44 +40,122 @@ public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
     @Override
     public void render(BuracoNegro e, float yaw, float pt, PoseStack ps, MultiBufferSource buf, int luz) {
         float r = e.raio();
+        float disco = e.disco();
         float tempo = (e.tickCount + pt) / 20.0F;
         Vec3 camera = this.entityRenderDispatcher.camera.getPosition();
         double ex = Mth.lerp(pt, e.xo, e.getX()), ey = Mth.lerp(pt, e.yo, e.getY()), ez = Mth.lerp(pt, e.zo, e.getZ());
-        // câmera em relação ao centro do buraco
         float cx = (float) (camera.x - ex), cy = (float) (camera.y - ey), cz = (float) (camera.z - ez);
-
-        // 1) Horizonte de eventos: preto total, escreve profundidade (esconde o disco atrás dele)
         Matrix4f m = ps.last().pose();
-        esfera(m, buf.getBuffer(RenderType.debugQuads()), r);
 
-        // 2) Disco de acreção (no plano do "equador", em 3D de verdade)
-        VertexConsumer brilho = buf.getBuffer(RenderType.lightning());
-        disco(m, brilho, r, tempo, cx, cy, cz);
+        // 1) Horizonte de eventos: preto total (esconde o que está atrás)
+        esfera(m, buf.getBuffer(TiposDesenho.SOLIDO), r);
 
-        // 3) Lente gravitacional + anel de fótons + brilho (sempre virados para você)
+        // 2) Sem a lente de verdade: um halo escuro em volta (a luz sendo engolida)
+        if (!Lente.ativa) {
+            ps.pushPose();
+            ps.mulPose(this.entityRenderDispatcher.cameraOrientation());
+            halo(ps.last().pose(), buf.getBuffer(TiposDesenho.ESCURO), r);
+            ps.popPose();
+        }
+
+        if (disco <= 0.001F) return; // ainda não engoliu nada: só a sombra
+
+        // 3) Disco de acreção (fino, em 3D, no plano do equador)
+        VertexConsumer brilho = buf.getBuffer(TiposDesenho.BRILHO);
+        float dentro = r * 1.55F;
+        float fora = dentro + (r * 8.0F - dentro) * (float) Math.sqrt(disco);
+        float[] alturas = {-0.035F * r, 0.0F, 0.035F * r};
+        float[] pesos = {0.35F, 0.65F, 0.35F};
+        for (int camada = 0; camada < 3; camada++) {
+            disco(m, brilho, r, dentro, fora, alturas[camada], pesos[camada] * (float) Math.sqrt(disco), tempo, cx, cy, cz);
+        }
+
+        // 4) Anel de fótons + (sem shader) a imagem do disco de trás curvada pela gravidade
         ps.pushPose();
         ps.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        Matrix4f b = ps.last().pose();
         float distCam = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
-        float deLado = distCam < 1.0E-3F ? 1.0F : 1.0F - Math.abs(cy / distCam); // 1 = vendo o disco de lado
-        lente(ps.last().pose(), buf.getBuffer(RenderType.lightning()), r, tempo, 0.35F + 0.65F * deLado);
+        float deLado = distCam < 1.0E-3F ? 1.0F : 1.0F - Math.abs(cy / distCam);
+        anelDeFotons(b, brilho, r, disco);
+        // o disco de trás curvado por cima e por baixo (a lente de tela ainda empurra e curva esses arcos)
+        arcos(b, brilho, r, dentro, fora, disco * (0.4F + 0.6F * deLado));
         ps.popPose();
-
-        super.render(e, yaw, pt, ps, buf, luz);
     }
 
     // =====================================================================
+    // Cores do disco: anéis concêntricos, quente por dentro
+    // =====================================================================
+
+    /** Temperatura do gás num raio (0..1), com as faixas (anéis) do disco. */
+    private static float temperatura(float r, float raio, float dentro, float fora) {
+        float t = Mth.clamp((raio - dentro) / Math.max(0.001F, fora - dentro), 0, 1);
+        float borda = Mth.clamp((raio - dentro) / (r * 0.18F), 0, 1); // a borda de dentro acende rápido
+        float base = (float) Math.pow(1.0F - t, 1.8) * borda;
+        float x = raio / r;
+        float faixas = 0.5F * Mth.sin(x * 9.3F + 1.7F) + 0.3F * Mth.sin(x * 23.1F + 0.4F) + 0.2F * Mth.sin(x * 41.7F + 2.2F);
+        return Mth.clamp(base * (0.62F + 0.38F * faixas), 0, 1);
+    }
+
+    /** Branco-amarelado (mais quente) -> amarelo -> laranja -> vermelho -> quase preto. */
+    private static int[] cor(float temp, float alfa) {
+        float[][] paleta = {
+                {0.0F, 70, 12, 0}, {0.15F, 170, 50, 5}, {0.35F, 245, 120, 25},
+                {0.6F, 255, 185, 80}, {0.85F, 255, 230, 170}, {1.0F, 255, 248, 225}};
+        int i = 0;
+        while (i < paleta.length - 2 && temp > paleta[i + 1][0]) i++;
+        float[] a = paleta[i], b = paleta[i + 1];
+        float f = Mth.clamp((temp - a[0]) / (b[0] - a[0]), 0, 1);
+        return new int[]{(int) Mth.lerp(f, a[1], b[1]), (int) Mth.lerp(f, a[2], b[2]), (int) Mth.lerp(f, a[3], b[3]),
+                (int) Mth.clamp(255 * alfa, 0, 255)};
+    }
+
+    private static void disco(Matrix4f m, VertexConsumer vc, float r, float dentro, float fora, float y, float peso,
+                              float tempo, float cx, float cy, float cz) {
+        int aneis = 44, fatias = 80;
+        for (int i = 0; i < aneis; i++) {
+            float a0 = (float) i / aneis, a1 = (float) (i + 1) / aneis;
+            float r0 = Mth.lerp(a0 * a0, dentro, fora), r1 = Mth.lerp(a1 * a1, dentro, fora);
+            float t0 = temperatura(r, r0, dentro, fora), t1 = temperatura(r, r1, dentro, fora);
+            if (t0 < 0.01F && t1 < 0.01F) continue;
+            for (int j = 0; j < fatias; j++) {
+                float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
+                v(m, vc, r0, f0, y, t0, peso, r, tempo, cx, cy, cz);
+                v(m, vc, r1, f0, y, t1, peso, r, tempo, cx, cy, cz);
+                v(m, vc, r1, f1, y, t1, peso, r, tempo, cx, cy, cz);
+                v(m, vc, r0, f1, y, t0, peso, r, tempo, cx, cy, cz);
+            }
+        }
+    }
+
+    private static void v(Matrix4f m, VertexConsumer vc, float raio, float fi, float y, float temp, float peso, float r,
+                          float tempo, float cx, float cy, float cz) {
+        float px = raio * Mth.cos(fi), pz = raio * Mth.sin(fi);
+        // turbulência girando (mais rápido por dentro, como num disco de verdade)
+        float omega = 1.4F * (float) Math.pow(raio / (r * 1.55F), -1.5);
+        float turb = 1.0F + 0.12F * Mth.sin(fi * 3.0F - tempo * omega + raio * 0.7F);
+        // o lado que vem na sua direção brilha um pouco mais
+        float dx = cx - px, dy = cy - y, dz = cz - pz;
+        float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        float doppler = dl < 1.0E-3F ? 1.0F : 1.0F + 0.3F * (-Mth.sin(fi) * dx + Mth.cos(fi) * dz) / dl;
+        float t = Mth.clamp(temp * turb * doppler, 0, 1);
+        int[] c = cor(t, t * 1.25F * peso);
+        vc.addVertex(m, px, y, pz).setColor(c[0], c[1], c[2], c[3]);
+    }
+
+    // =====================================================================
+    // Sombra, halo, anel de fótons e arcos
+    // =====================================================================
 
     private static void esfera(Matrix4f m, VertexConsumer vc, float r) {
-        int lat = 18, lon = 32;
-        float raio = r * 1.002F;
+        int lat = 20, lon = 36;
         for (int i = 0; i < lat; i++) {
             float t0 = (float) Math.PI * i / lat, t1 = (float) Math.PI * (i + 1) / lat;
             for (int j = 0; j < lon; j++) {
                 float p0 = (float) (2 * Math.PI) * j / lon, p1 = (float) (2 * Math.PI) * (j + 1) / lon;
-                ponto(m, vc, raio, t0, p0);
-                ponto(m, vc, raio, t1, p0);
-                ponto(m, vc, raio, t1, p1);
-                ponto(m, vc, raio, t0, p1);
+                ponto(m, vc, r, t0, p0);
+                ponto(m, vc, r, t1, p0);
+                ponto(m, vc, r, t1, p1);
+                ponto(m, vc, r, t0, p1);
             }
         }
     }
@@ -88,89 +165,55 @@ public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
         vc.addVertex(m, x, y, z).setColor(0, 0, 0, 255);
     }
 
-    /** Disco de acreção: do raio interno (1.6 R) ao externo (6 R), com faixas, giro kepleriano e Doppler. */
-    private static void disco(Matrix4f m, VertexConsumer vc, float r, float tempo, float cx, float cy, float cz) {
-        int aneis = 22, fatias = 96;
-        float dentro = r * 1.6F, fora = r * 6.0F;
-        for (int i = 0; i < aneis; i++) {
-            float a0 = (float) i / aneis, a1 = (float) (i + 1) / aneis;
-            float r0 = Mth.lerp(a0 * a0, dentro, fora), r1 = Mth.lerp(a1 * a1, dentro, fora);
-            for (int j = 0; j < fatias; j++) {
-                float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
-                int[] c00 = corDisco(r, r0, f0, a0, tempo, cx, cy, cz);
-                int[] c10 = corDisco(r, r1, f0, a1, tempo, cx, cy, cz);
-                int[] c11 = corDisco(r, r1, f1, a1, tempo, cx, cy, cz);
-                int[] c01 = corDisco(r, r0, f1, a0, tempo, cx, cy, cz);
-                // as duas faces (dá para ver de cima e de baixo)
-                v(m, vc, r0, f0, c00); v(m, vc, r1, f0, c10); v(m, vc, r1, f1, c11); v(m, vc, r0, f1, c01);
-                v(m, vc, r0, f1, c01); v(m, vc, r1, f1, c11); v(m, vc, r1, f0, c10); v(m, vc, r0, f0, c00);
-            }
+    private static void halo(Matrix4f m, VertexConsumer vc, float r) {
+        int fatias = 64;
+        for (int j = 0; j < fatias; j++) {
+            float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
+            anel(m, vc, r, r * 1.6F, f0, f1, new int[]{0, 0, 0, 200}, new int[]{0, 0, 0, 120});
+            anel(m, vc, r * 1.6F, r * 4.0F, f0, f1, new int[]{0, 0, 0, 120}, new int[]{0, 0, 0, 0});
         }
     }
 
-    private static void v(Matrix4f m, VertexConsumer vc, float raio, float fi, int[] c) {
-        vc.addVertex(m, raio * Mth.cos(fi), 0, raio * Mth.sin(fi)).setColor(c[0], c[1], c[2], c[3]);
-    }
-
-    private static int[] corDisco(float r, float raio, float fi, float fracao, float tempo, float cx, float cy, float cz) {
-        // giro kepleriano: perto do centro gira muito mais rápido
-        float omega = 1.6F * (float) Math.pow(raio / (r * 1.6F), -1.5);
-        float fase = fi - tempo * omega;
-        float faixas = 0.72F + 0.18F * Mth.sin(fase * 7.0F + raio * 0.9F) + 0.10F * Mth.sin(fase * 17.0F - raio * 2.3F);
-        // Doppler: o lado do disco que gira na sua direção brilha mais
-        float px = raio * Mth.cos(fi), pz = raio * Mth.sin(fi);
-        float vx = -Mth.sin(fi), vz = Mth.cos(fi);
-        float dx = cx - px, dy = cy, dz = cz - pz;
-        float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        float doppler = dl < 1.0E-3F ? 1.0F : 1.0F + 0.55F * (vx * dx + vz * dz) / dl;
-        float calor = (float) Math.pow(1.0F - fracao, 1.4);
-        float brilho = Mth.clamp(calor * faixas * doppler, 0.0F, 1.6F);
-        // branco-amarelado por dentro -> laranja -> vermelho escuro por fora
-        int vr = (int) Mth.clamp(255 * Math.min(1.0F, 0.55F + brilho), 0, 255);
-        int vg = (int) Mth.clamp(255 * (0.18F + 0.75F * calor * calor) * Math.min(1.2F, brilho + 0.2F), 0, 255);
-        int vb = (int) Mth.clamp(255 * 0.55F * calor * calor * calor * brilho, 0, 255);
-        int alfa = (int) Mth.clamp(255 * brilho * (fracao > 0.85F ? (1.0F - fracao) / 0.15F : 1.0F), 0, 255);
-        return new int[]{vr, vg, vb, alfa};
-    }
-
-    /** A parte de trás do disco, curvada pela gravidade: um arco grosso por cima e um fino por baixo, + anel de fótons. */
-    private static void lente(Matrix4f m, VertexConsumer vc, float r, float tempo, float forca) {
+    private static void anelDeFotons(Matrix4f m, VertexConsumer vc, float r, float disco) {
         int fatias = 96;
+        int a = (int) (235 * Math.sqrt(disco));
         for (int j = 0; j < fatias; j++) {
             float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
-            // anel de fótons: fininho, quase branco, logo na borda da sombra
-            anel(m, vc, r * 1.0F, r * 1.06F, f0, f1, new int[]{255, 235, 190, (int) (230 * forca)}, new int[]{255, 200, 120, 0});
-            // imagem do disco de trás: mais grossa em cima (seno > 0), fina embaixo
-            float g0 = espessura(f0), g1 = espessura(f1);
-            float pulso = 0.9F + 0.1F * Mth.sin(tempo * 2.0F + f0 * 5.0F);
-            int a = (int) (200 * forca * pulso);
-            anelVariavel(m, vc, r * 1.06F, f0, f1, r * g0, r * g1, new int[]{255, 200, 110, a}, new int[]{200, 70, 10, 0});
+            anel(m, vc, r * 0.99F, r * 1.025F, f0, f1, new int[]{255, 225, 170, 0}, new int[]{255, 240, 200, a});
+            anel(m, vc, r * 1.025F, r * 1.07F, f0, f1, new int[]{255, 240, 200, a}, new int[]{255, 160, 60, 0});
         }
-        // brilho em volta (bem fraco)
+    }
+
+    /** O disco de trás visto por cima (arco grosso) e por baixo (arco fino), com os mesmos anéis do disco. */
+    private static void arcos(Matrix4f m, VertexConsumer vc, float r, float dentro, float fora, float forca) {
+        int fatias = 96, camadas = 14;
+        float base = r * 1.07F;
         for (int j = 0; j < fatias; j++) {
             float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
-            anel(m, vc, r * 1.05F, r * 3.2F, f0, f1, new int[]{255, 120, 40, (int) (45 * forca)}, new int[]{120, 30, 0, 0});
+            float g0 = espessura(f0) * r, g1 = espessura(f1) * r;
+            for (int k = 0; k < camadas; k++) {
+                float q0 = (float) k / camadas, q1 = (float) (k + 1) / camadas;
+                float t0 = temperatura(r, Mth.lerp(q0, dentro, dentro + (fora - dentro) * 0.55F), dentro, fora);
+                float t1 = temperatura(r, Mth.lerp(q1, dentro, dentro + (fora - dentro) * 0.55F), dentro, fora);
+                int[] c0 = cor(t0, t0 * 1.6F * forca), c1 = cor(t1, t1 * 1.6F * forca);
+                float a0 = base + g0 * q0, a1 = base + g0 * q1, b0 = base + g1 * q0, b1 = base + g1 * q1;
+                vc.addVertex(m, a0 * Mth.cos(f0), a0 * Mth.sin(f0), 0).setColor(c0[0], c0[1], c0[2], c0[3]);
+                vc.addVertex(m, a1 * Mth.cos(f0), a1 * Mth.sin(f0), 0).setColor(c1[0], c1[1], c1[2], c1[3]);
+                vc.addVertex(m, b1 * Mth.cos(f1), b1 * Mth.sin(f1), 0).setColor(c1[0], c1[1], c1[2], c1[3]);
+                vc.addVertex(m, b0 * Mth.cos(f1), b0 * Mth.sin(f1), 0).setColor(c0[0], c0[1], c0[2], c0[3]);
+            }
         }
     }
 
     private static float espessura(float fi) {
         float s = Mth.sin(fi);
-        return s >= 0 ? 0.12F + 0.95F * (float) Math.pow(s, 0.7) : 0.06F + 0.28F * (float) Math.pow(-s, 0.7);
+        return s >= 0 ? 0.05F + 0.85F * (float) Math.pow(s, 0.65) : 0.03F + 0.28F * (float) Math.pow(-s, 0.65);
     }
 
     private static void anel(Matrix4f m, VertexConsumer vc, float r0, float r1, float f0, float f1, int[] dentro, int[] fora) {
-        anelVariavel(m, vc, r0, f0, f1, r1 - r0, r1 - r0, dentro, fora);
-    }
-
-    /** Um pedaço de anel virado para a câmera (as duas faces, porque esse tipo de desenho esconde a face de trás). */
-    private static void anelVariavel(Matrix4f m, VertexConsumer vc, float r0, float f0, float f1, float g0, float g1,
-                                     int[] dentro, int[] fora) {
-        float e0 = r0 + g0, e1 = r0 + g1;
-        float[][] p = {
-                {r0 * Mth.cos(f0), r0 * Mth.sin(f0)}, {e0 * Mth.cos(f0), e0 * Mth.sin(f0)},
-                {e1 * Mth.cos(f1), e1 * Mth.sin(f1)}, {r0 * Mth.cos(f1), r0 * Mth.sin(f1)}};
-        int[][] c = {dentro, fora, fora, dentro};
-        for (int k = 0; k < 4; k++) vc.addVertex(m, p[k][0], p[k][1], 0).setColor(c[k][0], c[k][1], c[k][2], c[k][3]);
-        for (int k = 3; k >= 0; k--) vc.addVertex(m, p[k][0], p[k][1], 0).setColor(c[k][0], c[k][1], c[k][2], c[k][3]);
+        vc.addVertex(m, r0 * Mth.cos(f0), r0 * Mth.sin(f0), 0).setColor(dentro[0], dentro[1], dentro[2], dentro[3]);
+        vc.addVertex(m, r1 * Mth.cos(f0), r1 * Mth.sin(f0), 0).setColor(fora[0], fora[1], fora[2], fora[3]);
+        vc.addVertex(m, r1 * Mth.cos(f1), r1 * Mth.sin(f1), 0).setColor(fora[0], fora[1], fora[2], fora[3]);
+        vc.addVertex(m, r0 * Mth.cos(f1), r0 * Mth.sin(f1), 0).setColor(dentro[0], dentro[1], dentro[2], dentro[3]);
     }
 }

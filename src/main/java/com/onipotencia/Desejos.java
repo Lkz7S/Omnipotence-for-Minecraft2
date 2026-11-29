@@ -656,7 +656,11 @@ public final class Desejos {
         t(auraRaios, PT, null, "aura raio", "aura eletrica", "raio corpo", "raio saindo corpo", "poder passivo raio", "corpo eletrico");
         t(auraRaios, EN, null, "lightning aura", "electric aura", "lightning body", "passive lightning");
         t(auraRaios, ES, null, "aura rayo", "aura electrica", "rayo cuerpo", "cuerpo electrico");
-        Intencao velocidade = def("velocidade", true, (p, d) -> efeito(p, MobEffects.MOVEMENT_SPEED, 4, d.ligar()));
+        Intencao velocidade = def("velocidade", true, (p, d) -> {
+            // "velocidade 1000", "mach 10", "velocidade da luz", "supersônico"... = velocidade de verdade; senão o efeito
+            if (Velocidades.ehPedido(d)) Velocidades.comando(p, d);
+            else efeito(p, MobEffects.MOVEMENT_SPEED, 4, d.ligar());
+        });
         t(velocidade, PT, null, "super velocidade", "velocidade", "rapido", "correr", "correr rapido", "flash", "super rapido");
         t(velocidade, EN, null, "super speed", "speed", "fast", "run fast", "speedy", "run faster");
         t(velocidade, ES, null, "super velocidad", "velocidad", "rapido", "correr rapido", "correr");
@@ -983,9 +987,9 @@ public final class Desejos {
         t(acelerar, EN, null, "speed up game", "fast forward", "speed up time", "faster game", "accelerate");
         t(acelerar, ES, null, "acelerar juego", "acelerar tiempo", "juego rapido", "acelerar");
         Intencao tickNormal = def("tick_normal", false, (p, d) -> comando(p, "tick rate 20"));
-        t(tickNormal, PT, null, "velocidade normal", "jogo normal", "tick normal", "velocidade jogo normal");
+        t(tickNormal, PT, null, "jogo normal", "tick normal", "velocidade jogo normal");
         t(tickNormal, EN, null, "normal speed", "normal game speed", "normal tick");
-        t(tickNormal, ES, null, "velocidad normal", "juego normal");
+        t(tickNormal, ES, null, "juego normal");
 
         // ---------------- Viagem (antes do teletransporte) ----------------
         Intencao nether = def("nether", false, (p, d) -> irNether(p));
@@ -1106,6 +1110,22 @@ public final class Desejos {
         prioridade(def("meteoro", true, Meteoros::comando),
                 "meteoro", "meteoros", "meteorito", "meteoritos", "asteroide", "asteroides", "meteor", "meteors",
                 "meteorite", "meteorites", "asteroid", "asteroids", "cometa", "cometas", "comet", "comets");
+        prioridade(def("telecinese", true, Telecinese::comando),
+                "telecinese", "telecinesia", "telequinese", "telequinesia", "telekinesis", "telekinetic", "telequinesis",
+                "telekinesia", "psicocinese", "psychokinesis", "psicoquinesis");
+        prioridade(def("supernova", true, Supernovas::comando),
+                "supernova", "supernovas", "hipernova", "hypernova", "estrela gigante", "estrela enorme", "crie uma estrela",
+                "criar uma estrela", "cria uma estrela", "faca uma estrela", "explodir a estrela", "exploda a estrela",
+                "explode a estrela", "apagar a estrela", "apague a estrela", "create a star", "giant star", "make a star",
+                "explode the star", "erase the star", "crea una estrella", "estrella gigante", "explota la estrella");
+        prioridade(def("velocidades", true, Velocidades::comando),
+                "mach", "ftl", "supersonico", "supersonica", "supersonic", "hipersonico", "hipersonica", "hypersonic",
+                "subsonico", "subsonica", "subsonic", "transonico", "transonica", "transonic", "relativistico",
+                "relativistica", "relativistic", "subrelativistico", "imensuravel", "immeasurable", "inmensurable",
+                "velocidade da luz", "speed of light", "velocidad de la luz", "mais rapido que a luz", "faster than light",
+                "mas rapido que la luz", "velocidade infinita", "infinite speed", "velocidad infinita", "velocidade normal",
+                "normal speed", "velocidad normal", "sobre humano", "pico humano", "peak human", "superhuman",
+                "lightspeed", "light speed");
         prioridade(def("controle", true, (p, d) -> Controle.comando(p, d)),
                 "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
         prioridade(def("portal", true, Desejos::portal),
@@ -1592,9 +1612,9 @@ public final class Desejos {
             Apocalipse.pedirPlaneta(p);
             return;
         }
-        if (d.tem(" o mundo ", " the world ", " el mundo ", " mundo inteiro", " whole world", " entire world", " universo",
-                " universe", " este mundo", " esse mundo", " this world", " meu mundo", " my world", " mi mundo", " mundo todo")
-                && !d.tem(" todo o mundo", " todo mundo", " todo el mundo", " everyone")) {
+        // qualquer "mundo"/"world" solto ("apagar mundo", "apague o mundo", "erase world") é o mundo inteiro
+        if (d.tem(" mundo ", " mundos ", " world ", " worlds ", " universo", " universe", " mundo inteiro", " mundo todo")
+                && !d.tem(" todo o mundo", " todo mundo", " todo el mundo", " everyone", " everybody")) {
             Apocalipse.pedirMundo(p);
             return;
         }
@@ -2299,7 +2319,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));

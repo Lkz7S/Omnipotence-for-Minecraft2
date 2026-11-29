@@ -325,6 +325,7 @@ public final class OnipotenciaEvents {
     public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             Golpe.aplicar(sp);
+            Velocidades.aplicar(sp);
             Corpos.aplicarPoder(sp);
             Poderes.sincronizarCliente(sp);
             Poderes.sincronizarHitboxPropria(sp);
@@ -352,6 +353,7 @@ public final class OnipotenciaEvents {
         }
         if (event.getEntity() instanceof ServerPlayer sp) {
             Golpe.aplicar(sp);
+            Velocidades.aplicar(sp);
             Corpos.aplicarPoder(sp);
             Poderes.sincronizarHitboxPropria(sp);
         }

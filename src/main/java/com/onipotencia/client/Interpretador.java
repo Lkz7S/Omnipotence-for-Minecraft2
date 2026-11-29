@@ -316,8 +316,13 @@ public final class Interpretador {
     }
 
     /** "apagar os zumbis" = espécie inteira; "apagar esse zumbi" = só aquele; "apagar pedra" = blocos de pedra perto. */
+    /** "apagar mundo", "apague o planeta": isso é com o servidor (pede confirmação), nunca um bloco parecido. */
+    private static final Set<String> MUNDO = conjunto("mundo", "mundos", "planeta", "planetas", "world", "worlds", "planet",
+            "planets", "universo", "universe", "overworld");
+
     private static Resultado apagar(String resto, Idioma id) {
         if (temPalavra(resto, DEMONSTRATIVOS)) return null; // o servidor apaga o que você está olhando
+        if (temPalavra(resto, MUNDO)) return null;
         Achado mob = achar(resto, MOB, id);
         if (mob != null && mob.pontos >= 60) {
             if (temPalavra(resto, PERTO)) { // "apague os slimes ao meu redor": só os de perto
@@ -327,7 +332,8 @@ public final class Interpretador {
             return bruto(40, (especie ? "#apagar_especie " : "#apagar_um ") + mob.id);
         }
         Achado bloco = achar(resto, BLOCO, id);
-        if (bloco != null && bloco.pontos >= 60) {
+        // apagar blocos é perigoso: só com o nome bem certo
+        if (bloco != null && bloco.pontos >= 80) {
             return bruto(40, "#apagar_bloco " + bloco.id + (bloco.quantidade > 0 ? " " + bloco.quantidade : ""));
         }
         return null;

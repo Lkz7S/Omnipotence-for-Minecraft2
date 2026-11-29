@@ -45,6 +45,8 @@ public final class Aniquilacao {
     public static final ResourceKey<DamageType> BURACO_NEGRO = chave("buraco_negro");
     /** A singularidade: dano infinito (conta como nível ∞). */
     public static final ResourceKey<DamageType> SINGULARIDADE = chave("singularidade");
+    /** A onda de uma supernova. */
+    public static final ResourceKey<DamageType> SUPERNOVA = chave("supernova");
 
     private static ResourceKey<DamageType> chave(String nome) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, nome));
@@ -57,6 +59,14 @@ public final class Aniquilacao {
         if (f.is(TRANSFINITO)) return Numeros.TRANSFINITO;
         if (f.is(INFINITO) || f.is(SINGULARIDADE)) return Numeros.INFINITO;
         return 0;
+    }
+
+    /** Fonte de dano de um tipo do mod, com quem causou (pode ser null). */
+    public static DamageSource fonte(net.minecraft.world.level.Level nivel, ResourceKey<DamageType> k, Entity direta, Entity causador) {
+        Registry<DamageType> reg = nivel.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
+        Holder<DamageType> tipo = reg.getHolder(k).<Holder<DamageType>>map(h -> h)
+                .orElseGet(() -> reg.getHolderOrThrow(DamageTypes.EXPLOSION));
+        return new DamageSource(tipo, direta, causador);
     }
 
     /** Fonte de dano sem atacante (buraco negro, singularidade...). */

@@ -13,6 +13,7 @@ import com.onipotencia.Poderes;
 import com.onipotencia.network.DesejoPayload;
 import com.onipotencia.network.AtacarPayload;
 import com.onipotencia.network.GolpePayload;
+import com.onipotencia.network.TelecinesePayload;
 import com.onipotencia.ModBlocks;
 import com.onipotencia.ModEntities;
 import com.onipotencia.block.PortalBlock;
@@ -70,6 +71,7 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoDesenharHud);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoMostrarDescricao);
         NeoForge.EVENT_BUS.register(EfeitosEspaco.class);
+        NeoForge.EVENT_BUS.register(Lente.class);
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
@@ -83,6 +85,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.BURACO_NEGRO.get(), BuracoNegroRenderer::new);
         event.registerEntityRenderer(ModEntities.METEORO.get(), MeteoroRenderer::new);
         event.registerEntityRenderer(ModEntities.TSUNAMI.get(), TsunamiRenderer::new);
+        event.registerEntityRenderer(ModEntities.ESTRELA.get(), EstrelaRenderer::new);
     }
 
     /** O portal é tingido com a cor escolhida (a textura é cinza). */
@@ -113,6 +116,13 @@ public final class ClientSetup {
     private static void aoAtacar(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
         Minecraft mc = Minecraft.getInstance();
+        // Telecinese: o clique pega / arremessa (agachado: solta devagar) em vez de bater
+        if (ClientHooks.telecinese && mc.player != null && mc.screen == null) {
+            PacketDistributor.sendToServer(new TelecinesePayload(mc.player.isShiftKeyDown()));
+            event.setSwingHand(true);
+            event.setCanceled(true);
+            return;
+        }
         // Destruição ligada: cada clique abre uma cratera onde você mira (o servidor faz o resto)
         if (ClientHooks.destruicao > 0 && mc.player != null && mc.screen == null) {
             PacketDistributor.sendToServer(GolpePayload.INSTANCE);

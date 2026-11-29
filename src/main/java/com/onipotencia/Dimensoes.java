@@ -536,7 +536,7 @@ public final class Dimensoes {
     private static void enfileirarCarregados(MinecraftServer server, ResourceKey<Level> dim) {
         ServerLevel level = nivel(server, dim);
         if (level == null) return;
-        int raio = Math.min(16, server.getPlayerList().getViewDistance() + 1);
+        int raio = Math.min(34, Math.max(server.getPlayerList().getViewDistance(), server.getPlayerList().getSimulationDistance()) + 2);
         for (ServerPlayer p : level.players()) {
             ChunkPos centro = p.chunkPosition();
             for (int dx = -raio; dx <= raio; dx++) {
@@ -557,6 +557,11 @@ public final class Dimensoes {
 
     @SubscribeEvent
     public static void aoTick(ServerTickEvent.Post event) {
+        // planeta apagado: de tempos em tempos passa de novo em tudo o que está carregado perto dos jogadores
+        // (pega os pedaços que sobravam flutuando: areia que caiu, água que escorreu, chunks que já estavam carregados)
+        if (!VAZIAS.isEmpty() && event.getServer().getTickCount() % 200 == 0 && FILA.size() < 2000) {
+            for (ResourceKey<Level> dim : VAZIAS) enfileirarCarregados(event.getServer(), dim);
+        }
         int orcamento = 24576; // blocos examinados por tick
         while (orcamento > 0) {
             Tarefa t = FILA.poll();

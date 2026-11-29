@@ -309,6 +309,11 @@ public final class Meteoros {
 
     private static final List<Incendio> INCENDIOS = new ArrayList<>();
 
+    /** Fogo se espalhando em anel a partir de um ponto (usado também pela supernova). */
+    public static void incendiar(ServerLevel nivel, double x, double z, double inicio, double area) {
+        INCENDIOS.add(new Incendio(nivel.dimension(), x, z, inicio, Math.min(area, AREA_MAXIMA)));
+    }
+
     private static void tickIncendios(MinecraftServer server) {
         for (Incendio in : new ArrayList<>(INCENDIOS)) {
             ServerLevel nivel = server.getLevel(in.dim);

@@ -2,6 +2,7 @@ package com.onipotencia.entity;
 
 import com.onipotencia.Aniquilacao;
 import com.onipotencia.ModAttachments;
+import com.onipotencia.Velocidades;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -42,6 +43,9 @@ public class BuracoNegro extends Entity {
             SynchedEntityData.defineId(BuracoNegro.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> ALCANCE =
             SynchedEntityData.defineId(BuracoNegro.class, EntityDataSerializers.FLOAT);
+    /** Matéria engolida: o disco de acreção nasce e cresce com ela. */
+    private static final EntityDataAccessor<Float> MASSA =
+            SynchedEntityData.defineId(BuracoNegro.class, EntityDataSerializers.FLOAT);
 
     public static final float DANO_HORIZONTE = 66576776.0F;
     public static final float RAIO_MAXIMO = 100.0F;
@@ -61,6 +65,22 @@ public class BuracoNegro extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder construtor) {
         construtor.define(RAIO, 6.0F);
         construtor.define(ALCANCE, 48.0F);
+        construtor.define(MASSA, 0.0F);
+    }
+
+    public float massa() {
+        return this.entityData.get(MASSA);
+    }
+
+    /** 0 = sem disco (acabou de nascer), 1 = disco completo. */
+    public float disco() {
+        return Math.min(1.0F, massa() / (250.0F * Math.max(1.0F, raio())));
+    }
+
+    private float massaPendente = 0;
+
+    private void engoliu(float quanto) {
+        massaPendente += quanto;
     }
 
     public float raio() {
@@ -106,6 +126,10 @@ public class BuracoNegro extends Entity {
         puxar(nivel);
         engolirBlocos(nivel);
         arrancarBlocos(nivel);
+        if (massaPendente > 0) {
+            this.entityData.set(MASSA, Math.min(1.0E9F, massa() + massaPendente));
+            massaPendente = 0;
+        }
         if (this.tickCount % 300 == 0 && this.casca > raio()) {
             this.casca = 0; // passa de novo (água, blocos colocados depois...)
             this.cursor = 0;
@@ -116,12 +140,16 @@ public class BuracoNegro extends Entity {
         }
     }
 
+    /** Nada escapa: nem você (só quem é rápido o bastante, ou invencível para não morrer lá dentro). */
     private boolean afeta(Entity e) {
-        if (e == this || e instanceof BuracoNegro || e.isSpectator() || e.isRemoved()) return false;
-        // deuses não se ferem entre si (e o seu próprio buraco negro não te engole)
-        return !(e instanceof Player p && p.hasData(ModAttachments.ESTADO.get()) && ModAttachments.get(p).onipotente());
+        return e != this && !(e instanceof BuracoNegro) && !e.isSpectator() && !e.isRemoved();
     }
 
+    /**
+     * Ninguém foge: dentro do alcance a gravidade arrasta para dentro mais rápido do que se consegue voar
+     * (mesmo voando no criativo correndo). Só escapa quem tem velocidade maior que a de escape daquele ponto
+     * (c · √(raio/distância)); dentro do horizonte só mais rápido que a luz, e da singularidade só o imensurável.
+     */
     private void puxar(ServerLevel nivel) {
         double r = raio(), alcance = alcance(), rs = singularidade();
         Vec3 c = position();
@@ -134,38 +162,58 @@ public class BuracoNegro extends Entity {
             if (d > alcance) continue;
             dv = d < 1.0E-3 ? new Vec3(0, -1, 0) : dv.scale(1.0 / d);
 
+            boolean escapa = false;
+            if (e instanceof Player pl) {
+                double v = Velocidades.real(pl);
+                int n = Velocidades.nivel(pl);
+                if (d <= rs) escapa = n >= Velocidades.IMENSURAVEL;
+                else if (d <= r) escapa = v > Velocidades.C;
+                else escapa = v >= Velocidades.C * Math.sqrt(r / d);
+            }
+
             if (d <= rs + e.getBbWidth() * 0.5) {
                 // a singularidade: dano infinito constante
                 if (e instanceof LivingEntity vivo) {
                     if (singular == null) singular = Aniquilacao.fonteSemAtacante(nivel, Aniquilacao.SINGULARIDADE);
                     vivo.invulnerableTime = 0;
                     vivo.hurt(singular, Float.MAX_VALUE);
+                    engoliu(2);
                 } else {
                     e.discard();
+                    engoliu(1);
                     continue;
                 }
             } else if (d <= r) {
-                // horizonte de eventos: nada sai
+                // horizonte de eventos: nada sai (nem a luz)
                 if (e instanceof LivingEntity vivo) {
                     if (horizonte == null) horizonte = Aniquilacao.fonteSemAtacante(nivel, Aniquilacao.BURACO_NEGRO);
                     vivo.invulnerableTime = 0;
                     vivo.hurt(horizonte, DANO_HORIZONTE);
+                    engoliu(1);
                 } else {
                     e.discard();
+                    engoliu(1);
                     continue;
                 }
             }
 
-            // gravidade (cai com o quadrado da distância) + o giro do disco
-            double a = Math.min(2.5, 0.12 * r * r / Math.max(d * d, 0.25));
-            Vec3 giro = new Vec3(-dv.z, 0, dv.x).scale(a * 0.35);
+            // gravidade (cresce perto do centro) + o giro do disco
+            double a = Math.min(3.0, 0.15 * r * r / Math.max(d * d, 0.25));
+            Vec3 giro = new Vec3(-dv.z, 0, dv.x).scale(a * 0.3);
             Vec3 v = e.getDeltaMovement().add(dv.scale(a)).add(giro);
-            if (d <= r) v = dv.scale(Math.max(v.length(), 0.6)); // dentro do horizonte só existe "para o centro"
-            double max = 6.0;
+            if (!escapa) {
+                // velocidade mínima para dentro: 1.25 bloco/tick na borda (mais que voar correndo no criativo), até 7 perto
+                double k = Math.max(0, Math.min(1, (alcance - d) / Math.max(1, alcance - r)));
+                double minimo = d <= r ? 7.0 : 1.25 + 5.75 * k * k * k;
+                double radial = v.dot(dv);
+                if (radial < minimo) v = v.add(dv.scale(minimo - radial));
+            }
+            double max = 9.0;
             if (v.lengthSqr() > max * max) v = v.normalize().scale(max);
             e.setDeltaMovement(v);
             e.hurtMarked = true;
             e.resetFallDistance();
+            if (e instanceof FallingBlockEntity bloco) bloco.time = 1; // não vira item no caminho
         }
     }
 
@@ -209,44 +257,62 @@ public class BuracoNegro extends Entity {
         if (s.isAir()) return;
         if (s.getDestroySpeed(nivel, pos) < 0 && !s.is(Blocks.BEDROCK)) return; // portais do End, blocos de comando...
         nivel.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+        engoliu(1);
         if (this.random.nextInt(40) == 0) {
             nivel.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 3, 0.3, 0.3, 0.3, 0.05);
         }
     }
 
-    /** A maré gravitacional arranca blocos perto do buraco e eles caem para dentro dele. */
+    /**
+     * A maré gravitacional arranca os blocos em volta e eles voam para dentro: muitos por tick, de todo o alcance
+     * (mais perto, mais arranca). Perto do horizonte o bloco some direto; quando já tem bloco demais voando,
+     * os de perto são engolidos na hora (para não travar o jogo).
+     */
     private void arrancarBlocos(ServerLevel nivel) {
-        double r = raio();
-        double limite = Math.max(r + 2, alcance() * 0.45);
-        int tentativas = (int) Math.min(20, 2 + r / 3);
+        double r = raio(), alcance = alcance();
+        int tentativas = (int) Math.min(220, 16 + r * 8);
         RandomSource rnd = this.random;
         Vec3 c = position();
+        int voando = nivel.getEntitiesOfClass(FallingBlockEntity.class, new AABB(c, c).inflate(alcance)).size();
+        int arrancados = 0;
         for (int i = 0; i < tentativas; i++) {
             Vec3 dir = new Vec3(rnd.nextGaussian(), rnd.nextGaussian(), rnd.nextGaussian());
             if (dir.lengthSqr() < 1.0E-6) continue;
-            double dist = r + rnd.nextDouble() * (limite - r);
+            double u = rnd.nextDouble();
+            double dist = r + (alcance - r) * u * u; // mais tentativas perto do buraco
             BlockPos pos = BlockPos.containing(c.add(dir.normalize().scale(dist)));
             if (pos.getY() < nivel.getMinBuildHeight() || pos.getY() >= nivel.getMaxBuildHeight() || !nivel.hasChunkAt(pos)) continue;
             BlockState s = nivel.getBlockState(pos);
             if (s.isAir() || s.getDestroySpeed(nivel, pos) < 0) continue;
-            if (rnd.nextDouble() > Math.pow(r / dist, 1.2)) continue;
-            if (!s.getFluidState().isEmpty()) {
-                nivel.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            double chance = Math.min(1.0, 1.6 * Math.pow(r / dist, 0.6));
+            if (rnd.nextDouble() > chance) continue;
+            if (!s.getFluidState().isEmpty() || s.getRenderShape() != RenderShape.MODEL || dist < r * 1.6 || voando >= 450) {
+                // perto demais (ou blocos demais no ar): é engolido direto
+                if (dist < r * 2.5 || !s.getFluidState().isEmpty()) {
+                    nivel.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    engoliu(1);
+                    if (rnd.nextInt(6) == 0) {
+                        nivel.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                                2, 0.3, 0.3, 0.3, 0.05);
+                    }
+                }
                 continue;
             }
-            if (s.getRenderShape() != RenderShape.MODEL) continue;
+            if (arrancados >= 40) continue;
             FallingBlockEntity bloco = FallingBlockEntity.fall(nivel, pos, s);
             bloco.setNoGravity(true);
             bloco.dropItem = false;
             Vec3 para = c.subtract(bloco.position()).normalize();
-            bloco.setDeltaMovement(para.scale(0.2).add(-para.z * 0.15, 0.05, para.x * 0.15));
+            bloco.setDeltaMovement(para.scale(0.4).add(-para.z * 0.25, 0.1, para.x * 0.25));
+            arrancados++;
+            voando++;
         }
     }
 
     /** Faíscas girando no disco (só no cliente). */
     private void particulasDoDisco() {
         float r = raio();
-        int n = (int) Math.min(12, 2 + r / 2);
+        int n = (int) (Math.min(12, 2 + r / 2) * disco());
         for (int i = 0; i < n; i++) {
             double ang = this.random.nextDouble() * Math.PI * 2;
             double dist = r * (1.6 + this.random.nextDouble() * 3.0);
@@ -266,12 +332,14 @@ public class BuracoNegro extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         definir(tag.contains("Raio") ? tag.getFloat("Raio") : 6.0F, tag.contains("Alcance") ? tag.getFloat("Alcance") : 48.0F);
         if (tag.hasUUID("Dono")) dono = tag.getUUID("Dono");
+        if (tag.contains("Massa")) this.entityData.set(MASSA, tag.getFloat("Massa"));
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putFloat("Raio", raio());
         tag.putFloat("Alcance", alcance());
+        tag.putFloat("Massa", massa());
         if (dono != null) tag.putUUID("Dono", dono);
     }
 

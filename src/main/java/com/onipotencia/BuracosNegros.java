@@ -66,20 +66,19 @@ public final class BuracosNegros {
         if (b == null) return;
         b.definir(r, a);
         b.setDono(p.getUUID());
-        Vec3 pos = posicao(p, b.raio());
+        Vec3 pos = posicao(p, b.raio(), b.alcance());
         b.moveTo(pos.x, pos.y, pos.z, 0, 0);
         nivel.addFreshEntity(b);
         nivel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.AMBIENT, 6.0F, 0.4F);
         Desejos.ok(p, "buraco_criado", Desejos.formatar(b.raio()), Desejos.formatar(b.alcance()));
     }
 
-    /** Na frente de quem pediu, longe o bastante para não nascer em cima dele. */
-    private static Vec3 posicao(ServerPlayer p, double raio) {
-        double longe = Math.max(16, raio * 3 + 8);
-        HitResult hit = p.pick(longe, 0.0F, false);
+    /** Na frente de quem pediu, de preferência fora do alcance da gravidade (senão ele já te puxa na hora). */
+    private static Vec3 posicao(ServerPlayer p, double raio, double alcance) {
+        double longe = Math.max(Math.max(16, raio * 3 + 8), Math.min(alcance + 12, 120));
         Vec3 olho = p.getEyePosition();
         Vec3 dir = p.getViewVector(1.0F);
-        Vec3 ponto = hit.getType() == HitResult.Type.MISS ? olho.add(dir.scale(longe)) : hit.getLocation();
+        Vec3 ponto = olho.add(dir.scale(longe));
         // fica acima do chão o suficiente para o disco aparecer
         return ponto.add(0, Math.max(2, raio * 1.2), 0);
     }
