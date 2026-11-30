@@ -20,6 +20,15 @@ public final class FormaAzathoth {
     /** Quanto dura uma volta inteira pelas formas (segundos). */
     public static final double CICLO = 150.0;
 
+    /** O despertar: quantos tiques os olhos levam para abrir, e quanto dura a onda que atravessa o mundo. */
+    public static final int ABRIR = 80, ONDA = 100;
+
+    /** Até onde a onda do despertar já chegou (blocos, a partir do centro), tantos tiques depois de sair. */
+    public static double frente(double raio, double tiques) {
+        if (tiques <= 0) return raio;
+        return raio + 30.0 * tiques + 4.0 * tiques * tiques;
+    }
+
     // ---------------- Ruído de Perlin (3D) ----------------
 
     private static final int[] P = new int[512];

@@ -52,6 +52,8 @@ import java.util.Map;
  * - Sem perceber, ele devora: o terreno dentro da massa vai sumindo (de cima para baixo, como se afundasse nele),
  *   as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir.
  * - O Onipotente nunca é devorado nem enlouquece (nem os corpos/clones dele).
+ * - O que ele devora deixa de existir de verdade (o Fim: atravessa a imortalidade e a Transcendência).
+ * - O Onipotente pode controlá-lo, devorar ao acaso e acordá-lo (AzathothControle).
  */
 public final class Azathoth {
     private Azathoth() {}
@@ -65,6 +67,12 @@ public final class Azathoth {
         public long nascimento;
         /** Para onde a boca aponta (forma B): para quem o invocou, no momento em que foi invocado. */
         public double ax = 0, ay = -0.3, az = 0.95;
+        /** O tique em que ele começou a acordar (-1 = dormindo). Não é salvo: se o mundo fechar no meio, ele volta a dormir. */
+        public long despertar = -1;
+        /** Quantos deixaram de existir neste despertar. */
+        int apagados;
+        /** Velocidade (quando o Onipotente o move). */
+        double vx, vy, vz;
 
         CompoundTag salvar() {
             CompoundTag t = new CompoundTag();
@@ -145,7 +153,7 @@ public final class Azathoth {
     private static final Map<ResourceKey<Level>, Dados> CACHE = new HashMap<>();
     private static boolean algum = false;
 
-    private static Dados dados(ServerLevel nivel) {
+    static Dados dados(ServerLevel nivel) {
         return CACHE.computeIfAbsent(nivel.dimension(), k -> nivel.getDataStorage().computeIfAbsent(Dados.FABRICA, "onipotencia_azathoth"));
     }
 
@@ -178,9 +186,36 @@ public final class Azathoth {
     // Invocar e dispensar
     // =====================================================================
 
+    /** O Azathoth deste mundo (um só), ou null. */
+    public static Ser unico(ServerLevel nivel) {
+        List<Ser> l = dados(nivel).seres;
+        return l.isEmpty() ? null : l.get(0);
+    }
+
     public static void comando(ServerPlayer p, Desejos.Pedido d) {
         ServerLevel nivel = p.serverLevel();
         Dados dd = dados(nivel);
+        // acordar: o ataque supremo ("não acorde Azathoth" não faz nada)
+        if (d.tem(" acord", " despert", " wake", " awaken", " despiert")) {
+            if (d.ligar()) AzathothControle.acordarPorDesejo(p);
+            else Desejos.ok(p, "azathoth_dorme");
+            return;
+        }
+        // controlar (e soltar)
+        boolean soltar = d.tem(" solt", " libert", " release", " stop control", " parar de control", " deixar de control",
+                " dejar de control", " let go");
+        if (soltar || d.tem(" control", " possu", " encarn", " comand", " pilot", " ser azathoth", " virar azathoth",
+                " vire azathoth", " become azathoth", " be azathoth", " convert", " ser el azathoth")) {
+            if (soltar || !d.ligar()) AzathothControle.soltar(p, true);
+            else AzathothControle.controlar(p);
+            return;
+        }
+        // devorar ao acaso
+        if (d.tem(" devor", " devour", " engol", " eat ", " comer", " traga", " tragar", " swallow")) {
+            if (d.ligar()) AzathothControle.devorarPorDesejo(p);
+            else Desejos.ok(p, "azathoth_dorme");
+            return;
+        }
         if (!d.ligar() || d.tem(" apag", " dispens", " embora", " sumir", " some ", " suma ", " remov", " desinvoc", " banir", " bana ",
                 " expuls", " mande ele", " dismiss", " banish", " remove", " send away", " desterr", " desped", " devolv", " volte ao caos",
                 " voltar ao caos")) {
@@ -188,6 +223,7 @@ public final class Azathoth {
                 Desejos.erro(p, "azathoth_nenhum");
                 return;
             }
+            AzathothControle.aoSumir(nivel);
             dd.seres.clear();
             dd.setDirty();
             sincronizar(nivel);
@@ -202,6 +238,7 @@ public final class Azathoth {
         float raio = (float) (diametro / 2.0);
 
         // um só por mundo: invocar de novo troca o antigo
+        AzathothControle.aoSumir(nivel);
         dd.seres.clear();
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
@@ -251,11 +288,12 @@ public final class Azathoth {
             d[k + 6] = s.ax;
             d[k + 7] = s.ay;
             d[k + 8] = s.az;
+            d[k + 9] = s.despertar;
         }
         return new AzathothPayload(d);
     }
 
-    private static void sincronizar(ServerLevel nivel) {
+    static void sincronizar(ServerLevel nivel) {
         AzathothPayload pc = pacote(nivel);
         for (ServerPlayer p : nivel.players()) PacketDistributor.sendToPlayer(p, pc);
     }
@@ -273,11 +311,17 @@ public final class Azathoth {
         if (!algum) return;
         MinecraftServer server = event.getServer();
         int tick = server.getTickCount();
+        AzathothControle.tickGolpes(server);
         for (ServerLevel nivel : server.getAllLevels()) {
             Dados dd = CACHE.get(nivel.dimension());
             if (dd == null || dd.seres.isEmpty()) continue;
-            for (Ser s : dd.seres) viver(nivel, s, tick);
-            if (tick % 20 == 0) sincronizar(nivel);
+            boolean rapido = false;
+            for (Ser s : new ArrayList<>(dd.seres)) {
+                viver(nivel, s, tick);
+                if (AzathothControle.agitado(nivel, s)) rapido = true;
+            }
+            // parado: a cada segundo; andando ou acordando: a cada 2 tiques (o cliente suaviza)
+            if (tick % 20 == 0 || (rapido && tick % 2 == 0)) sincronizar(nivel);
         }
     }
 
@@ -285,16 +329,16 @@ public final class Azathoth {
         long tempo = nivel.getGameTime();
         double r = s.raioAgora(tempo);
         if (r < 1) return;
+        AzathothControle.viver(nivel, s, r, tempo);
         devorarTerreno(nivel, s, r);
         devorarComTentaculos(nivel, s, r, tempo);
         if (tick % 2 == 0) presenca(nivel, s, r, tempo, tick % 20 == 0);
     }
 
     /** Quem ele nunca devora nem enlouquece. */
-    private static boolean poupado(Entity e) {
+    static boolean poupado(Entity e) {
         if (e.isRemoved() || e.isSpectator()) return true;
-        if (Hiperespaco.onipotente(e)) return true;
-        if (e instanceof com.onipotencia.entity.Corpo) return true; // os corpos do Onipotente
+        if (Fim.intocavel(e)) return true; // o Onipotente e os corpos dele
         if (e.getFirstPassenger() != null && Hiperespaco.onipotente(e.getFirstPassenger())) return true;
         return false;
     }
@@ -342,7 +386,7 @@ public final class Azathoth {
         }
     }
 
-    private static void devorarBloco(ServerLevel nivel, BlockPos pos) {
+    static void devorarBloco(ServerLevel nivel, BlockPos pos) {
         BlockState b = nivel.getBlockState(pos);
         if (b.isAir()) return;
         if (b.getDestroySpeed(nivel, pos) < 0 && !b.is(Blocks.BEDROCK)) return; // portais do End, blocos de comando...
@@ -391,14 +435,13 @@ public final class Azathoth {
         }
     }
 
-    private static void devorar(ServerLevel nivel, Entity e, DamageSource fonte) {
+    /** O que ele devora deixa de existir (o Fim: nem a imortalidade nem a Transcendência seguram). */
+    static void devorar(ServerLevel nivel, Entity e, DamageSource fonte) {
         Vec3 p = e.position();
-        if (e instanceof LivingEntity v) {
-            // quem transcendeu a morte ainda escapa (isso muda com o ataque absoluto dele)
-            if (Transcendencia.naoMorre(Transcendencia.leis(v)) || Blindagem.protegido(v)) return;
-            Aniquilacao.apagar(v, fonte);
+        if (e instanceof LivingEntity) {
+            Fim.acabar(e, fonte);
         } else {
-            e.discard();
+            Fim.sair(e);
         }
         nivel.sendParticles(ParticleTypes.SQUID_INK, p.x, p.y + 0.5, p.z, 12, 0.4, 0.4, 0.4, 0.05);
     }

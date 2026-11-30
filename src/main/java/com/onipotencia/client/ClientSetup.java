@@ -50,6 +50,7 @@ import org.lwjgl.glfw.GLFW;
  * - Alcance gigante: bater em criaturas longe (além dos 64 blocos que o Minecraft permite)
  * - Tela levemente roxa enquanto o tempo está parado
  * - Mostrar o dano personalizado na descrição do item
+ * - Tecla Z: controlar Azathoth (ControleCliente); tecla V com o Cetro na mão: o jeito de mandar raios (RaiosCliente)
  */
 public final class ClientSetup {
     public static final KeyMapping ABRIR_INFINITO =
@@ -94,6 +95,8 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(Atmosfera.class);
         NeoForge.EVENT_BUS.register(Cameras.class);
         NeoForge.EVENT_BUS.register(AzathothCliente.class);
+        NeoForge.EVENT_BUS.register(ControleCliente.class);
+        NeoForge.EVENT_BUS.register(RaiosCliente.class);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
         ClienteHiper.instalar();
     }
@@ -101,6 +104,8 @@ public final class ClientSetup {
     private static void aoSair(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         ClienteHiper.esquecer();
         AzathothCliente.esquecer();
+        ControleCliente.esquecer();
+        RaiosCliente.esquecer();
         if (Minecraft.getInstance().getSingleplayerServer() == null) {
             com.onipotencia.Leis.esquecer();
             com.onipotencia.Axiomas.esquecer();
@@ -121,6 +126,8 @@ public final class ClientSetup {
         event.register(GIRAR);
         event.register(MERGULHAR);
         event.register(OBSERVATORIO);
+        event.register(ControleCliente.TECLA);
+        event.register(RaiosCliente.TECLA_MODO);
     }
 
     private static void registrarRenderizadores(EntityRenderersEvent.RegisterRenderers event) {
@@ -167,6 +174,7 @@ public final class ClientSetup {
     /** Clique de ataque: se a criatura estiver longe demais para o Minecraft, o mod faz o ataque. */
     private static void aoAtacar(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
+        if (ControleCliente.ativo()) return; // controlando Azathoth: o clique é dele
         Minecraft mc = Minecraft.getInstance();
         // Telecinese: o clique pega / arremessa (agachado: solta devagar) em vez de bater
         if (ClientHooks.telecinese && mc.player != null && mc.screen == null) {

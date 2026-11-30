@@ -2387,6 +2387,7 @@ public final class Desejos {
                 Controle.quantos(p)).withStyle(ChatFormatting.GRAY));
         responder(p, msg("diag_blindagem", msg(Blindagem.protegido(p) ? "sim" : "nao"), Blindagem.estado())
                 .withStyle(ChatFormatting.GRAY));
+        responder(p, msg("diag_fim", Fim.estado()).withStyle(ChatFormatting.GRAY));
         notas(p, true, true);
     }
 
@@ -2423,6 +2424,14 @@ public final class Desejos {
     }
 
     private static void abdicar(ServerPlayer p, Pedido d) {
+        tornarMortal(p);
+        responder(p, msg("abdicou").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    /** Deixa de ser onipotente (abdicar, ou a regra de um Onipotente só por mundo). A vaga do mundo fica livre. */
+    public static void tornarMortal(ServerPlayer p) {
+        AzathothControle.soltar(p, false);
+        Unico.largar(p);
         ModAttachments.set(p, EstadoOnipotente.MORTAL);
         if (!p.isCreative() && !p.isSpectator()) {
             p.getAbilities().mayfly = false;
@@ -2443,7 +2452,6 @@ public final class Desejos {
                 p.getInventory().setItem(i, ItemStack.EMPTY);
             }
         }
-        responder(p, msg("abdicou").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
     private static final String[] TOPICOS_AJUDA = {

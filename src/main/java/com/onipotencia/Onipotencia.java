@@ -37,7 +37,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.13.1";
+    public static final String VERSAO = "1.14.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -77,6 +77,10 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Mundos.class);
         NeoForge.EVENT_BUS.register(Planos.class);
         NeoForge.EVENT_BUS.register(Azathoth.class);
+        NeoForge.EVENT_BUS.register(AzathothControle.class);
+        NeoForge.EVENT_BUS.register(Fim.class);
+        NeoForge.EVENT_BUS.register(Unico.class);
+        NeoForge.EVENT_BUS.register(Raios.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -88,7 +92,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("12");
+        PayloadRegistrar registrar = event.registrar("13");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -125,6 +129,20 @@ public class Onipotencia {
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.representacoes(payload)));
         registrar.playToClient(AzathothPayload.TYPE, AzathothPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> com.onipotencia.client.AzathothCliente.receber(payload)));
+        registrar.playToClient(com.onipotencia.network.AzathothGolpesPayload.TYPE, com.onipotencia.network.AzathothGolpesPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.AzathothCliente.receberGolpes(payload)));
+        registrar.playToClient(com.onipotencia.network.AzathothControlePayload.TYPE, com.onipotencia.network.AzathothControlePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.ControleCliente.definir(payload.ativo())));
+        registrar.playToClient(com.onipotencia.network.RaioPayload.TYPE, com.onipotencia.network.RaioPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.RaiosCliente.receber(payload)));
+        registrar.playToServer(com.onipotencia.network.AzathothAcaoPayload.TYPE, com.onipotencia.network.AzathothAcaoPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) AzathothControle.acao(sp, payload);
+                }));
+        registrar.playToServer(com.onipotencia.network.CetroModoPayload.TYPE, com.onipotencia.network.CetroModoPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) Raios.trocarModo(sp);
+                }));
         registrar.playToClient(AxiomasPayload.TYPE, AxiomasPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.axiomas(payload)));
         registrar.playToClient(ClienteComandoPayload.TYPE, ClienteComandoPayload.STREAM_CODEC, (payload, ctx) ->

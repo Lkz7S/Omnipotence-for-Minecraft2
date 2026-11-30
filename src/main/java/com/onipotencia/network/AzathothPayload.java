@@ -7,10 +7,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Servidor -> cliente: onde Azathoth dorme neste mundo. Para cada um, 6 números: x, y, z, raio, semente e o tique
- * em que nasceu. Vai para todo mundo no mesmo mundo, a qualquer distância (ele é visto de muito longe).
+ * Servidor -> cliente: onde Azathoth dorme neste mundo. Para cada um, 10 números: x, y, z, raio, semente, o tique
+ * em que nasceu, para onde a boca aponta e o tique em que começou a acordar (-1 = dormindo).
+ * Vai para todo mundo no mesmo mundo, a qualquer distância.
  */
 public record AzathothPayload(double[] dados) implements CustomPacketPayload {
+    /** Números por Azathoth: x, y, z, raio, semente, nascimento, o eixo da boca (3) e o despertar. */
+    public static final int CAMPOS = 10;
+
     public static final Type<AzathothPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, "azathoth"));
 
     public static final StreamCodec<FriendlyByteBuf, AzathothPayload> STREAM_CODEC = StreamCodec.of(
@@ -19,7 +23,7 @@ public record AzathothPayload(double[] dados) implements CustomPacketPayload {
                 for (double d : p.dados) buf.writeDouble(d);
             },
             buf -> {
-                int n = Math.min(buf.readVarInt(), 6 * 64);
+                int n = Math.min(buf.readVarInt(), CAMPOS * 64);
                 double[] d = new double[n];
                 for (int i = 0; i < n; i++) d[i] = buf.readDouble();
                 return new AzathothPayload(d);

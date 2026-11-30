@@ -11,7 +11,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -30,6 +29,7 @@ import java.util.List;
  * Cetro da Onipotência.
  * Clique direito: usa o poder atual onde você está olhando.
  * Shift + clique direito: troca de poder.
+ * Tecla V (com ele na mão): troca o jeito de mandar raios (relâmpago, tempestade, corrente, descarga). Ver Raios.
  */
 public class CetroItem extends Item {
 
@@ -73,7 +73,7 @@ public class CetroItem extends Item {
         return todos[Math.floorMod(i, todos.length)];
     }
 
-    private static void setPoder(ItemStack stack, Poder poder) {
+    public static void setPoder(ItemStack stack, Poder poder) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_PODER, poder.ordinal()));
     }
 
@@ -95,11 +95,17 @@ public class CetroItem extends Item {
             return InteractionResultHolder.sidedSuccess(stack, false);
         }
 
+        if (getPoder(stack) == Poder.RAIO && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            int espera = com.onipotencia.Raios.usar(sp, stack, hand);
+            player.getCooldowns().addCooldown(this, espera);
+            return InteractionResultHolder.sidedSuccess(stack, false);
+        }
+
         HitResult alvo = player.pick(ALCANCE, 0.0F, false);
         Vec3 ponto = alvo.getLocation();
 
         switch (getPoder(stack)) {
-            case RAIO -> raio(server, ponto, false);
+            case RAIO -> com.onipotencia.Raios.relampago(server, null, ponto, 1.0F, 26.0F, 3.5, true);
             case EXPLOSAO -> server.explode(null, ponto.x, ponto.y, ponto.z, 6.0F, Level.ExplosionInteraction.TNT);
             case TELEPORTE -> teleporte(server, player, alvo);
             case JULGAMENTO -> julgamento(server, player);
@@ -109,15 +115,6 @@ public class CetroItem extends Item {
 
         player.getCooldowns().addCooldown(this, 10);
         return InteractionResultHolder.sidedSuccess(stack, false);
-    }
-
-    private static void raio(ServerLevel server, Vec3 ponto, boolean soVisual) {
-        LightningBolt raio = EntityType.LIGHTNING_BOLT.create(server);
-        if (raio != null) {
-            raio.moveTo(ponto);
-            raio.setVisualOnly(soVisual);
-            server.addFreshEntity(raio);
-        }
     }
 
     private static BlockPos posicaoLivre(HitResult alvo) {
@@ -139,7 +136,7 @@ public class CetroItem extends Item {
     private static void julgamento(ServerLevel server, Player player) {
         List<Monster> monstros = server.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(48.0));
         for (Monster m : monstros) {
-            raio(server, m.position(), true);
+            com.onipotencia.Raios.visual(server, m.position());
             m.kill();
         }
         player.displayClientMessage(Component.translatable("msg.onipotencia.julgamento", monstros.size()), true);
@@ -175,7 +172,11 @@ public class CetroItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("msg.onipotencia.poder_atual", getPoder(stack).nome()));
+        if (getPoder(stack) == Poder.RAIO) {
+            tooltip.add(Component.translatable("msg.onipotencia.raio_modo", com.onipotencia.Raios.modo(stack).nome()));
+        }
         tooltip.add(Component.translatable("item.onipotencia.cetro.desc1").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.onipotencia.cetro.desc2").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.onipotencia.cetro.desc3").withStyle(ChatFormatting.GRAY));
     }
 }

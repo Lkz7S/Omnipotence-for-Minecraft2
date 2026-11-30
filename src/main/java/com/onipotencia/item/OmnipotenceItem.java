@@ -49,7 +49,14 @@ public class OmnipotenceItem extends Item {
                 return InteractionResultHolder.fail(stack);
             }
 
+            // só existe um Onipotente por mundo
+            String outro = com.onipotencia.Unico.ocupadoPor(sp);
+            if (outro != null) {
+                sp.displayClientMessage(Desejos.msg("unico_ocupado", outro).withStyle(ChatFormatting.RED), false);
+                return InteractionResultHolder.fail(stack);
+            }
             ModAttachments.set(sp, estado.comOnipotente(true));
+            com.onipotencia.Unico.assumir(sp);
             transformar(server, sp);
 
             boolean jaTem = sp.getInventory().hasAnyMatching(s -> s.is(ModItems.INFINITO.get()));

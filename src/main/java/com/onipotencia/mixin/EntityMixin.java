@@ -22,17 +22,31 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Imortal não é removido do mundo: remove(), setRemoved() e discard() viram nada.
+ * O Fim (Azathoth): um campo com a marca na alma (quem foi marcado deixou de existir; ver com.onipotencia.Fim).
  *
  * Dimensões de cima: cada entidade ganha um campo com as coordenadas além da 3ª. Quem está noutra fatia (4D/5D)
  * não empurra nem é empurrado, aparece transparente (fatia vizinha) ou some (fatia longe) para quem olha.
  * Leis do mundo: a gravidade (Entity#getGravity) e a lava que não queima (Entity#lavaHurt).
  */
 @Mixin(Entity.class)
-public abstract class EntityMixin implements Multidimensional {
+public abstract class EntityMixin implements Multidimensional, com.onipotencia.Marcado {
     @Unique
     private Coordenadas onipotencia$coord;
     @Unique
     private long onipotencia$obs;
+    /** A marca do Fim (Azathoth): esta entidade deixou de existir. */
+    @Unique
+    private boolean onipotencia$fim;
+
+    @Override
+    public boolean onipotencia$fim() {
+        return onipotencia$fim;
+    }
+
+    @Override
+    public void onipotencia$marcarFim() {
+        onipotencia$fim = true;
+    }
 
     @Override
     public Coordenadas onipotencia$coordenadas() {

@@ -51,6 +51,8 @@ public final class Aniquilacao {
     public static final ResourceKey<DamageType> CISALHAMENTO = chave("cisalhamento");
     /** Devorado por Azathoth (sem perceber, dormindo). */
     public static final ResourceKey<DamageType> AZATHOTH = chave("azathoth");
+    /** Deixou de existir quando Azathoth acordou (o Fim). */
+    public static final ResourceKey<DamageType> DESPERTAR = chave("despertar");
 
     private static ResourceKey<DamageType> chave(String nome) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, nome));
@@ -151,7 +153,7 @@ public final class Aniquilacao {
     /** A criatura que está sendo forçada a morrer agora: se alguém cancelar a morte dela, a gente descancela. */
     private static Entity forcada;
 
-    private static void morrer(LivingEntity v, DamageSource fonte) {
+    static void morrer(LivingEntity v, DamageSource fonte) {
         Entity antes = forcada;
         forcada = v;
         try {

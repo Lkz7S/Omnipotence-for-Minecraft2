@@ -1,6 +1,7 @@
 package com.onipotencia.mixin;
 
 import com.onipotencia.Blindagem;
+import com.onipotencia.Fim;
 import com.onipotencia.Transcendencia;
 import com.onipotencia.Transcendivel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -21,6 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * getHealth() responde o ESTADO (INDESTRUTÍVEL = sempre cheia, INCLASSIFICÁVEL = NaN, não é número),
  * isAlive()/isDeadOrDying() dizem que ela vive mesmo com 0 corações, hurt() é ignorado/devolvido,
  * tickEffects() não passa (fora do tempo), isPushable()/isPickable() somem (intangível).
+ *
+ * O Fim (Azathoth) vem antes de tudo: quem tem a marca responde vida 0, não vivo e morrendo, e nenhuma lei segura.
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin implements Transcendivel {
@@ -57,6 +60,10 @@ public abstract class LivingEntityMixin implements Transcendivel {
 
     @Inject(method = "getHealth()F", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$vidaPorEstado(CallbackInfoReturnable<Float> cir) {
+        if (Fim.marcado(this)) {
+            cir.setReturnValue(0.0F); // deixou de existir: não há vida
+            return;
+        }
         int l = onipotencia$leis;
         if (l == 0) return;
         Float v = Transcendencia.vidaPorEstado((LivingEntity) (Object) this, l);
@@ -65,23 +72,31 @@ public abstract class LivingEntityMixin implements Transcendivel {
 
     @Inject(method = "isAlive()Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$vivo(CallbackInfoReturnable<Boolean> cir) {
+        if (Fim.marcado(this)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (onipotencia$leis != 0 && Transcendencia.naoMorre(onipotencia$leis)) cir.setReturnValue(!((Entity) (Object) this).isRemoved());
     }
 
     @Inject(method = "isDeadOrDying()Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$morrendo(CallbackInfoReturnable<Boolean> cir) {
+        if (Fim.marcado(this)) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (onipotencia$leis != 0 && Transcendencia.naoMorre(onipotencia$leis)) cir.setReturnValue(false);
     }
 
     @Inject(method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$ferir(DamageSource fonte, float dano, CallbackInfoReturnable<Boolean> cir) {
         int l = onipotencia$leis;
-        if (l != 0 && Transcendencia.bloquearDano((LivingEntity) (Object) this, l, fonte, dano)) cir.setReturnValue(false);
+        if (l != 0 && !Fim.marcado(this) && Transcendencia.bloquearDano((LivingEntity) (Object) this, l, fonte, dano)) cir.setReturnValue(false);
     }
 
     @Inject(method = "tickEffects()V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$efeitos(CallbackInfo ci) {
-        if ((onipotencia$leis & Transcendencia.TEMPO) != 0) ci.cancel();
+        if ((onipotencia$leis & Transcendencia.TEMPO) != 0 && !Fim.marcado(this)) ci.cancel();
     }
 
     @Inject(method = "isPushable()Z", at = @At("HEAD"), cancellable = true, require = 0)

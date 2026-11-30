@@ -11,6 +11,7 @@ Mod para **Minecraft 1.21.1** com **NeoForge** que te transforma num deus.
    Também está na aba "Onipotência" do criativo.
 2. Clique com o botão direito com ele na mão. Você se **transforma**: levita, cai um raio, aparecem partículas e "∞ ONIPOTENTE ∞" na tela. A Onipotência vira o **Infinito** na sua mão.
 3. A transformação é **permanente**: continua mesmo se você sair do mundo.
+   **Só existe um Onipotente por mundo.** Enquanto ele existir (mesmo desconectado), ninguém mais consegue usar a Onipotência. Quem já estava onipotente de antes perde a onipotência ao entrar, se a vaga for de outro. A vaga fica livre quando ele abdica ("virar mortal"). `/onipotencia quem` diz quem é; `/onipotencia liberar` (operador) libera a vaga.
 4. O **Infinito** (símbolo animado com as cores do arco-íris) nunca se perde. E mesmo sem ele, a **tecla I** abre a tela de desejos (dá pra trocar a tecla em Opções → Controles → Onipotência).
 
 ## O Infinito: a tela de desejos
@@ -193,10 +194,31 @@ Entre com "entrar na décima dimensão": as leis valem para tudo o que está no 
 - Quem ficou preso no modo espectador pela 11ª dimensão da versão 1.11 volta sozinho ao lugar e ao modo de jogo de antes ao entrar no mundo.
 
 ### ◉ Azathoth
-"invocar Azathoth" chama o deus cego do centro do caos. Ele aparece devagar no céu, na sua frente, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com veias de luz, névoa viva em volta, tentáculos que se estendem e voltam, dezenas de olhos leitosos e cegos que abrem e fecham sem olhar para nada, e uma corte de seres menores dançando em volta dele. Ele brilha com luz própria e é visto de muito longe.
+"invocar Azathoth" chama o deus cego do centro do caos. Ele aparece devagar no céu, na sua frente, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com 40 tentáculos que se estendem e voltam, dezenas de olhos leitosos e cegos que abrem e fecham sem olhar para nada, e uma corte de seres menores dançando em volta dele. Ele brilha com luz própria e é visto de muito longe, no lugar e no tamanho de verdade (os morros na frente dele ficam na frente dele).
+- **Ele não para de mudar de forma** (uma volta a cada 2 minutos e meio): surge como a **massa de névoa** (veias de luz roxa, névoa viva), vira a **boca** (um anel de carne cheio de dobras em volta de uma boca imensa com três fileiras de dentes, virada para quem o invocou, com os tentáculos saindo da borda e se enrolando nas pontas, num brilho laranja), depois o **caos** (a massa se rasga em cristas e espinhos com veias ciano, tentáculos esticados ao máximo) e volta à névoa.
+- Todos os jogadores no mesmo mundo veem ele no mesmo lugar.
 - **A presença:** quem chega perto ouve flautas e tambores monótonos, a tela ondula, as cores se separam e a câmera respira. As criaturas fogem dele e esquecem quem atacavam; os jogadores perto ficam tontos, a vista escurece em ondas e eles ouvem sussurros.
 - **Sem perceber, ele devora:** o terreno dentro da massa vai sumindo, as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
 - Não tem caixa de colisão: nada o acerta, nem `/kill`. "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
+
+#### Controlar Azathoth (a sua forma verdadeira)
+**Tecla Z** (ou "controlar Azathoth") entra nele; Z de novo (ou "soltar Azathoth") sai. Azathoth é cego, então **a sua tela fica toda preta** enquanto você o controla (nada do mundo nem da barra aparece; só o chat, se você abrir). As flautas e os tambores tocam em volta de você.
+- **WASD, espaço e shift** movem a massa inteira, para onde você está olhando (Ctrl: mais rápido). O seu corpo fica parado onde estava.
+- **Clique esquerdo: devorar ao acaso.** Tentáculos saem dele até pontos do chão e seres ao acaso em volta (até 4 vezes e meia o raio dele) e mordem: o que é mordido deixa de existir, e o chão some numa cratera irregular. Todo mundo no mundo vê os tentáculos saindo. ("Azathoth, devore" faz o mesmo sem controlar.)
+- **Segurar o clique direito por 3 segundos: ACORDAR.** No escuro, um olho vai se abrindo no meio da tela e o coração dele bate cada vez mais rápido (soltar antes cancela). ("acordar Azathoth" faz o mesmo na hora.)
+
+#### Acordar: o ataque supremo (o Fim)
+Quando ele acorda, quem o controlava volta a ver. Todos no mundo leem "AZATHOTH ACORDOU", o mundo treme, a música para e só se ouve o coração dele. Em 4 segundos **todos os olhos se abrem, pegam fogo e olham para você**. Então uma **onda de luz branca** sai dele e atravessa o mundo inteiro (cada vez mais rápida; um clarão quando passa por você): **todo ser deste mundo deixa de existir**, inclusive os que estão em chunks descarregados (ao carregar, eles não voltam). Só o Onipotente (e os corpos dele) fica. Depois ele volta a dormir, e o sonho recomeça (o que nascer depois vive normalmente). Os jogadores vão para a tela de morte e renascem normalmente.
+
+O Fim foi escrito do zero para este mod. Não é dano, é deixar de existir, em camadas:
+- **Marca na alma:** um campo na própria criatura. Marcada, o jogo responde que ela está morta para sempre (`getHealth()` = 0, `isAlive()` = falso, `isDeadOrDying()` = verdadeiro), e a blindagem da imortalidade e as leis da Transcendência deixam de valer para ela.
+- **Vida 0** escrita direto no dado sincronizado.
+- **Jogador:** morte de verdade; se outro mod cancelar a morte, ela é descancelada; se o `die()` for barrado antes de tudo, a tela de morte vai assim mesmo.
+- **Criatura:** sai do mundo **sem passar** por `remove()`, `discard()` ou `kill()` (que outros mods podem reescrever): o motivo da remoção é escrito direto no campo e o lugar dela no mundo é desfeito na hora. Sem restos: nada cai e slime não se divide.
+- **Não volta:** o UUID fica proibido de entrar em qualquer mundo de novo (salvo no mundo), e cópias do mesmo tipo que aparecem no mesmo lugar logo depois também não entram.
+- O que ele devora (sem querer, ou ao acaso) também passa pelo Fim.
+
+Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive()` sem chamar o do jogo ainda responde o que quiser para quem perguntar a ela; mesmo assim ela é tirada do mundo e não volta.
 
 ### ✦ Transmutação e manipulação de entidades
 - **Blocos (qualquer um, inclusive de outros mods):** "transforme esse bloco em ouro" (o que você olha), "a água vira lava", "a grama vira obsidiana" (num raio de 16), "transforme toda a pedra num raio de 30 em ar", "transforme tudo num raio de 5 em vidro", "transforme o bloco na minha mão em diamante". Escadas e troncos mantêm a direção. Áreas grandes (até 256 de raio) vão aos poucos, sem travar.
@@ -327,10 +349,11 @@ O que ainda pode te tirar do jogo (não é morte): ser kickado/banido, o servido
 ### 🔱 Cetro da Onipotência
 - **Clique direito**: usa o poder atual no ponto para onde você está olhando (até 128 blocos)
 - **Shift + clique direito**: troca de poder
+- **Tecla V** (com ele na mão): troca o jeito de mandar raios (e o poder passa a ser o Raio)
 
 | Poder | O que faz |
 |---|---|
-| ⚡ Raio | Cai um raio onde você olha |
+| ⚡ Raio | Raios de verdade, de 4 jeitos (tecla V) |
 | 💥 Explosão | Explosão mais forte que TNT |
 | 🌀 Teletransporte | Te leva instantaneamente até onde você olha |
 | ☀️ Julgamento Divino | Mata todos os monstros num raio de 48 blocos |
@@ -338,6 +361,15 @@ O que ainda pode te tirar do jogo (não é morte): ser kickado/banido, o servido
 | 🌙 Senhor do Tempo | Alterna entre dia e noite e limpa o clima |
 
 **Receita:** bloco de diamante, estrela do Nether, bloco de diamante / vara de blaze no meio / vara de blaze no meio
+
+**Os raios** são desenhados como raios reais: o canal é fractal (o zigue-zague de um raio de verdade) com ramos e ramos dos ramos; o líder desce do céu numa fração de segundo e depois o canal pisca de 2 a 4 vezes pelo mesmo caminho; o céu clareia a cada golpe e, perto, a tela pisca. O estalo é na hora, mas o **trovão anda na velocidade do som** (343 m/s): quanto mais longe, mais ele demora e mais grave chega. Os raios do céu fazem o que um raio do jogo faz (fogo, creeper carregado, porco que vira piglin zumbi, aldeão que vira bruxa) e mais o dano do cetro.
+
+| Jeito (tecla V) | O que faz |
+|---|---|
+| ⚡ Relâmpago | Um raio enorme do céu exatamente onde você mira |
+| 🌩 Tempestade | 14 raios caem em volta do ponto durante 2 segundos e meio |
+| ⛓ Corrente | Sai do cetro, acerta a criatura mais perto da mira e salta de uma para outra (até 8) |
+| 🔆 Descarga | Um arco contínuo do cetro até a mira por 1,5 s; segue a sua mira e queima o que estiver no caminho |
 
 ### 👑 Coroa da Onipotência
 Enquanto estiver **em qualquer lugar do inventário**:
@@ -409,7 +441,10 @@ src/main/java/com/onipotencia/
   network/                  pacotes entre cliente e servidor
   item/OmnipotenceItem.java a transformação
   item/InfinitoItem.java    abre a tela de desejos
-  item/CetroItem.java       os 6 poderes do Cetro
+  item/CetroItem.java       os 6 poderes do Cetro (Raios.java: os 4 jeitos de mandar raios; client/RaiosCliente.java: o desenho)
+  Azathoth.java             Azathoth (a presença); AzathothControle.java: controlar, devorar ao acaso e acordar
+  Fim.java                  o ataque absoluto (marca na alma, sair do mundo sem remove(), não voltar, eras)
+  Unico.java                só um Onipotente por mundo
   item/CoroaItem.java
   item/FrutoProibidoItem.java
 src/main/resources/

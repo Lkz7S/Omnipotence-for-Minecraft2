@@ -100,6 +100,7 @@ public final class Transcendencia {
     // =====================================================================
 
     public static int leis(Object o) {
+        if (Fim.marcado(o)) return 0; // o Fim atravessa a transcendência: para ele, ela não tem lei nenhuma
         if (o instanceof Transcendivel t) return t.onipotencia$leis();
         // reserva, se o mixin não entrou: lê o que está salvo (só no servidor)
         try {

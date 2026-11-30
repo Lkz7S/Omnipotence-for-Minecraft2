@@ -50,6 +50,7 @@ public final class Blindagem {
     /** Imortal do lado do servidor. Nunca lança erro (é chamado de dentro do código do jogo). */
     public static boolean protegido(Object o) {
         if (!(o instanceof Player p)) return false;
+        if (Fim.marcado(p)) return false; // o Fim atravessa a blindagem
         try {
             Level l = p.level();
             if (l == null || l.isClientSide()) return false;
