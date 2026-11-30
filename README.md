@@ -194,18 +194,18 @@ Entre com "entrar na décima dimensão": as leis valem para tudo o que está no 
 - Quem ficou preso no modo espectador pela 11ª dimensão da versão 1.11 volta sozinho ao lugar e ao modo de jogo de antes ao entrar no mundo.
 
 ### ◉ Azathoth
-"invocar Azathoth" chama o deus cego do centro do caos. Ele surge devagar no céu, longe o bastante para caber inteiro na tela, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com 40 tentáculos, dezenas de olhos leitosos e cegos, e uma corte de seres menores dançando em volta. Ele brilha com luz própria e é visto de muito longe, no lugar e no tamanho de verdade: o alcance da câmera é estendido direto na matriz de projeção enquanto ele existe (o F3 mostra uma linha "Azathoth: … câmera … ok").
+"invocar Azathoth" chama o deus cego do centro do caos. Ele surge devagar **perto, na sua frente** (a beira dele fica a uns 150 blocos), raspando no chão, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro), com 40 tentáculos e uma corte de seres menores, cada um na sua órbita. Ele brilha com luz própria e é visto de muito longe, no lugar e no tamanho de verdade: o alcance da câmera é estendido direto na matriz de projeção enquanto ele existe (o F3 mostra uma linha "Azathoth: … câmera … ok").
 - **Ele vive sozinho:** vaga devagar pelo território em volta de onde foi invocado, baixo, com a parte de baixo raspando no chão e a boca virada para onde vai, **devorando tudo pelo caminho (menos o Onipotente)**. "Azathoth, pare" o deixa parado; "Azathoth, vague" o solta de novo, com o território em volta de você.
-- **O coração dele é uma entidade de verdade**, com uma caixa de colisão pequena (4×4, aparece no F3+B). Nada a fere e `/kill` não a tira.
+- **O coração dele é uma entidade de verdade**, com uma caixa de colisão do tamanho de uma casa (12×10, aparece no F3+B). Não dá para atacá-la nem mirar nela, e `/kill` não a tira.
 - **Ele não para de mudar de forma, sem ordem fixa** (a cada ~40 segundos ele vira outra, sorteada, nunca a mesma duas vezes seguidas):
-  - **névoa:** veias de luz roxa e névoa viva;
+  - **o aglomerado de bolhas** (a forma em que ele mais fica): uma massa larga e achatada feita de mais de cem bolhas claras de todos os tamanhos, com luz de cima e contornos escuros como desenho a nanquim; umas bolhas são olhos que piscam e olham para lados diferentes, outras são bocas com dentinhos; tentáculos finos, listrados e enrolados em gancho saem de todo lado;
   - **boca:** um anel de carne cheio de dobras em volta de uma boca imensa com três fileiras de dentes, os tentáculos saindo da borda e se enrolando;
   - **caos:** a massa se rasga em cristas e espinhos com veias ciano;
   - **vórtice:** ele achata num disco de poeira dourada com braços em espiral girando, e no meio uma boca funda em espiral, com seis anéis de dentes girando em sentidos opostos até um olho aceso lá no fundo;
   - **fera:** o corpo se alonga, com placas nas costas, oito membros que terminam em garras, um núcleo vermelho aceso no peito, dezenas de tentáculos arrastando para trás e um buraco negro atrás dele (a sombra preta, o anel de luz e o disco de acreção inclinado, girando).
 - Todos os jogadores no mesmo mundo veem ele no mesmo lugar.
 - **A presença:** quem chega perto ouve flautas e tambores monótonos, a tela ondula, as cores se separam e a câmera respira. As criaturas fogem dele; os jogadores perto ficam tontos, a vista escurece em ondas e eles ouvem sussurros.
-- **Sem perceber, ele devora:** o terreno dentro da massa vai sumindo, as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
+- **Sem perceber, ele devora:** o terreno dentro da massa (na forma de agora: larga, achatada, alongada...) vai sumindo, as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
 - "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
 
 #### Virar Azathoth (a sua forma verdadeira)
@@ -280,6 +280,11 @@ Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive
 
 ### 🔮 Encantamentos em qualquer número
 "encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
+
+### 🧱 Reconstruir buracos
+"reconstrua esses buracos" (ou "tape as crateras", "conserte o estrago das explosões", "fix the holes", "arregla los agujeros") conserta o que explosões destruíram em volta de você (raio de 40 blocos; "reconstrua os buracos 100" para mais):
+- **Exato:** toda explosão (creeper, TNT...) é anotada antes de destruir. Cada bloco volta do jeito que era: chão, paredes, telhado. As anotações ficam salvas no mundo.
+- **Buracos de antes** (de explosões que não foram anotadas): as crateras são tapadas até a borda, com o mesmo material dela, camada por camada (grama em cima, terra, pedra). Só buracos fechados, pequenos, secos e com borda de terreno natural: lago, rio, ravina e piscina construída não são tapados.
 
 ### 🌊 Catástrofes
 - **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade). Você controla a área e a altura: "dilúvio 300" (raio de 300 blocos), "dilúvio raio 200 altura 40", "dilúvio gigante". Vai até 512 blocos de raio; os grandes sobem mais devagar para não travar. "secar" faz a água baixar.
@@ -456,6 +461,7 @@ src/main/java/com/onipotencia/
   entity/AzathothCoracao.java  o coração dele (a caixa de colisão pequena)
   Fim.java                  o ataque absoluto (marca na alma, sair do mundo sem remove(), não voltar, eras)
   Unico.java                só um Onipotente por mundo
+  Reconstrucao.java         "reconstrua os buracos": anota as explosões e tapa crateras
   item/CoroaItem.java
   item/FrutoProibidoItem.java
 src/main/resources/

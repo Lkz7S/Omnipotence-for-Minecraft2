@@ -1250,6 +1250,9 @@ public final class Desejos {
 
     private Desejos() {}
 
+    /** "reconstrua esses buracos", "tape as crateras", "fix the holes": consertar o que as explosões destruíram. */
+    private static final Intencao RECONSTRUIR = def("reconstruir", false, Reconstrucao::comando);
+
     private static Optional<Entendimento> entender(String texto, Idioma id) {
         String n = normalizar(texto);
         List<String> toks = tokens(n, id);
@@ -1267,6 +1270,7 @@ public final class Desejos {
         for (String t : semNum) if (!ehNegacao(t, id)) semNeg.add(t);
 
         String comEspacos = " " + n + " ";
+        if (Reconstrucao.pedido(comEspacos)) return Optional.of(new Entendimento(RECONSTRUIR, true, valores, true));
         boolean itemIndestrutivel = itemIndestrutivel(comEspacos);
         for (Prioridade pr : PRIORIDADES) {
             // "espada indestrutível" é a qualidade do item (inquebrável), não o estado INDESTRUTÍVEL

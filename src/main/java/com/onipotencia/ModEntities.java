@@ -70,7 +70,7 @@ public final class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<com.onipotencia.entity.AzathothCoracao>> AZATHOTH =
             ENTIDADES.register("azathoth", () -> EntityType.Builder.<com.onipotencia.entity.AzathothCoracao>of(
                             com.onipotencia.entity.AzathothCoracao::new, MobCategory.MISC)
-                    .sized(com.onipotencia.entity.AzathothCoracao.TAMANHO, com.onipotencia.entity.AzathothCoracao.TAMANHO)
+                    .sized(com.onipotencia.entity.AzathothCoracao.LARGURA, com.onipotencia.entity.AzathothCoracao.ALTURA)
                     .fireImmune()
                     .noSummon()
                     .clientTrackingRange(32)

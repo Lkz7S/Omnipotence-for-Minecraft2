@@ -7,7 +7,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * Ele não para de mudar de forma. Surge sempre na forma A e, a cada ~40 segundos, vira outra, sorteada
  * (a ordem nunca é a mesma; servidor e cliente sorteiam igual, pela semente dele):
- *  A  a massa de névoa: bolhas lentas, veias de luz, olhos cegos;
+ *  A  o aglomerado: uma massa larga e achatada feita de centenas de bolhas de todos os tamanhos, umas com olhos, outras
+ *     com bocas, e tentáculos finos e enrolados saindo de todo lado (é a forma em que ele mais fica);
  *  B  a boca: um anel de carne cheio de dobras em volta de uma boca imensa com fileiras de dentes,
  *     os tentáculos saindo da borda e se enrolando nas pontas;
  *  C  o caos: a massa se rasga em espinhos e lobos, os tentáculos esticados ao máximo;
@@ -141,8 +142,11 @@ public final class FormaAzathoth {
         return f;
     }
 
+    /** O aglomerado de bolhas sai mais (30%); as outras quatro dividem o resto. */
     private static int sorteio(int semente, long k) {
-        return Math.min(FORMAS - 1, (int) (h(semente, (int) k, 71) * FORMAS));
+        double u = h(semente, (int) k, 71);
+        if (u < 0.3) return NEVOA;
+        return 1 + Math.min(FORMAS - 2, (int) ((u - 0.3) / 0.7 * (FORMAS - 1)));
     }
 
     /** Quanto de cada forma {A, B, C, D, E} ele tem, "idade" segundos depois de surgir (sempre soma 1). */
@@ -263,6 +267,25 @@ public final class FormaAzathoth {
         return new double[]{ex / l, ey / l, ez / l};
     }
 
+    // ---------------- Forma A: o aglomerado de bolhas ----------------
+
+    /** A frente (horizontal, para onde a boca olha), o lado (horizontal) e o alto: {fx, fz, sx, sz}. */
+    public static double[] quadro(double ax, double ay, double az) {
+        double l = Math.sqrt(ax * ax + az * az);
+        double fx = l < 1.0E-4 ? 1 : ax / l, fz = l < 1.0E-4 ? 0 : az / l;
+        return new double[]{fx, fz, -fz, fx};
+    }
+
+    /** Larga (de lado), achatada (de cima a baixo), com as bolhas fazendo calombos. */
+    public static double aglomerado(double nx, double ny, double nz, double t, int s, double ax, double ay, double az) {
+        double[] q = quadro(ax, ay, az);
+        double cf = nx * q[0] + nz * q[1], cs = nx * q[2] + nz * q[3];
+        double r = 1.0 / Math.sqrt((cf / 0.95) * (cf / 0.95) + (cs / 1.55) * (cs / 1.55) + (ny / 0.72) * (ny / 0.72));
+        double calombo = 1 - Math.abs(perlin(nx * 3.2 + ox(s) + t * 0.04, ny * 3.2 + oy(s), nz * 3.2 + oz(s) - t * 0.03));
+        double miudo = 1 - Math.abs(perlin(nx * 8 + oz(s), ny * 8 - t * 0.05, nz * 8 + ox(s)));
+        return r * (0.94 + 0.1 * calombo * calombo + 0.04 * miudo * miudo);
+    }
+
     // ---------------- Forma D: o vórtice ----------------
 
     /** O quanto a boca do vórtice está aberta (ângulo a partir do eixo). */
@@ -324,7 +347,7 @@ public final class FormaAzathoth {
     /** O raio (1 = o raio dele) na direção (nx, ny, nz) agora, misturando as formas pelos pesos. */
     public static double forma(double nx, double ny, double nz, double t, int s, double ax, double ay, double az, double[] p) {
         double r = 0;
-        if (p[NEVOA] > 0) r += p[NEVOA] * deformacao(nx, ny, nz, t, s);
+        if (p[NEVOA] > 0) r += p[NEVOA] * aglomerado(nx, ny, nz, t, s, ax, ay, az);
         if (p[BOCA] > 0) r += p[BOCA] * boca(nx, ny, nz, t, s, ax, ay, az);
         if (p[CAOS] > 0) r += p[CAOS] * caos(nx, ny, nz, t, s);
         if (p[VORTICE] > 0) r += p[VORTICE] * vortice(nx, ny, nz, t, s, ax, ay, az);
@@ -336,7 +359,8 @@ public final class FormaAzathoth {
 
     /** Grossura do tentáculo i em s (0 = na massa, 1 = na ponta). Na fera, os membros são grossos e o resto, fino. */
     public static double grossura(int i, double s, double raio, double[] p) {
-        double normal = raio * 0.05 * (1.0 + 0.45 * p[BOCA]) * (1.0 - 0.84 * s);
+        // no aglomerado eles são finos
+        double normal = raio * 0.05 * (1.0 + 0.45 * p[BOCA] - 0.45 * p[NEVOA]) * (1.0 - 0.84 * s);
         if (p[FERA] <= 0) return normal;
         double fera = i < MEMBROS ? raio * 0.075 * (1.0 - 0.8 * s) : raio * 0.026 * (1.0 - 0.85 * s);
         return normal + (fera - normal) * p[FERA];
@@ -439,9 +463,10 @@ public final class FormaAzathoth {
         boolean membro = i < MEMBROS;
         double comp = raio * (0.95 + 0.35 * p[BOCA] + 0.25 * p[CAOS] + 0.6 * p[VORTICE] + (membro ? 0.3 : 0.95) * p[FERA]) * estende;
         double base = raio * forma(dx, dy, dz, t, semente, ax, ay, az, p) * 0.95;
-        double enrola = p[BOCA] * s * s * 4.0;
+        // na boca as pontas se enrolam; no aglomerado se enrolam em ganchos
+        double enrola = (p[BOCA] + 1.3 * p[NEVOA]) * s * s * 4.0;
         double rigido = membro ? 1.0 - 0.8 * p[FERA] : 1.0 + 0.6 * p[FERA];
-        double curva = comp * (0.3 * s + 0.22 * p[BOCA] * s * s * s) * rigido;
+        double curva = comp * (0.3 * s + (0.22 * p[BOCA] + 0.3 * p[NEVOA]) * s * s * s) * rigido;
         double a = Math.sin(s * 3.1 + t * 0.5 + fase + enrola), b = Math.cos(s * 2.3 - t * 0.37 + fase * 1.7 + enrola);
         double dist = base + comp * s;
         double x = dx * dist + (ux * a + wx * b) * curva, y2 = dy * dist + (uy * a + wy * b) * curva, z = dz * dist + (uz * a + wz * b) * curva;

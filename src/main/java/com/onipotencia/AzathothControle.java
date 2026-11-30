@@ -280,7 +280,7 @@ public final class AzathothControle {
         if (!nivel.isPositionEntityTicking(BlockPos.containing(s.x, s.y, s.z))) return;
         com.onipotencia.entity.AzathothCoracao novo = ModEntities.AZATHOTH.get().create(nivel);
         if (novo == null) return;
-        novo.moveTo(s.x, s.y - com.onipotencia.entity.AzathothCoracao.TAMANHO / 2.0, s.z);
+        novo.moveTo(s.x, s.y - com.onipotencia.entity.AzathothCoracao.ALTURA / 2.0, s.z);
         s.coracao = novo.getUUID();
         nivel.addFreshEntity(novo);
     }
@@ -353,7 +353,7 @@ public final class AzathothControle {
             int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
             if (nivel.hasChunk(bx >> 4, bz >> 4)) {
                 double chao = Math.max(nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz), nivel.getSeaLevel());
-                double alvoY = chao + r * 0.6;
+                double alvoY = chao + r * 0.5;
                 ay = Mth.clamp((alvoY - s.y) * 0.01, -vel, vel);
             }
         }

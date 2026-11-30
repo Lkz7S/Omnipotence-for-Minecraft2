@@ -11,14 +11,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 
 /**
- * O coração de Azathoth: uma entidade de verdade, com uma caixa de colisão pequena, no centro da massa.
+ * O coração de Azathoth: uma entidade de verdade, com uma caixa de colisão do tamanho de uma casa, no centro da massa.
+ * Não dá para atacá-la (nem mirar nela): a mira e os golpes passam direto.
  *
  * Ela segue o centro dele a cada tique (quem decide onde ele está é a presença, em Azathoth). Nada a fere, /kill não
  * a tira, e ela não é salva com o chunk: se sumir (o chunk descarregou, ou algum poder a apagou), Azathoth faz outra.
  * É nela que o Onipotente fica quando vira Azathoth. O desenho dele inteiro é feito pelo cliente (AzathothCliente).
  */
 public class AzathothCoracao extends Entity {
-    public static final float TAMANHO = 4.0F;
+    /** Do tamanho de uma casa. */
+    public static final float LARGURA = 12.0F, ALTURA = 10.0F;
 
     public AzathothCoracao(EntityType<? extends AzathothCoracao> tipo, Level nivel) {
         super(tipo, nivel);
@@ -42,7 +44,7 @@ public class AzathothCoracao extends Entity {
             this.discard(); // ele foi embora (ou já tem outro coração)
             return;
         }
-        this.setPos(s.x, s.y - TAMANHO / 2.0, s.z);
+        this.setPos(s.x, s.y - ALTURA / 2.0, s.z);
     }
 
     @Override
@@ -57,6 +59,16 @@ public class AzathothCoracao extends Entity {
 
     @Override
     public boolean isPickable() {
+        return false;
+    }
+
+    @Override
+    public boolean isAttackable() {
+        return false;
+    }
+
+    @Override
+    public boolean skipAttackInteraction(Entity atacante) {
         return true;
     }
 

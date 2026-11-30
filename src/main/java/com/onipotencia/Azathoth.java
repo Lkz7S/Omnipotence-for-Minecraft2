@@ -284,12 +284,14 @@ public final class Azathoth {
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
         dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
-        // longe o bastante para caber inteiro na tela (perto demais ele cobre tudo e parece não sair do lugar)
-        double dist = raio * 2.2 + 64;
+        // perto: a frente dele fica a ~150 blocos, raspando no chão (dá para ver ele comendo o terreno na sua frente)
+        double dist = raio * 0.95 + 150;
         Ser s = new Ser();
         s.x = p.getX() + dir.x * dist;
         s.z = p.getZ() + dir.z * dist;
-        s.y = Math.max(p.getY(), nivel.getSeaLevel()) + raio * 0.6;
+        int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
+        double chao = nivel.hasChunk(bx >> 4, bz >> 4) ? nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) : p.getY();
+        s.y = Math.max(Math.max(chao, p.getY() - 20), nivel.getSeaLevel()) + raio * 0.5;
         s.casaX = p.getX();
         s.casaZ = p.getZ();
         s.raio = raio;
@@ -388,24 +390,34 @@ public final class Azathoth {
         return false;
     }
 
-    /** O terreno dentro da massa vai sumindo, de cima para baixo (como se afundasse nele). */
+    /** Um ponto está dentro da forma de agora dele? (folga: 1 = a superfície) */
+    static boolean dentro(Ser s, double r, double[] pesos, double t, double x, double y, double z, double folga) {
+        double dx = x - s.x, dy = y - s.y, dz = z - s.z;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < r * 0.6) return true;
+        if (d > r * 1.75 * folga) return false;
+        double f = FormaAzathoth.forma(dx / d, dy / d, dz / d, t, s.semente, s.ax, s.ay, s.az, pesos);
+        return d <= r * f * folga;
+    }
+
+    /** O terreno dentro da massa vai sumindo, de cima para baixo (como se afundasse nele). A massa tem a forma de agora. */
     private static void devorarTerreno(ServerLevel nivel, Ser s, double r) {
         RandomSource rnd = nivel.random;
-        double alcance = r * 1.02;
+        double alcance = r * 1.75;
         int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
         if (s.y - alcance > max || s.y + alcance < min) return;
-        for (int i = 0; i < 160; i++) {
+        long tempo = nivel.getGameTime();
+        double[] pesos = s.pesos(tempo);
+        double t = tempo / 20.0;
+        for (int i = 0; i < 260; i++) {
             double ang = rnd.nextDouble() * Math.PI * 2, rr = alcance * Math.sqrt(rnd.nextDouble());
             int x = Mth.floor(s.x + Math.cos(ang) * rr), z = Mth.floor(s.z + Math.sin(ang) * rr);
             if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
-            double dx = x + 0.5 - s.x, dz = z + 0.5 - s.z;
-            double h2 = alcance * alcance - dx * dx - dz * dz;
-            if (h2 <= 0) continue;
-            double meia = Math.sqrt(h2);
-            int topo = Math.min(max, Mth.floor(s.y + meia)), fundo = Math.max(min, Mth.ceil(s.y - meia));
-            if (topo < fundo) continue;
-            int y = Math.min(topo, nivel.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
-            for (int k = 0; k < 3 && y - k >= fundo; k++) devorarBloco(nivel, new BlockPos(x, y - k, z));
+            int y = Math.min(max, nivel.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+            for (int k = 0; k < 3 && y - k >= min; k++) {
+                if (!dentro(s, r, pesos, t, x + 0.5, y - k + 0.5, z + 0.5, 1.02)) break;
+                devorarBloco(nivel, new BlockPos(x, y - k, z));
+            }
         }
     }
 
@@ -456,7 +468,7 @@ public final class Azathoth {
             if (poupado(e)) continue;
             Vec3 pe = e.getBoundingBox().getCenter();
             double d = pe.distanceTo(c);
-            boolean tocou = d < r * 0.97;
+            boolean tocou = d < r * 1.75 && dentro(s, r, pesos, t, pe.x, pe.y, pe.z, 0.97);
             if (!tocou && d < r * 2.6) {
                 for (Vec3 ponta : pontas) {
                     if (ponta.distanceToSqr(pe) < raioPonta * raioPonta) {

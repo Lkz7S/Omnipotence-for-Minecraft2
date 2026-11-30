@@ -54,8 +54,10 @@ public final class Estruturas {
             {"minecraft:igloo", " iglu", " igloo"},
             {"minecraft:swamp_hut", " cabana da bruxa", " casa da bruxa", " witch hut", " swamp hut", " cabana de la bruja", " choza de bruja", " casa de la bruja"},
             {"minecraft:monument", " monumento", " monument", " templo do oceano", " templo oceanico"},
-            {"minecraft:fortress", " fortaleza do nether", " nether fortress", " fortaleza del nether"},
-            {"minecraft:stronghold", " fortaleza", " stronghold"},
+            {"minecraft:fortress", " fortaleza do nether", " fortaleza no nether", " fortaleza do inferno", " nether fortress",
+                    " fortaleza del nether", " fortaleza de nether"},
+            {"minecraft:stronghold", " stronghold", " fortaleza do end", " fortaleza do fim", " fortaleza subterranea",
+                    " fortaleza do portal", " fortaleza com portal", " fortaleza del end", " fortaleza subterranea"},
             {"minecraft:bastion_remnant", " bastiao", " bastion"},
             {"minecraft:end_city", " cidade do end", " end city", " ciudad del end"},
             {"minecraft:ancient_city", " cidade antiga", " ancient city", " ciudad antigua", " cidade ancestral"},
@@ -81,7 +83,15 @@ public final class Estruturas {
         for (String[] linha : DO_JOGO) {
             for (int i = 1; i < linha.length; i++) if (d.tem(linha[i])) return linha[0];
         }
+        // "fortaleza" sozinha: a do Nether (é a que todo mundo chama de fortaleza); "stronghold" / "fortaleza do End" é a outra
+        if (d.tem(" fortaleza", " fortress", " fortalezas")) return "minecraft:fortress";
         return null;
+    }
+
+    /** O nome da estrutura no idioma do jogador ("Fortaleza do Nether", não "fortress"). */
+    static net.minecraft.network.chat.Component nome(String id) {
+        String path = id.substring(id.indexOf(':') + 1);
+        return Desejos.msg("estrutura_nome_" + path);
     }
 
     private static Forma forma(Desejos.Pedido d) {
@@ -124,7 +134,9 @@ public final class Estruturas {
     private static void criarDoJogo(ServerPlayer p, String id) {
         int distancia = id.equals("minecraft:mansion") ? 64 : id.contains("village") || id.contains("city") ? 40 : 24;
         BlockPos pos = p.blockPosition().relative(p.getDirection(), distancia);
-        Desejos.ok(p, "estrutura_jogo", id.substring(id.indexOf(':') + 1).replace('_', ' '));
+        Desejos.ok(p, "estrutura_jogo", nome(id));
+        if (id.equals("minecraft:fortress")) Desejos.responder(p, Desejos.msg("estrutura_dica_fortaleza")
+                .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
         Desejos.comando(p, "place structure " + id + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
     }
 

@@ -205,6 +205,10 @@ public final class Interpretador {
         if (intencao == 2) return bruto(50, clausula);
 
         String n0 = Desejos.normalizar(clausula);
+        // um item/criatura com o nome exato vem antes dos padrões: "bota de ferro" é a bota, não "botar ferro";
+        // "bote de roble" é o barco, não "botar carvalho"
+        Achado exato = acharLiteral(semFillerInicial(n0), ITEM | MOB, id);
+        if (exato != null && exato.pontos >= 95) return exato.resultado(40);
         Resultado padrao = padroes(n0, id);
         if (padrao != null) return padrao;
         String n = semFillerInicial(n0);
@@ -417,7 +421,20 @@ public final class Interpretador {
 
     private static final int ITEM = 1, MOB = 2, EFEITO = 4, ENCANTAMENTO = 8, TODOS = 15, BLOCO = 16;
 
-    private record Nome(int tipo, String id, List<String> tokens, List<String> tokensId, boolean ruim) {}
+    private record Nome(int tipo, String id, List<String> tokens, List<String> tokensId, boolean ruim, List<String> tokensLiteral) {}
+
+    /** Só artigos e preposições: o resto da frase pode ser parte do nome ("bota" é a bota, não o verbo botar). */
+    private static final Set<String> PARADA = conjunto("de", "do", "da", "dos", "das", "o", "a", "os", "as", "um", "uma", "uns", "umas",
+            "the", "of", "an", "el", "la", "los", "las", "un", "una", "del", "com", "with", "con", "em", "en", "in", "e", "y", "and");
+
+    private static List<String> tokensLiteral(String normalizado, Idioma id) {
+        List<String> out = new ArrayList<>();
+        for (String w : normalizado.split(" ")) {
+            if (w.isEmpty() || PARADA.contains(w)) continue;
+            out.add(Desejos.singular(w, id));
+        }
+        return out;
+    }
 
     private static final class Achado {
         int tipo;
@@ -503,7 +520,8 @@ public final class Interpretador {
         return new Nome(tipo, rl.toString(),
                 Desejos.tokens(Desejos.normalizar(traduzido), id),
                 Desejos.tokens(rl.getPath().replace('_', ' '), Idioma.EN),
-                ruim);
+                ruim,
+                tokensLiteral(Desejos.normalizar(traduzido), id));
     }
 
     /** Pontua o quanto as palavras pedidas batem com um nome (100 = igual, ~60 = falta especificar, 0 = nada). */
@@ -533,10 +551,15 @@ public final class Interpretador {
     }
 
     private static Achado melhor(List<String> pedido, int tipos, Idioma id) {
+        return melhor(pedido, tipos, id, false);
+    }
+
+    private static Achado melhor(List<String> pedido, int tipos, Idioma id, boolean literal) {
         Achado melhor = null;
         for (Nome nm : nomes(id)) {
             if ((nm.tipo() & tipos) == 0) continue;
-            int p = Math.max(pontuar(pedido, nm.tokens()), pontuar(pedido, nm.tokensId()));
+            int p = literal ? pontuar(pedido, nm.tokensLiteral())
+                    : Math.max(pontuar(pedido, nm.tokens()), pontuar(pedido, nm.tokensId()));
             if (p <= 0) continue;
             // empate: fica com o último da lista (ex: "picareta" -> a de netherite)
             int tipo = (nm.tipo() & ITEM) != 0 ? ITEM : nm.tipo();
@@ -561,6 +584,15 @@ public final class Interpretador {
     }
 
     private static Achado achar(String texto, int tipos, Idioma id) {
+        return achar(texto, tipos, id, false);
+    }
+
+    /** Como achar(), mas sem tirar as palavras "de enfeite" (só artigos e preposições): o nome tem que bater inteiro. */
+    private static Achado acharLiteral(String texto, int tipos, Idioma id) {
+        return achar(texto, tipos, id, true);
+    }
+
+    private static Achado achar(String texto, int tipos, Idioma id, boolean literal) {
         List<String> palavras = new ArrayList<>(Arrays.asList(Desejos.normalizar(texto).split(" ")));
 
         // "com dano infinito", "with 1e100 damage", "con daño de 1000"
@@ -627,8 +659,14 @@ public final class Interpretador {
         }
 
         List<String> todos = new ArrayList<>();
-        for (String t : Desejos.tokens(String.join(" ", resto), id)) {
-            if (!EXTRA.contains(t)) todos.add(t);
+        if (literal) {
+            for (String t : tokensLiteral(String.join(" ", resto), id)) {
+                if (!EXTRA.contains(t) || t.equals("bota") || t.equals("bote")) todos.add(t);
+            }
+        } else {
+            for (String t : Desejos.tokens(String.join(" ", resto), id)) {
+                if (!EXTRA.contains(t)) todos.add(t);
+            }
         }
         if (todos.isEmpty()) return null;
 
@@ -654,10 +692,10 @@ public final class Interpretador {
         }
 
         // Primeiro com todas as palavras ("livro encantado" é um item!), depois sem as qualidades
-        Achado a = melhor(todos, tipos, id);
+        Achado a = melhor(todos, tipos, id, literal);
         List<String> usadas = todos;
         if ((a == null || a.pontos < 90) && !semFlags.isEmpty() && semFlags.size() < todos.size()) {
-            Achado b = melhor(semFlags, tipos, id);
+            Achado b = melhor(semFlags, tipos, id, literal);
             if (b != null && (a == null || b.pontos > a.pontos)) {
                 a = b;
                 usadas = semFlags;
