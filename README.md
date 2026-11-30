@@ -130,7 +130,7 @@ A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e tom
 - **Reescrever como uma dimensão é feita:** "trocar netherrack por gelo no nether", "transformar o end em ouro", "trocar pedra por ar no overworld". Vale para o terreno que já existe **e** para o que ainda vai ser gerado. "limpar regras do nether" para de aplicar.
 - **Destruir:** "destruir o nether" (pede "confirmar"). Todo mundo lá é expulso, ninguém entra mais, e os arquivos dela são **apagados de verdade** quando o servidor desligar. "recriar o nether" a traz de volta, nova em folha. O mundo normal não pode ser destruído.
 
-### 🧊 Dimensões espaciais da 4ª à 9ª
+### 🧊 Dimensões espaciais da 4ª à 11ª
 Tudo acontece **no mesmo mundo**: cada entidade tem coordenadas além de X, Y e Z (guardadas no NBT dela) e cada um vê e toca o bloco da camada da realidade onde está.
 
 | Dimensão | O que é | Como usar |
@@ -145,9 +145,41 @@ Tudo acontece **no mesmo mundo**: cada entidade tem coordenadas além de X, Y e 
 - Quebrar e colocar numa fatia (4D/5D) ou numa profundidade (7D) muda **só ela** (o mundo de sempre continua igual). A transmutação também respeita isso. O passado (6D) só se olha.
 - **Um corpo 3D é incompatível com as dimensões de cima (de propósito):** qualquer criatura que não seja Onipotente, mandada para lá ("mande esse zumbi para w 3"), sofre **cisalhamento dimensional** (dano, náusea, lentidão) até morrer ou voltar. "eleve o zumbi para a 5ª dimensão" dá ao corpo dele mais dimensões.
 - "camadas" lista as camadas salvas; "desativar/ativar/apagar a camada w 2". "voltar para 3D" volta tudo ao normal.
-- A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria e um pouco transparente noutra fatia (4D/5D) e mostra várias imagens na superposição (9D).
-- **Para outros mods:** `com.onipotencia.api.EspacoSuperior` (coordenadas, posto, mesma fatia, bloco visto, possibilidades, registrar um `ProvedorDePossibilidades`) e o evento `MudancaDimensionalEvent`. As coordenadas também ficam no NBT (`onipotencia:w`, `onipotencia:v`, `onipotencia:fase`, `onipotencia:profundidade`, `onipotencia:superposto`, `onipotencia:visao8`, `onipotencia:posto`).
+- A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria e um pouco transparente noutra fatia (4D/5D), mostra várias imagens na superposição (9D), puxa para o vermelho com as leis passando (10D), fica clara com a grade de um arquivo (11D) e cinza quando a existência está pausada.
+- **Para outros mods:** `com.onipotencia.api.EspacoSuperior` (coordenadas, posto, mesma fatia, bloco visto, possibilidades, registrar um `ProvedorDePossibilidades`) e o evento `MudancaDimensionalEvent`. As coordenadas também ficam no NBT (`onipotencia:w`, `onipotencia:v`, `onipotencia:fase`, `onipotencia:profundidade`, `onipotencia:superposto`, `onipotencia:visao8`, `onipotencia:dez`, `onipotencia:onze`, `onipotencia:posto`).
 - As 7 fatias-mundo antigas (ilhas flutuantes, cavernas, terreno do Nether...) continuam: "mundo paralelo 2".
+
+**Cada dimensão parece um lugar de verdade** (como o Nether e o End): a névoa, o céu e as nuvens mudam de cor, a névoa chega mais perto ou mais longe, partículas próprias flutuam no ar, há um som de fundo, e um título aparece ao chegar.
+
+| Dimensão | Clima |
+|---|---|
+| 4ª | turquesa, poeira de luz, zumbido de farol |
+| 5ª | violeta, partículas de portal |
+| 6ª | âmbar/sépia (o passado), cinzas, sinos distantes |
+| 7ª | azul profundo, névoa bem perto (você está dentro de uma esfera), bolhas |
+| 8ª | rosa claro, letras de encantamento, ametista |
+| 9ª | arco-íris mudando, poeira de todas as cores |
+| 10ª | carmesim, esporos que "caem" para onde a gravidade manda; sem luz: escuridão total |
+| 11ª | branco: o vazio de fora do mundo |
+
+#### ⚖ 10ª dimensão: os axiomas
+Aqui você não muda blocos nem representações: muda **as regras que dizem o que um bloco é**. O mundo parece o mesmo, mas quem está na 10ª dimensão vive sob outras leis (salvas no mundo):
+
+- **Gravidade em 10 sentidos:** baixo, cima, norte, sul, leste, oeste, **ana** e **kata** (você cai através das fatias da 4ª dimensão), **dentro** e **fora** (cai pela esfera da 7ª). "a gravidade cai para cima", "a gravidade puxa para o leste", "gravidade para ana". A câmera tomba para o lado da queda.
+- **Existência:** "a madeira não existe", "minérios não existem", "a água não existe", "o vidro não existe", "a pedra volta a existir" (vale para blocos de outros mods pelo nome, e por categoria: madeira, pedra, terra, areia, folhas, flores, plantas, minérios, vidro, lã, água/lava). Os blocos somem: não aparecem, não seguram, não dá para mirar neles.
+- **Tempo não linear:** você e as criaturas voltam alguns segundos de vez em quando, as criaturas engasgam e o céu anda para frente e para trás.
+- **A matéria não colide:** só o chão, no sentido da gravidade, segura.
+- **A luz não existe** · **o dano cura** (causalidade invertida) · "axiomas" (lista) · "axiomas normais".
+- **Hot-swap:** "recarregar a realidade" (ou "hot swap") recarrega dados, receitas, tags, texturas e modelos **sem sair do mundo**, e redesenha tudo.
+
+Entre com "entrar na décima dimensão"; as leis valem só para quem está nela.
+
+#### ◎ 11ª dimensão: fora do mundo
+"sair do mundo" (ou "décima primeira dimensão"): você sai e vê o mundo de fora, como observador. Tecla **O** abre o **Observatório**:
+- **Pausar a existência:** nada acontece no mundo (tempo, criaturas, blocos, água, fogo, máquinas), só você observa. Os pedaços do mundo continuam carregando para você ver.
+- **Editar como um arquivo:** hora, clima, dificuldade, cada criatura (apagar, duplicar, trazer, congelar) e uma caixa para escrever qualquer desejo.
+- **Duplicar o mundo** e **escolher qual versão é real**: "Já" troca agora tudo o que está carregado em volta dos jogadores pelos blocos da versão (com o conteúdo de baús e fornalhas); "↻" faz a versão inteira virar o mundo quando ele for aberto de novo (o estado de antes fica guardado como cópia de segurança). As versões ficam na pasta do mundo, em `onipotencia_versoes`.
+- "voltar para o mundo" devolve você ao lugar e ao modo de jogo de antes.
 
 ### ✦ Transmutação e manipulação de entidades
 - **Blocos (qualquer um, inclusive de outros mods):** "transforme esse bloco em ouro" (o que você olha), "a água vira lava", "a grama vira obsidiana" (num raio de 16), "transforme toda a pedra num raio de 30 em ar", "transforme tudo num raio de 5 em vidro", "transforme o bloco na minha mão em diamante". Escadas e troncos mantêm a direção. Áreas grandes (até 256 de raio) vão aos poucos, sem travar.
