@@ -130,33 +130,43 @@ A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e tom
 - **Reescrever como uma dimensão é feita:** "trocar netherrack por gelo no nether", "transformar o end em ouro", "trocar pedra por ar no overworld". Vale para o terreno que já existe **e** para o que ainda vai ser gerado. "limpar regras do nether" para de aplicar.
 - **Destruir:** "destruir o nether" (pede "confirmar"). Todo mundo lá é expulso, ninguém entra mais, e os arquivos dela são **apagados de verdade** quando o servidor desligar. "recriar o nether" a traz de volta, nova em folha. O mundo normal não pode ser destruído.
 
-### 🧊 Dimensões espaciais da 4ª à 11ª
-Tudo acontece **no mesmo mundo**: cada entidade tem coordenadas além de X, Y e Z (guardadas no NBT dela) e cada um vê e toca o bloco da camada da realidade onde está.
+### 🧊 Dimensões espaciais da 0ª à 11ª
+**Cada dimensão é um mundo de verdade** (como o Nether e o End). Entrar numa dimensão leva você para o mundo dela; ir para outra tira você desta (você nunca fica "na 6ª e na 5ª ao mesmo tempo"). E como são mundos diferentes, **quem está numa dimensão não vê, não toca, não ataca e não é atacado por quem está noutra** — as criaturas da 3ª nem sabem que você existe.
 
-| Dimensão | O que é | Como usar |
-|---|---|---|
-| **4ª (W)** | Fatias do mesmo lugar. Um bloco pode existir em W=0 e não em W=1; uma criatura em W=0 não toca, não acerta e não é acertada por quem está em W=1. As fatias **vizinhas aparecem transparentes**; as mais longe, nada. | "w 2", "ir para a quarta dimensão", teclas **Y/H** |
-| **5ª (V)** | Um segundo eixo, perpendicular ao W: as fatias formam um plano inteiro. | "quinta dimensão 1", teclas **U/J** |
-| **6ª** | Um círculo minúsculo em cada ponto. Girar nele mostra o lugar **como ele era** (a história de cada bloco que mudou fica gravada); 360° volta ao presente. | "girar 90", tecla **R** (agachado: volta), "reviver a história" (replay), "restaurar o passado" (traz o que você vê para o presente) |
-| **7ª** | Uma esfera minúscula em cada ponto. Mergulhando, o **mundo se reorganiza** (cada bloco vira um parente dele; vale para blocos de outros mods). Cada profundidade guarda os seus blocos. | "mergulhar", "profundidade 3", "emergir", tecla **G** (agachado: emerge) |
-| **8ª** | A dimensão da **representação**: o bloco é o mesmo, mas muda como ele é descrito: aparência, som, colisão e o que solta. Cada bloco tem 50 representações, ou você descreve uma. Vale para todos os jogadores. | "representação 12 da pedra", "na oitava dimensão a pedra parece vidro, soa como lã e solta diamante", "esse bloco sem colisão", "representação original da pedra", "entrar na oitava dimensão" (mostra a representação de cada bloco que você olha) |
-| **9ª** | A **possibilidade pura**: você vê todos os estados possíveis de cada bloco ao mesmo tempo (transparentes, sobrepostos) e as criaturas em várias versões. Clique direito com a mão vazia **colapsa** o bloco num estado. "efeito observador": criaturas só existem quando alguém olha; fora da vista ficam paradas e, ao serem vistas, colapsam num lugar. | "entrar na nona dimensão", "colapsar", "ativar efeito observador" |
+| Dimensão | O mundo | A câmera | Como entrar |
+|---|---|---|---|
+| **0ª** | Um **ponto**: não há espaço. Você fica travado num lugar só, sem movimento, sem mundo em volta e sem colisão. | Tela preta com **um pixel** no meio (você). | "dimensão zero", "0d" |
+| **1ª** | Uma **linha** (só o eixo x). Só existe para frente e para trás; ninguém passa por ninguém. Blocos e criaturas existem só na linha. | **De lado**, sem perspectiva (side-scroller puro); a câmera não vira. Mexa o mouse para a direita/esquerda para olhar para frente/trás. | "primeira dimensão", "1d" |
+| **2ª** | Um **plano** (x e z): não há cima nem baixo, ninguém cai, sobe ou pula. Árvores em corte, lagos, rochas com minérios. | **De cima**, sem perspectiva (top-down). **F5**: o plano visto "de lado", como um ser do plano o vê. | "segunda dimensão", "2d" |
+| **3ª** | O mundo normal (e qualquer mundo do jogo ou de outros mods). | Normal. | "voltar para a 3D" |
+| **4ª** | Ilhas soltas num vazio turquesa. Dentro dela, o eixo **W**: cada valor é uma fatia diferente (as vizinhas aparecem transparentes). | Balança devagar, campo de visão mais aberto. | "quarta dimensão", tecla **Y** (H anda para trás; no W 0 volta para a 3D) |
+| **5ª** | Montanhas altíssimas, e o eixo **V**. | Sobe e desce de leve, ainda mais aberto. | "quinta dimensão", **U/J** |
+| **6ª** | O mundo **como nasceu**, antes de qualquer mudança. O círculo do tempo: girar mostra o passado deste mundo; 360° volta ao presente. | Inclina junto com o ângulo do círculo. | "sexta dimensão", **R** (girar), "reviver a história", "restaurar o passado" |
+| **7ª** | **Dentro da esfera**: cavernas profundas, escuras e azuis. Mergulhando, o mundo se reorganiza. | Fecha conforme você mergulha. | "sétima dimensão", **G** (mergulhar; agachado emerge; no 0 volta para a 3D) |
+| **8ª** | O mundo rosa das **representações**: aparência, som, colisão e o que cada bloco solta. | O campo de visão pulsa. | "oitava dimensão", "representação 12 da pedra", "a pedra parece vidro" |
+| **9ª** | **Todas as possibilidades lado a lado** (biomas misturados em xadrez), e a superposição: blocos em todos os estados, criaturas em várias versões. | Treme entre possibilidades. | "nona dimensão", "colapsar", "efeito observador" |
+| **10ª** | O **mesmo mundo da 3ª**, mas sob os axiomas (abaixo). | Tomba para o lado da gravidade. | "décima dimensão" |
+| **11ª** | **Fora do mundo**: uma sala branca sem fim com a **maquete** do mundo de onde você saiu. | Sempre de fora, longe, atrás de você. | "sair do mundo" (abaixo) |
 
-- Quebrar e colocar numa fatia (4D/5D) ou numa profundidade (7D) muda **só ela** (o mundo de sempre continua igual). A transmutação também respeita isso. O passado (6D) só se olha.
-- **Um corpo 3D é incompatível com as dimensões de cima (de propósito):** qualquer criatura que não seja Onipotente, mandada para lá ("mande esse zumbi para w 3"), sofre **cisalhamento dimensional** (dano, náusea, lentidão) até morrer ou voltar. "eleve o zumbi para a 5ª dimensão" dá ao corpo dele mais dimensões.
-- "camadas" lista as camadas salvas; "desativar/ativar/apagar a camada w 2". "voltar para 3D" volta tudo ao normal.
-- A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria e um pouco transparente noutra fatia (4D/5D), mostra várias imagens na superposição (9D), puxa para o vermelho com as leis passando (10D), fica clara com a grade de um arquivo (11D) e cinza quando a existência está pausada.
-- **Para outros mods:** `com.onipotencia.api.EspacoSuperior` (coordenadas, posto, mesma fatia, bloco visto, possibilidades, registrar um `ProvedorDePossibilidades`) e o evento `MudancaDimensionalEvent`. As coordenadas também ficam no NBT (`onipotencia:w`, `onipotencia:v`, `onipotencia:fase`, `onipotencia:profundidade`, `onipotencia:superposto`, `onipotencia:visao8`, `onipotencia:dez`, `onipotencia:onze`, `onipotencia:posto`).
+- **Um corpo 3D é incompatível com as dimensões de cima (de propósito):** criaturas da 3ª levadas para lá ("mande esse zumbi para a quinta dimensão") sofrem **cisalhamento dimensional** até morrer ou voltar. As criaturas que nascem num mundo de cima já são feitas para ele. "eleve o zumbi para a 5ª dimensão" dá ao corpo mais dimensões.
+- Na 1ª e na 2ª, cada bloco do plano é uma **célula inteira** (da altura de uma criatura): quebrar ou pôr muda a célula toda. Bordas invisíveis seguram o universo.
+- "voltar para a 3D" (ou "sair da quinta dimensão") leva você de volta ao mundo de onde saiu: perto de onde estava, ou no lugar correspondente se você andou muito.
+- "camadas" lista as camadas salvas (fatias de W/V, profundidades); "desativar/ativar/apagar a camada w 2".
+- A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria noutra fatia (4D/5D), mostra várias imagens na superposição (9D), puxa para o vermelho com as leis passando (10D), fica clara com a grade de um arquivo (11D) e cinza quando a existência está pausada.
+- **Para outros mods:** `com.onipotencia.api.EspacoSuperior` (coordenadas, posto, mundo de cada dimensão, bloco visto, possibilidades, registrar um `ProvedorDePossibilidades`) e o evento `MudancaDimensionalEvent`. Os mundos são `onipotencia:dimensao_0` … `onipotencia:dimensao_11`. As coordenadas também ficam no NBT (`onipotencia:w`, `onipotencia:v`, `onipotencia:fase`, `onipotencia:profundidade`, `onipotencia:superposto`, `onipotencia:visao8`, `onipotencia:posto`).
 - As 7 fatias-mundo antigas (ilhas flutuantes, cavernas, terreno do Nether...) continuam: "mundo paralelo 2".
 
-**Cada dimensão parece um lugar de verdade** (como o Nether e o End): a névoa, o céu e as nuvens mudam de cor, a névoa chega mais perto ou mais longe, partículas próprias flutuam no ar, há um som de fundo, e um título aparece ao chegar.
+**Cada dimensão tem o seu clima**: a névoa, o céu e as nuvens mudam de cor, partículas próprias flutuam no ar, há um som de fundo, e um título aparece ao chegar.
 
 | Dimensão | Clima |
 |---|---|
+| 0ª | nada: preto |
+| 1ª | azul-acinzentado claro, sem céu |
+| 2ª | cor de papel, sem céu |
 | 4ª | turquesa, poeira de luz, zumbido de farol |
 | 5ª | violeta, partículas de portal |
 | 6ª | âmbar/sépia (o passado), cinzas, sinos distantes |
-| 7ª | azul profundo, névoa bem perto (você está dentro de uma esfera), bolhas |
+| 7ª | azul profundo, névoa bem perto, bolhas |
 | 8ª | rosa claro, letras de encantamento, ametista |
 | 9ª | arco-íris mudando, poeira de todas as cores |
 | 10ª | carmesim, esporos que "caem" para onde a gravidade manda; sem luz: escuridão total |
@@ -172,14 +182,21 @@ Aqui você não muda blocos nem representações: muda **as regras que dizem o q
 - **A luz não existe** · **o dano cura** (causalidade invertida) · "axiomas" (lista) · "axiomas normais".
 - **Hot-swap:** "recarregar a realidade" (ou "hot swap") recarrega dados, receitas, tags, texturas e modelos **sem sair do mundo**, e redesenha tudo.
 
-Entre com "entrar na décima dimensão"; as leis valem só para quem está nela.
+Entre com "entrar na décima dimensão": as leis valem para tudo o que está no mundo da 10ª dimensão (e os blocos de verdade continuam guardados; revogando o axioma, eles voltam).
 
 #### ◎ 11ª dimensão: fora do mundo
-"sair do mundo" (ou "décima primeira dimensão"): você sai e vê o mundo de fora, como observador. Tecla **O** abre o **Observatório**:
-- **Pausar a existência:** nada acontece no mundo (tempo, criaturas, blocos, água, fogo, máquinas), só você observa. Os pedaços do mundo continuam carregando para você ver.
-- **Editar como um arquivo:** hora, clima, dificuldade, cada criatura (apagar, duplicar, trazer, congelar) e uma caixa para escrever qualquer desejo.
-- **Duplicar o mundo** e **escolher qual versão é real**: "Já" troca agora tudo o que está carregado em volta dos jogadores pelos blocos da versão (com o conteúdo de baús e fornalhas); "↻" faz a versão inteira virar o mundo quando ele for aberto de novo (o estado de antes fica guardado como cópia de segurança). As versões ficam na pasta do mundo, em `onipotencia_versoes`.
-- "voltar para o mundo" devolve você ao lugar e ao modo de jogo de antes.
+"sair do mundo" (ou "décima primeira dimensão") leva você para fora: uma sala branca sem fim, com a **maquete** do mundo de onde você saiu em cima de uma mesa (1 bloco da maquete = 4×4 blocos do mundo; a coluna vermelha marca onde você estava). Você continua jogando normalmente (mesmo modo de jogo); a câmera fica de fora, atrás de você. Tecla **O** abre o **Observatório**:
+- **Pausar a existência:** nada acontece no mundo (tempo, criaturas, blocos, água, fogo, máquinas). Só os jogadores continuam.
+- **Editar como um arquivo:** hora, clima, dificuldade, cada criatura do mundo de onde você saiu (apagar, duplicar, trazer para perto de você, congelar), refazer a maquete e uma caixa para escrever qualquer desejo.
+- **Duplicar o mundo** e **escolher qual versão é real**: "Já" troca agora os blocos em volta dos jogadores (e de onde quem está fora saiu) pelos da versão, com o conteúdo de baús e fornalhas; "↻" faz a versão inteira virar o mundo quando ele for aberto de novo (o estado de antes fica guardado como cópia de segurança). As versões ficam na pasta do mundo, em `onipotencia_versoes`.
+- "voltar para o mundo" devolve você ao lugar de onde saiu.
+- Quem ficou preso no modo espectador pela 11ª dimensão da versão 1.11 volta sozinho ao lugar e ao modo de jogo de antes ao entrar no mundo.
+
+### ◉ Azathoth
+"invocar Azathoth" chama o deus cego do centro do caos. Ele aparece devagar no céu, na sua frente, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com veias de luz, névoa viva em volta, tentáculos que se estendem e voltam, dezenas de olhos leitosos e cegos que abrem e fecham sem olhar para nada, e uma corte de seres menores dançando em volta dele. Ele brilha com luz própria e é visto de muito longe.
+- **A presença:** quem chega perto ouve flautas e tambores monótonos, a tela ondula, as cores se separam e a câmera respira. As criaturas fogem dele e esquecem quem atacavam; os jogadores perto ficam tontos, a vista escurece em ondas e eles ouvem sussurros.
+- **Sem perceber, ele devora:** o terreno dentro da massa vai sumindo, as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
+- Não tem caixa de colisão: nada o acerta, nem `/kill`. "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
 
 ### ✦ Transmutação e manipulação de entidades
 - **Blocos (qualquer um, inclusive de outros mods):** "transforme esse bloco em ouro" (o que você olha), "a água vira lava", "a grama vira obsidiana" (num raio de 16), "transforme toda a pedra num raio de 30 em ar", "transforme tudo num raio de 5 em vidro", "transforme o bloco na minha mão em diamante". Escadas e troncos mantêm a direção. Áreas grandes (até 256 de raio) vão aos poucos, sem travar.
