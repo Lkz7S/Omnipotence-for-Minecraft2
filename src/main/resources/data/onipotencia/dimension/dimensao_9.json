@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:overworld",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:checkerboard",
+      "scale": 2,
+      "biomes": [
+        "minecraft:plains",
+        "minecraft:desert",
+        "minecraft:snowy_plains",
+        "minecraft:jungle",
+        "minecraft:mushroom_fields",
+        "minecraft:badlands",
+        "minecraft:cherry_grove",
+        "minecraft:ice_spikes",
+        "minecraft:flower_forest",
+        "minecraft:savanna",
+        "minecraft:dark_forest",
+        "minecraft:swamp"
+      ]
+    },
+    "settings": "minecraft:large_biomes"
+  }
+}

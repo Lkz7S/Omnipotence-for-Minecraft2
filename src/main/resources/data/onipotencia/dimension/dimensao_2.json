@@ -1,0 +1,31 @@
+{
+  "type": "onipotencia:plano",
+  "generator": {
+    "type": "onipotencia:dimensional",
+    "dimensoes": 2,
+    "settings": {
+      "biome": "minecraft:the_void",
+      "layers": [
+        {
+          "block": "minecraft:air",
+          "height": 7
+        },
+        {
+          "block": "minecraft:barrier",
+          "height": 1
+        },
+        {
+          "block": "minecraft:air",
+          "height": 2
+        },
+        {
+          "block": "minecraft:barrier",
+          "height": 1
+        }
+      ],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

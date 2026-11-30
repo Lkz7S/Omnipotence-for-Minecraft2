@@ -24,6 +24,8 @@
     "cliente.LocalPlayerMixin",
     "cliente.RenderChunkRegionMixin",
     "cliente.EntityRenderDispatcherMixin",
-    "cliente.ClientLevelMixin"
+    "cliente.ClientLevelMixin",
+    "cliente.CameraMixin",
+    "cliente.GameRendererMixin"
   ]
 }
