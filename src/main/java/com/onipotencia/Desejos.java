@@ -1108,6 +1108,9 @@ public final class Desejos {
 
         // Palavras que decidem sozinhas o que é o pedido (qualquer frase com elas vai direto para a intenção).
         // Frases com espaço ("buraco negro") valem como frase inteira.
+        prioridade(def("azathoth", true, Azathoth::comando),
+                "azathoth", "azatoth", "azathot", "azatot", "deus cego", "deus idiota", "blind idiot god", "dios ciego",
+                "sultao demonio", "daemon sultan", "sultan demonio", "caos nuclear", "nuclear chaos");
         prioridade(def("buraco_negro", true, BuracosNegros::comando),
                 "buraco negro", "buracos negros", "black hole", "black holes", "agujero negro", "agujeros negros",
                 "hoyo negro", "singularidade", "singularity", "singularidad");
@@ -1167,7 +1170,16 @@ public final class Desejos {
                 "duplique o mundo", "duplicate the world", "duplicar el mundo", "versoes do mundo", "world versions",
                 "versiones del mundo", "fora do mundo", "outside the world", "fuera del mundo", "sair do mundo", "leave the world",
                 "salir del mundo", "saia do mundo", "voltar para o mundo", "voltar ao mundo", "volte para o mundo", "volte ao mundo",
-                "back to the world", "return to the world", "volver al mundo", "regresar al mundo"));
+                "back to the world", "return to the world", "volver al mundo", "regresar al mundo",
+                // 0ª, 1ª, 2ª (e a volta para a 3ª)
+                "primeira dimensao", "segunda dimensao", "terceira dimensao", "first dimension", "second dimension", "third dimension",
+                "primera dimension", "segunda dimension", "tercera dimension", "1st dimension", "2nd dimension", "3rd dimension",
+                "dimensao zero", "zero dimensao", "dimension zero", "dimension cero", "zeroth dimension", "dimensao nula",
+                "flatland", "lineland", "3 dimensao", "3a dimensao", "dimensao 3"));
+        for (int n = 0; n <= 2; n++) {
+            hiper.addAll(List.of(n + " dimensao", n + "a dimensao", n + "o dimensao", n + "ª dimensao", "dimensao " + n, n + "d",
+                    n + "th dimension", "dimension " + n, n + " dimension", n + "a dimension"));
+        }
         for (int n = 4; n <= 11; n++) {
             hiper.addAll(List.of(n + " dimensao", n + "a dimensao", n + "o dimensao", n + "ª dimensao", "dimensao " + n, n + "d",
                     n + "th dimension", "dimension " + n, n + " dimension", n + "a dimension"));
@@ -2437,7 +2449,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "hiperespaco", "axiomas", "observatorio", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "planos", "hiperespaco", "axiomas", "observatorio", "azathoth", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));

@@ -81,6 +81,13 @@ public final class Coordenadas {
         return Camadas.fatia(fw(), fv());
     }
 
+    /** Mesmas coordenadas? (null = tudo na base) */
+    public boolean igual(Coordenadas o) {
+        if (o == null) return ehBase() && posto == 3;
+        return w == o.w && v == o.v && fase == o.fase && prof == o.prof && superposto == o.superposto && visao8 == o.visao8
+                && dez == o.dez && onze == o.onze && posto == o.posto;
+    }
+
     public Coordenadas copia() {
         Coordenadas c = new Coordenadas();
         c.w = w;

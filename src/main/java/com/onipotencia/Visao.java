@@ -64,7 +64,7 @@ public final class Visao {
             s = o != null ? o : Reorganizacao.de(s, co.prof);
         }
         // 10ª dimensão: o bloco só existe se os axiomas deixarem
-        if (co.dez && !s.isAir() && !Axiomas.existe(s)) s = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        if ((co.dez || Mundos.ehDez(e.level())) && !s.isAir() && !Axiomas.existe(s)) s = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         return s;
     }
 
@@ -90,9 +90,12 @@ public final class Visao {
             BlockState vis = eu;
             if (e != null) {
                 Coordenadas co = Hiperespaco.de(e);
+                boolean dez = Mundos.ehDez(e.level()) || (co != null && co.dez);
+                // 10ª dimensão: o que os axiomas apagaram não segura ninguém
+                if (dez && !contorno && Axiomas.temExistencia() && !eu.isAir() && !Axiomas.existe(eu)) return Shapes.empty();
                 if (co != null && !co.vistaBase()) vis = paraEntidade(e, co, lp, eu);
                 // axioma "a matéria não colide": só o chão (no sentido da gravidade) segura
-                if (co != null && co.dez && !contorno && Axiomas.materiaNaoColide() && !Axiomas.ehChao(e, pos)) return Shapes.empty();
+                if (dez && !contorno && Axiomas.materiaNaoColide() && !Axiomas.ehChao(e, pos)) return Shapes.empty();
             }
             Representacoes.Rep r = Representacoes.de(vis, lp, doLugar(e, g));
             int col = r == null ? Representacoes.NORMAL : r.colisao();

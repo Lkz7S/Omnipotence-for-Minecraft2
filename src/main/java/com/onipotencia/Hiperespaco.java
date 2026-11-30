@@ -141,7 +141,8 @@ public final class Hiperespaco {
     public static int postoEfetivo(Entity e) {
         if (onipotente(e)) return 99;
         Coordenadas c = de(e);
-        return c == null ? 3 : c.posto;
+        if (c != null) return c.posto;
+        return e.hasData(ModAttachments.POSTO.get()) ? e.getData(ModAttachments.POSTO) : 3;
     }
 
     /** Entidades fora das 3 dimensões (servidor): para o cisalhamento. */
@@ -432,7 +433,7 @@ public final class Hiperespaco {
                     RASTREADAS.remove(e);
                     continue;
                 }
-                if (e instanceof LivingEntity v) {
+                if (e instanceof LivingEntity v && Mundos.numero(e.level()) == 3) {
                     int precisa = c.dimensaoOcupada();
                     if (postoEfetivo(v) < precisa) cisalhar(v, precisa);
                 }
@@ -441,7 +442,7 @@ public final class Hiperespaco {
     }
 
     /** Um corpo 3D não aguenta existir nas dimensões de cima (é de propósito). */
-    private static void cisalhar(LivingEntity v, int dimensao) {
+    public static void cisalhar(LivingEntity v, int dimensao) {
         if (!(v.level() instanceof ServerLevel nivel)) return;
         DamageSource fonte = Aniquilacao.fonteSemAtacante(nivel, Aniquilacao.CISALHAMENTO);
         v.hurt(fonte, 3.0F);
@@ -524,7 +525,16 @@ public final class Hiperespaco {
     public static void aoEntrar(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         Entity e = event.getEntity();
+        Mundos.nativo(e);
         Coordenadas c = carregar(e);
+        if (c != null || e instanceof Player) {
+            // cada mundo só tem os eixos dele: quem chega (ou renasce) fica com as coordenadas daquele mundo
+            Coordenadas certa = Mundos.ajustar(e, c, Mundos.numero(event.getLevel()));
+            if (!certa.igual(c)) {
+                salvar(e, certa);
+                c = certa.ehBase() ? null : certa;
+            }
+        }
         if (c == null && e instanceof Projectile pr && pr.getOwner() != null) {
             // a flecha nasce na fatia de quem atirou
             Coordenadas dono = de(pr.getOwner());
@@ -620,7 +630,7 @@ public final class Hiperespaco {
     // =====================================================================
 
     public static void acao(ServerPlayer p, AcaoCamadaPayload a) {
-        if (!onipotente(p) && postoEfetivo(p) < copiaDe(p).dimensaoOcupada()) return;
+        if (!onipotente(p) && postoEfetivo(p) < Mundos.dimensao(p)) return;
         ServerLevel nivel = p.serverLevel();
         BlockPos pos = BlockPos.of(a.pos());
         if (!nivel.isLoaded(pos) || p.distanceToSqr(Vec3.atCenterOf(pos)) > 64 * 64) return;
@@ -670,29 +680,33 @@ public final class Hiperespaco {
     private static final String[][] ORDINAIS = {
             {"decima primeira", "11"}, {"decimo primeira", "11"}, {"undecima", "11"}, {"eleventh", "11"}, {"onceava", "11"},
             {"decimoprimera", "11"}, {"decima", "10"}, {"tenth", "10"}, {"decimo", "10"},
+            {"primeira", "1"}, {"first", "1"}, {"primera", "1"}, {"segunda", "2"}, {"second", "2"},
+            {"terceira", "3"}, {"third", "3"}, {"tercera", "3"}, {"zero", "0"}, {"zeroth", "0"}, {"cero", "0"}, {"nula", "0"},
             {"quarta", "4"}, {"fourth", "4"}, {"cuarta", "4"}, {"quinta", "5"}, {"fifth", "5"}, {"sexta", "6"}, {"sixth", "6"},
             {"setima", "7"}, {"seventh", "7"}, {"septima", "7"}, {"oitava", "8"}, {"eighth", "8"}, {"octava", "8"},
             {"nona", "9"}, {"ninth", "9"}, {"novena", "9"}};
     private static final Pattern NUMERO_DIM = Pattern.compile(
-            "(?:\\b(1[01]|[4-9])\\s*(?:a|o|th|ª|º)?\\s*dimens\\w*|\\bdimens\\w*\\s*(1[01]|[4-9])\\s*d?\\b|\\b(1[01]|[4-9])\\s*d\\b)");
+            "(?:\\b(1[01]|[0-9])\\s*(?:a|o|th|st|nd|rd|ª|º)?\\s*dimens\\w*|\\bdimens\\w*\\s*(1[01]|[0-9])\\s*d?\\b|\\b(1[01]|[0-9])\\s*d\\b)");
 
-    /** "quinta dimensão", "5ª dimensão", "dimensão 5", "5d" -> 5. 0 = nenhuma. */
+    /** "quinta dimensão", "5ª dimensão", "dimensão 5", "5d" -> 5; "dimensão zero" -> 0. -1 = nenhuma. */
     public static int dimensaoCitada(String texto) {
         String t = " " + texto + " ";
         for (String[] o : ORDINAIS) {
             if (t.contains(" " + o[0] + " dimens")) return Integer.parseInt(o[1]);
         }
+        if (t.contains(" dimensao zero") || t.contains(" dimension zero") || t.contains(" dimension cero") || t.contains(" dimensao nula")) return 0;
         Matcher m = NUMERO_DIM.matcher(t);
         if (m.find()) {
             for (int g = 1; g <= 3; g++) if (m.group(g) != null) return Integer.parseInt(m.group(g));
         }
-        return 0;
+        return -1;
     }
 
     /** O texto sem a menção da dimensão (para o número que sobra ser o valor: "quinta dimensão 3" -> 3). */
     private static String semDimensao(String texto) {
         String t = " " + texto + " ";
         for (String[] o : ORDINAIS) t = t.replace(" " + o[0] + " dimensao ", " ").replace(" " + o[0] + " dimension ", " ");
+        t = t.replace(" dimensao zero ", " ").replace(" dimension zero ", " ").replace(" dimension cero ", " ");
         t = NUMERO_DIM.matcher(t).replaceAll(" ");
         return t.trim();
     }
@@ -701,21 +715,21 @@ public final class Hiperespaco {
         String texto = d.texto();
         int dim = dimensaoCitada(texto);
         // ---- 10ª e 11ª (antes de adivinhar pelas palavras: "gravidade para ana" é axioma, não 4D) ----
-        if (dim == 0 && d.tem(" axiom", " nao existe", " nao existem", " nao existira", " deixa de existir", " deixam de existir",
+        if (dim < 0 && d.tem(" axiom", " nao existe", " nao existem", " nao existira", " deixa de existir", " deixam de existir",
                 " volta a existir", " voltam a existir", " existe de novo", " existem de novo", " doesnt exist", " dont exist",
                 " does not exist", " do not exist", " no longer exist", " exists again", " no existe", " no existen", " ya no existe",
                 " deja de existir", " vuelve a existir", " tempo nao linear", " nonlinear time", " tiempo no lineal",
                 " materia nao colide", " materia que nao colide", " matter doesnt collide", " materia no colisiona", " dano cura",
                 " damage heals", " hot swap", " hotswap", " recarregar a realidade", " recarregar o jogo", " reload reality",
                 " recargar la realidad")) dim = 10;
-        if (dim == 0 && d.tem(" observatorio", " observatory", " fora do mundo", " outside the world", " fuera del mundo",
+        if (dim < 0 && d.tem(" observatorio", " observatory", " fora do mundo", " outside the world", " fuera del mundo",
                 " pausar a existencia", " pause existence", " pausar la existencia", " retomar a existencia", " resume existence",
                 " reanudar la existencia", " duplicar o mundo", " duplique o mundo", " duplicate the world", " duplicar el mundo",
                 " versao real", " versoes do mundo", " world versions", " versiones del mundo", " sair do mundo", " leave the world",
                 " salir del mundo", " saia do mundo", " voltar para o mundo", " voltar ao mundo", " volte para o mundo", " volte ao mundo",
                 " back to the world", " return to the world", " volver al mundo", " regresar al mundo", " versao", " versoes",
                 " version", " versiones")) dim = 11;
-        if (dim == 0) {
+        if (dim < 0) {
             if (d.tem(" w ", " eixo w", " ana", " kata")) dim = 4;
             else if (d.tem(" eixo v", " v ")) dim = 5;
             else if (d.tem(" gir", " rotac", " rotat", " rota ", " passado", " replay", " revive", " revivir", " revivir", " history",
@@ -758,7 +772,7 @@ public final class Hiperespaco {
             return;
         }
         if (d.tem(" elev", " forma 4d", " forma 5d", " corpo de ", " posto")) {
-            elevar(p, d, dim == 0 ? 9 : dim);
+            elevar(p, d, dim < 4 ? 9 : dim);
             return;
         }
         if (dim == 8 && (d.tem(" representa", " parec", " aparenc", " look like", " looks like", " soa", " som ", " sound",
@@ -786,58 +800,80 @@ public final class Hiperespaco {
             Desejos.semAlvo(p, r);
             return;
         }
-        if (dim == 0) {
+        if (dim < 0) {
             if (desligar) {
-                for (Entity e : r.alvos()) definir(e, baseComPosto(e));
+                for (Entity e : List.copyOf(r.alvos())) Mundos.voltar(e);
                 Desejos.ok(p, "hiper_3d");
             } else {
-                Desejos.ok(p, "hiper_estado", descrever(copiaDe(p)));
+                Desejos.ok(p, "hiper_estado", descrever(p));
                 Desejos.responder(p, Desejos.msg("hiper_ajuda").withStyle(ChatFormatting.GRAY));
             }
             return;
         }
+        if (dim == 3) desligar = true;
         int afetados = 0;
-        for (Entity e : r.alvos()) {
-            Coordenadas c = copiaDe(e);
-            switch (dim) {
-                case 4 -> c.w = desligar ? 0 : (valor != null ? valor : (d.tem(" kata") ? c.fw() - 1 : c.fw() + 1));
-                case 5 -> c.v = desligar ? 0 : (valor != null ? valor : c.fv() + 1);
-                case 6 -> {
-                    if (desligar || d.tem(" presente", " present ")) c.fase = 0;
-                    else {
-                        double graus = valor != null ? valor : 90;
-                        boolean tras = d.tem(" tras", " back", " anti", " contra", " atras", " esquerda", " left");
-                        c.fase = d.tem(" para ", " em ", " to ", " at ") && valor != null ? Math.toRadians(graus)
-                                : c.faseNormal() + Math.toRadians(tras ? -graus : graus);
-                    }
+        for (Entity alvo : List.copyOf(r.alvos())) {
+            int onde = Mundos.numero(alvo.level());
+            // sair: de volta para o mundo comum de onde veio
+            if (desligar) {
+                if (onde != 3 && (dim == 3 || onde == dim)) {
+                    Mundos.voltar(alvo);
+                    afetados++;
                 }
-                case 7 -> {
-                    if (desligar) c.prof = 0;
-                    else if (d.tem(" emerg", " subir", " surface", " emerger")) c.prof = Math.max(0, c.prof - (valor != null ? valor.intValue() : 1));
-                    else c.prof = valor != null ? (int) Math.max(0, Math.min(valor, Reorganizacao.MAXIMA)) : Math.min(Reorganizacao.MAXIMA, c.prof + 1);
-                }
-                case 8 -> c.visao8 = !desligar;
-                case 9 -> c.superposto = !desligar;
-                case 10 -> c.dez = !desligar;
-                default -> {
-                }
+                continue;
             }
-            if (Math.abs(c.w) > 64) c.w = Math.signum(c.w) * 64;
-            if (Math.abs(c.v) > 64) c.v = Math.signum(c.v) * 64;
-            definir(e, c);
-            efeito(e, dim);
+            // noutro mundo: vai para o mundo daquela dimensão (e só para ele: sai do que estava)
+            if (onde != dim) {
+                if (Mundos.ir(alvo, dim)) afetados++;
+                if (alvo instanceof ServerPlayer && valor != null && !alvo.isRemoved()) eixo(alvo, dim, d, valor);
+                continue;
+            }
+            // já está lá: anda pelos eixos daquele mundo
+            eixo(alvo, dim, d, valor);
+            efeito(alvo, dim);
             afetados++;
         }
-        Coordenadas minha = copiaDe(p);
         if (r.proprio()) {
-            Desejos.ok(p, "hiper_" + dim, valorMostrado(minha, dim));
-            if (!desligar) Desejos.responder(p, Desejos.msg("hiper_dica_" + dim).withStyle(ChatFormatting.GRAY));
+            if (desligar) {
+                Desejos.ok(p, "hiper_3d");
+                return;
+            }
+            Desejos.ok(p, "hiper_" + dim, valorMostrado(copiaDe(p), dim));
+            Desejos.responder(p, Desejos.msg("hiper_dica_" + dim).withStyle(ChatFormatting.GRAY));
         } else {
             Desejos.ok(p, "hiper_outros", afetados, dim);
             boolean fragil = false;
-            for (Entity e : r.alvos()) if (postoEfetivo(e) < dim && !desligar) fragil = true;
+            for (Entity e : r.alvos()) if (dim >= 4 && postoEfetivo(e) < dim && !desligar) fragil = true;
             if (fragil) Desejos.responder(p, Desejos.msg("hiper_incompativel", dim).withStyle(ChatFormatting.DARK_PURPLE));
         }
+    }
+
+    /** Dentro do mundo da dimensão: W na 4ª, V na 5ª, girar na 6ª, mergulhar na 7ª. */
+    private static void eixo(Entity e, int dim, Desejos.Pedido d, Double valor) {
+        Coordenadas c = copiaDe(e);
+        switch (dim) {
+            case 4 -> c.w = valor != null ? valor : (d.tem(" kata") ? c.fw() - 1 : c.fw() + 1);
+            case 5 -> c.v = valor != null ? valor : c.fv() + 1;
+            case 6 -> {
+                if (d.tem(" presente", " present ")) c.fase = 0;
+                else {
+                    double graus = valor != null ? valor : 90;
+                    boolean tras = d.tem(" tras", " back", " anti", " contra", " atras", " esquerda", " left");
+                    c.fase = d.tem(" para ", " em ", " to ", " at ") && valor != null ? Math.toRadians(graus)
+                            : c.faseNormal() + Math.toRadians(tras ? -graus : graus);
+                }
+            }
+            case 7 -> {
+                if (d.tem(" emerg", " subir", " surface", " emerger")) c.prof = Math.max(0, c.prof - (valor != null ? valor.intValue() : 1));
+                else c.prof = valor != null ? (int) Math.max(0, Math.min(valor, Reorganizacao.MAXIMA)) : Math.min(Reorganizacao.MAXIMA, c.prof + 1);
+            }
+            default -> {
+                return;
+            }
+        }
+        if (Math.abs(c.w) > 64) c.w = Math.signum(c.w) * 64;
+        if (Math.abs(c.v) > 64) c.v = Math.signum(c.v) * 64;
+        definir(e, c);
     }
 
     private static Coordenadas baseComPosto(Entity e) {
@@ -864,39 +900,74 @@ public final class Hiperespaco {
         nivel.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F + dim * 0.1F);
     }
 
-    /** Teclas de atalho (Y/H = W, U/J = V, R = girar, G = mergulhar). */
+    /**
+     * Teclas de atalho (Y/H = W, U/J = V, R = girar, G = mergulhar). Fora do mundo daquela dimensão, a tecla leva
+     * você para ele; dentro, anda pelo eixo dele. Voltando além do começo do eixo (W, V ou profundidade 0), você
+     * volta para o mundo comum.
+     */
     public static void mover(ServerPlayer p, int dim, double delta) {
         if (!onipotente(p) && postoEfetivo(p) < dim) {
             Desejos.erro(p, "hiper_incompativel", dim);
             return;
         }
+        int onde = Mundos.numero(p.level());
+        if (onde != dim) {
+            Mundos.ir(p, dim);
+            p.displayClientMessage(descrever(p).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), true);
+            return;
+        }
         Coordenadas c = copiaDe(p);
         switch (dim) {
-            case 4 -> c.w = Math.max(-64, Math.min(64, c.fw() + delta));
-            case 5 -> c.v = Math.max(-64, Math.min(64, c.fv() + delta));
+            case 4 -> {
+                if (c.fw() == 0 && delta < 0) {
+                    Mundos.voltar(p);
+                    return;
+                }
+                c.w = Math.max(0, Math.min(64, c.fw() + delta));
+            }
+            case 5 -> {
+                if (c.fv() == 0 && delta < 0) {
+                    Mundos.voltar(p);
+                    return;
+                }
+                c.v = Math.max(0, Math.min(64, c.fv() + delta));
+            }
             case 6 -> c.fase = c.faseNormal() + Math.toRadians(45 * delta);
-            case 7 -> c.prof = (int) Math.max(0, Math.min(Reorganizacao.MAXIMA, c.prof + delta));
+            case 7 -> {
+                if (c.prof == 0 && delta < 0) {
+                    Mundos.voltar(p);
+                    return;
+                }
+                c.prof = (int) Math.max(0, Math.min(Reorganizacao.MAXIMA, c.prof + delta));
+            }
             default -> {
+                Mundos.ir(p, dim);
                 return;
             }
         }
         definir(p, c);
         efeito(p, dim);
-        p.displayClientMessage(descrever(c).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), true);
+        p.displayClientMessage(descrever(p).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), true);
     }
 
-    public static MutableComponent descrever(Coordenadas c) {
-        if (c == null || c.dimensaoOcupada() == 3) return Desejos.msg("hiper_so_3d");
-        StringBuilder sb = new StringBuilder();
-        if (c.fw() != 0) sb.append("4D W=").append(c.fw()).append("  ");
-        if (c.fv() != 0) sb.append("5D V=").append(c.fv()).append("  ");
-        if (c.temFase()) sb.append("6D ").append(Math.round(Math.toDegrees(c.faseNormal()))).append("°  ");
-        if (c.prof != 0) sb.append("7D ↓").append(c.prof).append("  ");
-        if (c.visao8) sb.append("8D ◇  ");
-        if (c.superposto) sb.append("9D ∿  ");
-        if (c.dez) sb.append("10D ⚖").append(Axiomas.SETAS[Axiomas.sentido]).append("  ");
-        if (c.onze) sb.append("11D ◎  ");
-        return Component.literal("✧ " + sb.toString().trim());
+    private static final String[] NOMES = {"0D •", "1D ─", "2D ▭", "3D", "4D", "5D", "6D", "7D", "8D ◇", "9D ∿", "10D ⚖", "11D ◎"};
+
+    /** Onde a entidade está: o mundo da dimensão e os eixos dele. */
+    public static MutableComponent descrever(Entity e) {
+        return descrever(Mundos.dimensao(e), de(e));
+    }
+
+    public static MutableComponent descrever(int mundo, Coordenadas c) {
+        if (mundo == 3 && (c == null || c.dimensaoOcupada() == 3)) return Desejos.msg("hiper_so_3d");
+        StringBuilder sb = new StringBuilder(NOMES[Math.max(0, Math.min(11, mundo))]);
+        if (c != null) {
+            if (c.fw() != 0) sb.append("  W=").append(c.fw());
+            if (c.fv() != 0) sb.append("  V=").append(c.fv());
+            if (c.temFase()) sb.append("  ").append(Math.round(Math.toDegrees(c.faseNormal()))).append("°");
+            if (c.prof != 0) sb.append("  ↓").append(c.prof);
+        }
+        if (mundo == 10) sb.append(Axiomas.SETAS[Axiomas.sentido]);
+        return Component.literal("✧ " + sb);
     }
 
     /** "eleve o zumbi para a 5ª dimensão": dá ao corpo dele mais dimensões (aí ele aguenta existir lá). */

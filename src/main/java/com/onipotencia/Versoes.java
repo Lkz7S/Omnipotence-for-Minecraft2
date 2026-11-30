@@ -252,12 +252,22 @@ public final class Versoes {
             Path regioes = versao.resolve(nomeDaDimensao(nivel.dimension())).resolve("region");
             if (!Files.isDirectory(regioes)) continue;
             LongArrayList chunks = new LongArrayList();
-            for (ServerPlayer pl : nivel.players()) {
-                int cx = pl.chunkPosition().x, cz = pl.chunkPosition().z;
-                for (int x = -distancia; x <= distancia; x++) {
-                    for (int z = -distancia; z <= distancia; z++) {
+            List<int[]> centros = new ArrayList<>();
+            for (ServerPlayer pl : nivel.players()) centros.add(new int[]{pl.chunkPosition().x, pl.chunkPosition().z, distancia, 0});
+            // quem está noutra dimensão (ou fora do mundo) conta pelo lugar de onde saiu (num raio menor, carregando se precisar)
+            for (ServerPlayer pl : server.getPlayerList().getPlayers()) {
+                Mundos.Origem o = Mundos.numero(pl.level()) != 3 ? Mundos.origem(pl) : null;
+                if (o != null && o.nivel() == nivel) {
+                    centros.add(new int[]{((int) Math.floor(o.pos().x)) >> 4, ((int) Math.floor(o.pos().z)) >> 4, Math.min(distancia, 6), 1});
+                }
+            }
+            for (int[] centro : centros) {
+                int cx = centro[0], cz = centro[1], raio = centro[2];
+                boolean carregar = centro[3] == 1;
+                for (int x = -raio; x <= raio; x++) {
+                    for (int z = -raio; z <= raio; z++) {
                         long k = net.minecraft.world.level.ChunkPos.asLong(cx + x, cz + z);
-                        if (!chunks.contains(k) && nivel.hasChunk(cx + x, cz + z)) chunks.add(k);
+                        if (!chunks.contains(k) && (carregar || nivel.hasChunk(cx + x, cz + z))) chunks.add(k);
                     }
                 }
             }

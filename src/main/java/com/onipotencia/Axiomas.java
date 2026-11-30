@@ -85,8 +85,8 @@ public final class Axiomas {
     public static boolean blocosSomemNoCliente = false;
     /** No cliente: o tempo do céu não é linear para quem está aqui. */
     public static boolean tempoTortoNoCliente = false;
-    /** No cliente: o próprio jogo está trocando um bloco (aí ele vê o bloco de verdade). */
-    public static int escrevendo = 0;
+    /** O próprio jogo está trocando um bloco na 10ª dimensão (aí ele vê o bloco de verdade). Um por lado (cada um numa thread). */
+    public static int escrevendoCliente = 0, escrevendoServidor = 0;
 
     /** Tempo não linear no céu: a hora vai para frente e volta, em ondas. */
     public static long tempoTorto(long t, long jogo) {
@@ -193,7 +193,7 @@ public final class Axiomas {
     /** Chamado pelo mixin no fim de Entity#tick (no cliente, só para o seu jogador; no servidor, para o resto). */
     public static void aposTick(Entity e) {
         Coordenadas co = Hiperespaco.de(e);
-        if (co == null || !co.dez) return;
+        if (!Mundos.ehDez(e.level()) && (co == null || !co.dez)) return;
         boolean cliente = e.level().isClientSide();
         int s = sentido;
         if (s >= NORTE && s <= OESTE) {
@@ -204,12 +204,13 @@ public final class Axiomas {
             }
         }
         if (cliente || !(e instanceof LivingEntity v)) return;
-        if (tem(TEMPO_NAO_LINEAR)) tempo(v, co);
+        if (tem(TEMPO_NAO_LINEAR) && co != null) tempo(v, co);
         if (tem(LUZ_NAO_EXISTE) && v instanceof Player && v.tickCount % 40 == 0) {
             v.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, true, false, false));
         }
         // ana/kata/dentro/fora: cai através das dimensões de cima
         if (s >= ANA && v.tickCount % 60 == 0) {
+            if (co == null) co = new Coordenadas();
             Coordenadas n = co.copia();
             switch (s) {
                 case ANA -> n.w = Math.min(64, n.fw() + 1);
@@ -250,7 +251,7 @@ public final class Axiomas {
         Entity e = event.getEntity();
         if (!(e instanceof Mob) || e.level().isClientSide()) return;
         Coordenadas co = Hiperespaco.de(e);
-        if (co != null && co.dez && e.getRandom().nextFloat() < 0.2F) event.setCanceled(true);
+        if ((Mundos.ehDez(e.level()) || (co != null && co.dez)) && e.getRandom().nextFloat() < 0.2F) event.setCanceled(true);
     }
 
     /** Causalidade invertida: o dano cura. */
@@ -259,7 +260,7 @@ public final class Axiomas {
         if (!tem(DANO_CURA)) return;
         LivingEntity v = event.getEntity();
         Coordenadas co = Hiperespaco.de(v);
-        if (co == null || !co.dez) return;
+        if (!Mundos.ehDez(v.level()) && (co == null || !co.dez)) return;
         event.setCanceled(true);
         v.heal(event.getAmount());
         if (v.level() instanceof ServerLevel nivel) {
@@ -495,7 +496,7 @@ public final class Axiomas {
         mudou(server);
         Desejos.ok(p, "dez_mudou", listar(dd));
         Coordenadas co = Hiperespaco.copiaDe(p);
-        if (!co.dez) Desejos.responder(p, Desejos.msg("dez_entre").withStyle(ChatFormatting.GRAY));
+        if (!Mundos.ehDez(p.level())) Desejos.responder(p, Desejos.msg("dez_entre").withStyle(ChatFormatting.GRAY));
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.PLAYERS, 1.0F, 0.5F);
         if (antesBits == dd.bits && antesSentido == dd.sentido && antesExist == dd.naoExistem.size()) {
             Desejos.responder(p, Desejos.msg("dez_igual").withStyle(ChatFormatting.GRAY));

@@ -18,6 +18,7 @@ import com.onipotencia.network.AcaoCamadaPayload;
 import com.onipotencia.network.CamadaPayload;
 import com.onipotencia.network.CoordenadasPayload;
 import com.onipotencia.network.AxiomasPayload;
+import com.onipotencia.network.AzathothPayload;
 import com.onipotencia.network.ClienteComandoPayload;
 import com.onipotencia.network.LeisPayload;
 import com.onipotencia.network.RepresentacoesPayload;
@@ -36,12 +37,13 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.11.0";
+    public static final String VERSAO = "1.13.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
         ModAttachments.ATTACHMENTS.register(modEventBus);
+        Mundos.GERADORES.register(modEventBus);
         ModBlocks.BLOCOS.register(modEventBus);
         ModEntities.ENTIDADES.register(modEventBus);
         modEventBus.addListener(ModEntities::atributos);
@@ -72,6 +74,9 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Axiomas.class);
         NeoForge.EVENT_BUS.register(Onze.class);
         NeoForge.EVENT_BUS.register(Versoes.class);
+        NeoForge.EVENT_BUS.register(Mundos.class);
+        NeoForge.EVENT_BUS.register(Planos.class);
+        NeoForge.EVENT_BUS.register(Azathoth.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -83,7 +88,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("10");
+        PayloadRegistrar registrar = event.registrar("12");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -118,6 +123,8 @@ public class Onipotencia {
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.visao(payload)));
         registrar.playToClient(RepresentacoesPayload.TYPE, RepresentacoesPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.representacoes(payload)));
+        registrar.playToClient(AzathothPayload.TYPE, AzathothPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.AzathothCliente.receber(payload)));
         registrar.playToClient(AxiomasPayload.TYPE, AxiomasPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.axiomas(payload)));
         registrar.playToClient(ClienteComandoPayload.TYPE, ClienteComandoPayload.STREAM_CODEC, (payload, ctx) ->

@@ -50,12 +50,25 @@ public final class Onze {
         pausado = false;
     }
 
-    /** Quem estava fora do mundo quando ele fechou volta para dentro ao entrar de novo (o jogo pode ter reaberto noutra versão). */
+    /**
+     * Na versão 1.11 a 11ª dimensão punha você no modo espectador lá no alto. Quem ficou preso assim volta
+     * ao lugar e ao modo de jogo de antes assim que entrar no mundo.
+     */
     @SubscribeEvent
     public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && p.getPersistentData().contains(TAG) && !Hiperespaco.copiaDe(p).onze) {
-            sair(p);
-        }
+        if (!(event.getEntity() instanceof ServerPlayer p) || !p.getPersistentData().contains(TAG)) return;
+        CompoundTag t = p.getPersistentData().getCompound(TAG);
+        p.getPersistentData().remove(TAG);
+        MinecraftServer server = p.serverLevel().getServer();
+        ResourceLocation rl = ResourceLocation.tryParse(t.getString("dim"));
+        ServerLevel destino = rl == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
+        if (destino == null) destino = server.overworld();
+        Coordenadas c = Hiperespaco.copiaDe(p);
+        c.onze = false;
+        Hiperespaco.definir(p, c);
+        if (t.contains("x")) p.teleportTo(destino, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("yaw"), t.getFloat("pitch"));
+        p.setGameMode(t.contains("modo") ? GameType.byId(t.getInt("modo")) : GameType.SURVIVAL);
+        Desejos.ok(p, "onze_resgatado");
     }
 
     public static void comando(ServerPlayer p, Desejos.Pedido d, boolean desligar) {
@@ -94,13 +107,17 @@ public final class Onze {
             Desejos.ok(p, "versoes_lista", l.isEmpty() ? "—" : numerar(l));
             return;
         }
-        Coordenadas c = Hiperespaco.copiaDe(p);
+        if (d.tem(" maquete", " model", " miniatura")) {
+            refazerMaquete(p);
+            return;
+        }
+        boolean fora = Mundos.ehOnze(p.level());
         if (desligar) {
-            if (c.onze) sair(p);
+            if (fora) sair(p);
             else Desejos.erro(p, "onze_nao_esta");
             return;
         }
-        if (c.onze) abrir(p);
+        if (fora) abrir(p);
         else entrar(p);
     }
 
@@ -110,46 +127,41 @@ public final class Onze {
         return sb.toString();
     }
 
+    /** Sai do mundo: vai para a 11ª dimensão (um mundo de verdade, onde você continua jogando normalmente). */
     public static void entrar(ServerPlayer p) {
-        ServerLevel nivel = p.serverLevel();
-        CompoundTag t = new CompoundTag();
-        t.putInt("modo", p.gameMode.getGameModeForPlayer().getId());
-        t.putDouble("x", p.getX());
-        t.putDouble("y", p.getY());
-        t.putDouble("z", p.getZ());
-        t.putFloat("yaw", p.getYRot());
-        t.putFloat("pitch", p.getXRot());
-        t.putString("dim", nivel.dimension().location().toString());
-        p.getPersistentData().put(TAG, t);
-        Coordenadas c = Hiperespaco.copiaDe(p);
-        c.onze = true;
-        Hiperespaco.definir(p, c);
-        p.setGameMode(GameType.SPECTATOR);
-        double alto = Math.min(nivel.getMaxBuildHeight() + 64, p.getY() + 140);
-        p.teleportTo(nivel, p.getX(), alto, p.getZ(), p.getYRot(), 90.0F);
-        nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 0.5F);
+        if (Mundos.ehOnze(p.level())) {
+            abrir(p);
+            return;
+        }
+        if (!Mundos.ir(p, 11)) {
+            Desejos.erro(p, "mundo_faltando", 11);
+            return;
+        }
+        p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 0.5F);
         Desejos.ok(p, "onze_entrou");
         abrir(p);
     }
 
+    /** Volta para dentro do mundo, para o lugar de onde saiu. */
     public static void sair(ServerPlayer p) {
-        CompoundTag t = p.getPersistentData().getCompound(TAG);
-        Coordenadas c = Hiperespaco.copiaDe(p);
-        c.onze = false;
-        Hiperespaco.definir(p, c);
-        MinecraftServer server = p.serverLevel().getServer();
-        if (t.contains("dim")) {
-            ResourceLocation rl = ResourceLocation.tryParse(t.getString("dim"));
-            ServerLevel destino = rl == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
-            if (destino == null) destino = p.serverLevel();
-            p.teleportTo(destino, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("yaw"), t.getFloat("pitch"));
-            p.setGameMode(GameType.byId(t.getInt("modo")));
-        } else {
-            p.setGameMode(GameType.CREATIVE);
-        }
-        p.getPersistentData().remove(TAG);
         PacketDistributor.sendToPlayer(p, new ClienteComandoPayload("fechar", ""));
+        if (!Mundos.ehOnze(p.level())) {
+            Desejos.erro(p, "onze_nao_esta");
+            return;
+        }
+        Mundos.voltar(p);
         Desejos.ok(p, pausado ? "onze_saiu_pausado" : "onze_saiu");
+    }
+
+    /** Refaz a maquete com o que o mundo de origem tem agora. */
+    public static void refazerMaquete(ServerPlayer p) {
+        Mundos.Origem o = Mundos.origem(p);
+        if (!Mundos.ehOnze(p.level()) || o == null) {
+            Desejos.erro(p, "onze_nao_esta");
+            return;
+        }
+        Maquete.construir(p.serverLevel(), o.nivel(), o.pos().x, o.pos().z);
+        Desejos.ok(p, "onze_maquete");
     }
 
     public static void abrir(ServerPlayer p) {
@@ -185,7 +197,7 @@ public final class Onze {
         MinecraftServer server = nivel.getServer();
         switch (acao) {
             case "abrir" -> {
-                if (Hiperespaco.copiaDe(p).onze) abrir(p);
+                if (Mundos.ehOnze(p.level())) abrir(p);
                 else entrar(p);
             }
             case "sair" -> sair(p);
@@ -199,6 +211,7 @@ public final class Onze {
             case "pacifico" -> server.setDifficulty(Difficulty.PEACEFUL, true);
             case "dificil" -> server.setDifficulty(Difficulty.HARD, true);
             case "entidades" -> enviarEntidades(p);
+            case "maquete" -> refazerMaquete(p);
             case "apagar", "duplicar", "trazer", "congelar" -> entidade(p, acao, arg);
             case "versao_criar" -> {
                 Versoes.criar(p, null);
@@ -235,8 +248,9 @@ public final class Onze {
             }
             case "duplicar" -> Transmutacao.copiar(e, (ServerLevel) e.level(), 1.0, 0.0);
             case "trazer" -> {
-                CompoundTag t = p.getPersistentData().getCompound(TAG);
-                if (t.contains("x") && e.level() == p.level()) e.teleportTo(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"));
+                // para perto de você (mesmo que você esteja fora do mundo)
+                if (e.level() == p.level()) e.teleportTo(p.getX() + 1.5, p.getY(), p.getZ());
+                else e.teleportTo(p.serverLevel(), p.getX() + 1.5, p.getY(), p.getZ(), java.util.Set.of(), e.getYRot(), e.getXRot());
             }
             case "congelar" -> {
                 if (e instanceof Mob m) m.setNoAi(!m.isNoAi());
@@ -248,8 +262,10 @@ public final class Onze {
     }
 
     private static void enviarEntidades(ServerPlayer p) {
-        ServerLevel nivel = p.serverLevel();
-        double x = p.getX(), z = p.getZ();
+        // de fora do mundo, o que se vê é o mundo de onde você saiu
+        Mundos.Origem o = Mundos.ehOnze(p.level()) ? Mundos.origem(p) : null;
+        ServerLevel nivel = o != null ? o.nivel() : p.serverLevel();
+        double x = o != null ? o.pos().x : p.getX(), z = o != null ? o.pos().z : p.getZ();
         AABB caixa = new AABB(x - 128, nivel.getMinBuildHeight(), z - 128, x + 128, nivel.getMaxBuildHeight(), z + 128);
         List<Entity> l = nivel.getEntities((Entity) null, caixa, e -> !(e instanceof Player) && e.isAlive());
         l.sort(Comparator.comparingDouble(e -> e.distanceToSqr(x, e.getY(), z)));

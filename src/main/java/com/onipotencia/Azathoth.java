@@ -1,0 +1,388 @@
+package com.onipotencia;
+
+import com.onipotencia.network.AzathothPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Azathoth, o deus cego no centro do caos, dormindo no céu.
+ *
+ * Não é uma criatura comum: é uma presença do mundo (sem caixa de colisão; nada o acerta, nem /kill).
+ * O desenho é todo calculado no cliente (client/AzathothCliente). Aqui, no servidor, o que a presença faz:
+ * - Loucura e medo: as criaturas fogem dele e esquecem quem atacavam; os jogadores perto ficam tontos,
+ *   a vista escurece em ondas e ouvem coisas.
+ * - Sem perceber, ele devora: o terreno dentro da massa vai sumindo (de cima para baixo, como se afundasse nele),
+ *   as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir.
+ * - O Onipotente nunca é devorado nem enlouquece (nem os corpos/clones dele).
+ */
+public final class Azathoth {
+    private Azathoth() {}
+
+    public static final double DIAMETRO_PADRAO = 1000;
+
+    public static final class Ser {
+        public double x, y, z;
+        public float raio;
+        public int semente;
+        public long nascimento;
+
+        CompoundTag salvar() {
+            CompoundTag t = new CompoundTag();
+            t.putDouble("x", x);
+            t.putDouble("y", y);
+            t.putDouble("z", z);
+            t.putFloat("raio", raio);
+            t.putInt("semente", semente);
+            t.putLong("nascimento", nascimento);
+            return t;
+        }
+
+        static Ser ler(CompoundTag t) {
+            Ser s = new Ser();
+            s.x = t.getDouble("x");
+            s.y = t.getDouble("y");
+            s.z = t.getDouble("z");
+            s.raio = Math.max(10.0F, t.getFloat("raio"));
+            s.semente = t.getInt("semente");
+            s.nascimento = t.getLong("nascimento");
+            return s;
+        }
+
+        /** O raio de agora (ele vai surgindo do nada nos primeiros 10 segundos). */
+        double raioAgora(long tempo) {
+            double f = Mth.clamp((tempo - nascimento) / 200.0, 0.0, 1.0);
+            return raio * f * f * (3 - 2 * f);
+        }
+    }
+
+    public static final class Dados extends SavedData {
+        public static final SavedData.Factory<Dados> FABRICA = new SavedData.Factory<>(Dados::new, Dados::carregar, null);
+        final List<Ser> seres = new ArrayList<>();
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registros) {
+            ListTag l = new ListTag();
+            for (Ser s : seres) l.add(s.salvar());
+            tag.put("seres", l);
+            return tag;
+        }
+
+        public static Dados carregar(CompoundTag tag, HolderLookup.Provider registros) {
+            Dados d = new Dados();
+            ListTag l = tag.getList("seres", Tag.TAG_COMPOUND);
+            for (int i = 0; i < l.size(); i++) d.seres.add(Ser.ler(l.getCompound(i)));
+            return d;
+        }
+    }
+
+    private static final Map<ResourceKey<Level>, Dados> CACHE = new HashMap<>();
+    private static boolean algum = false;
+
+    private static Dados dados(ServerLevel nivel) {
+        return CACHE.computeIfAbsent(nivel.dimension(), k -> nivel.getDataStorage().computeIfAbsent(Dados.FABRICA, "onipotencia_azathoth"));
+    }
+
+    @SubscribeEvent
+    public static void aoIniciar(ServerStartedEvent event) {
+        CACHE.clear();
+        algum = false;
+        for (ServerLevel nivel : event.getServer().getAllLevels()) {
+            if (!dados(nivel).seres.isEmpty()) algum = true;
+        }
+    }
+
+    @SubscribeEvent
+    public static void aoParar(ServerStoppedEvent event) {
+        CACHE.clear();
+        algum = false;
+    }
+
+    @SubscribeEvent
+    public static void aoEntrar(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) enviar(p);
+    }
+
+    @SubscribeEvent
+    public static void aoMudarDeMundo(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) enviar(p);
+    }
+
+    // =====================================================================
+    // Invocar e dispensar
+    // =====================================================================
+
+    public static void comando(ServerPlayer p, Desejos.Pedido d) {
+        ServerLevel nivel = p.serverLevel();
+        Dados dd = dados(nivel);
+        if (!d.ligar() || d.tem(" apag", " dispens", " embora", " sumir", " some ", " suma ", " remov", " desinvoc", " banir", " bana ",
+                " expuls", " mande ele", " dismiss", " banish", " remove", " send away", " desterr", " desped", " devolv", " volte ao caos",
+                " voltar ao caos")) {
+            if (dd.seres.isEmpty()) {
+                Desejos.erro(p, "azathoth_nenhum");
+                return;
+            }
+            dd.seres.clear();
+            dd.setDirty();
+            sincronizar(nivel);
+            recontar(nivel.getServer());
+            Desejos.ok(p, "azathoth_sumiu");
+            return;
+        }
+        double diametro = DIAMETRO_PADRAO;
+        List<Double> v = d.valores();
+        if (!v.isEmpty()) diametro = v.get(0);
+        diametro = Mth.clamp(diametro, 50.0, 20000.0);
+        float raio = (float) (diametro / 2.0);
+
+        // um só por mundo: invocar de novo troca o antigo
+        dd.seres.clear();
+        Vec3 olhar = p.getViewVector(1.0F);
+        Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
+        dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
+        double dist = raio + 96;
+        Ser s = new Ser();
+        s.x = p.getX() + dir.x * dist;
+        s.z = p.getZ() + dir.z * dist;
+        s.y = Math.max(p.getY(), nivel.getSeaLevel()) + raio * 0.92;
+        s.raio = raio;
+        s.semente = nivel.random.nextInt();
+        s.nascimento = nivel.getGameTime();
+        dd.seres.add(s);
+        dd.setDirty();
+        algum = true;
+        sincronizar(nivel);
+        nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.END_PORTAL_SPAWN, SoundSource.AMBIENT, 4.0F, 0.3F);
+        Desejos.ok(p, "azathoth_invocado", (int) dist, Desejos.formatar(diametro));
+    }
+
+    private static void recontar(MinecraftServer server) {
+        algum = false;
+        for (ServerLevel l : server.getAllLevels()) if (!dados(l).seres.isEmpty()) algum = true;
+    }
+
+    // =====================================================================
+    // Para os clientes
+    // =====================================================================
+
+    private static AzathothPayload pacote(ServerLevel nivel) {
+        List<Ser> l = dados(nivel).seres;
+        double[] d = new double[l.size() * 6];
+        for (int i = 0; i < l.size(); i++) {
+            Ser s = l.get(i);
+            d[i * 6] = s.x;
+            d[i * 6 + 1] = s.y;
+            d[i * 6 + 2] = s.z;
+            d[i * 6 + 3] = s.raio;
+            d[i * 6 + 4] = s.semente;
+            d[i * 6 + 5] = s.nascimento;
+        }
+        return new AzathothPayload(d);
+    }
+
+    private static void sincronizar(ServerLevel nivel) {
+        AzathothPayload pc = pacote(nivel);
+        for (ServerPlayer p : nivel.players()) PacketDistributor.sendToPlayer(p, pc);
+    }
+
+    private static void enviar(ServerPlayer p) {
+        PacketDistributor.sendToPlayer(p, pacote(p.serverLevel()));
+    }
+
+    // =====================================================================
+    // A presença
+    // =====================================================================
+
+    @SubscribeEvent
+    public static void aoTick(ServerTickEvent.Post event) {
+        if (!algum) return;
+        MinecraftServer server = event.getServer();
+        int tick = server.getTickCount();
+        for (ServerLevel nivel : server.getAllLevels()) {
+            Dados dd = CACHE.get(nivel.dimension());
+            if (dd == null || dd.seres.isEmpty()) continue;
+            for (Ser s : dd.seres) viver(nivel, s, tick);
+            if (tick % 20 == 0) sincronizar(nivel);
+        }
+    }
+
+    private static void viver(ServerLevel nivel, Ser s, int tick) {
+        long tempo = nivel.getGameTime();
+        double r = s.raioAgora(tempo);
+        if (r < 1) return;
+        devorarTerreno(nivel, s, r);
+        devorarComTentaculos(nivel, s, r, tempo);
+        if (tick % 2 == 0) presenca(nivel, s, r, tempo, tick % 20 == 0);
+    }
+
+    /** Quem ele nunca devora nem enlouquece. */
+    private static boolean poupado(Entity e) {
+        if (e.isRemoved() || e.isSpectator()) return true;
+        if (Hiperespaco.onipotente(e)) return true;
+        if (e instanceof com.onipotencia.entity.Corpo) return true; // os corpos do Onipotente
+        if (e.getFirstPassenger() != null && Hiperespaco.onipotente(e.getFirstPassenger())) return true;
+        return false;
+    }
+
+    /** O terreno dentro da massa vai sumindo, de cima para baixo (como se afundasse nele). */
+    private static void devorarTerreno(ServerLevel nivel, Ser s, double r) {
+        RandomSource rnd = nivel.random;
+        double alcance = r * 1.02;
+        int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
+        if (s.y - alcance > max || s.y + alcance < min) return;
+        for (int i = 0; i < 160; i++) {
+            double ang = rnd.nextDouble() * Math.PI * 2, rr = alcance * Math.sqrt(rnd.nextDouble());
+            int x = Mth.floor(s.x + Math.cos(ang) * rr), z = Mth.floor(s.z + Math.sin(ang) * rr);
+            if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
+            double dx = x + 0.5 - s.x, dz = z + 0.5 - s.z;
+            double h2 = alcance * alcance - dx * dx - dz * dz;
+            if (h2 <= 0) continue;
+            double meia = Math.sqrt(h2);
+            int topo = Math.min(max, Mth.floor(s.y + meia)), fundo = Math.max(min, Mth.ceil(s.y - meia));
+            if (topo < fundo) continue;
+            int y = Math.min(topo, nivel.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+            for (int k = 0; k < 3 && y - k >= fundo; k++) devorarBloco(nivel, new BlockPos(x, y - k, z));
+        }
+    }
+
+    /** As pontas dos tentáculos comem o que tocam. */
+    private static void devorarComTentaculos(ServerLevel nivel, Ser s, double r, long tempo) {
+        RandomSource rnd = nivel.random;
+        double t = tempo / 20.0;
+        double raioPonta = Math.max(3.0, r * 0.014);
+        int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
+        for (int i = 0; i < FormaAzathoth.TENTACULOS; i++) {
+            Vec3 p = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r).add(s.x, s.y, s.z);
+            if (p.y + raioPonta < min || p.y - raioPonta > max) continue;
+            if (!nivel.hasChunk(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4)) continue;
+            for (int k = 0; k < 40; k++) {
+                double ox = (rnd.nextDouble() * 2 - 1) * raioPonta, oy = (rnd.nextDouble() * 2 - 1) * raioPonta,
+                        oz = (rnd.nextDouble() * 2 - 1) * raioPonta;
+                if (ox * ox + oy * oy + oz * oz > raioPonta * raioPonta) continue;
+                BlockPos b = BlockPos.containing(p.x + ox, p.y + oy, p.z + oz);
+                if (b.getY() < min || b.getY() > max || !nivel.hasChunkAt(b)) continue;
+                devorarBloco(nivel, b);
+            }
+        }
+    }
+
+    private static void devorarBloco(ServerLevel nivel, BlockPos pos) {
+        BlockState b = nivel.getBlockState(pos);
+        if (b.isAir()) return;
+        if (b.getDestroySpeed(nivel, pos) < 0 && !b.is(Blocks.BEDROCK)) return; // portais do End, blocos de comando...
+        nivel.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+        if (nivel.random.nextInt(30) == 0) {
+            nivel.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 3, 0.4, 0.4, 0.4, 0.05);
+        }
+    }
+
+    /** O que está perto: o que entra nele some, o que está na beira é puxado devagar, e quem está longe foge ou enlouquece. */
+    private static void presenca(ServerLevel nivel, Ser s, double r, long tempo, boolean medoAgora) {
+        List<Entity> todas = new ArrayList<>();
+        for (Entity e : nivel.getAllEntities()) todas.add(e);
+        Vec3 c = new Vec3(s.x, s.y, s.z);
+        double t = tempo / 20.0;
+        Vec3[] pontas = new Vec3[FormaAzathoth.TENTACULOS];
+        for (int i = 0; i < pontas.length; i++) pontas[i] = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r).add(c);
+        double raioPonta = Math.max(3.0, r * 0.014) * 1.6;
+        DamageSource fonte = null;
+        for (Entity e : todas) {
+            if (poupado(e)) continue;
+            Vec3 pe = e.getBoundingBox().getCenter();
+            double d = pe.distanceTo(c);
+            boolean tocou = d < r * 0.97;
+            if (!tocou && d < r * 2.0) {
+                for (Vec3 ponta : pontas) {
+                    if (ponta.distanceToSqr(pe) < raioPonta * raioPonta) {
+                        tocou = true;
+                        break;
+                    }
+                }
+            }
+            if (tocou) {
+                if (fonte == null) fonte = Aniquilacao.fonteSemAtacante(nivel, Aniquilacao.AZATHOTH);
+                devorar(nivel, e, fonte);
+                continue;
+            }
+            if (d < r * 1.35) {
+                // a beira: puxado devagar (dá para fugir)
+                Vec3 para = c.subtract(pe).normalize();
+                e.setDeltaMovement(e.getDeltaMovement().add(para.scale(0.035)));
+                e.hurtMarked = true;
+            }
+            if (medoAgora && d < r * 3.0) assustar(nivel, e, c, d, r);
+        }
+    }
+
+    private static void devorar(ServerLevel nivel, Entity e, DamageSource fonte) {
+        Vec3 p = e.position();
+        if (e instanceof LivingEntity v) {
+            // quem transcendeu a morte ainda escapa (isso muda com o ataque absoluto dele)
+            if (Transcendencia.naoMorre(Transcendencia.leis(v)) || Blindagem.protegido(v)) return;
+            Aniquilacao.apagar(v, fonte);
+        } else {
+            e.discard();
+        }
+        nivel.sendParticles(ParticleTypes.SQUID_INK, p.x, p.y + 0.5, p.z, 12, 0.4, 0.4, 0.4, 0.05);
+    }
+
+    private static void assustar(ServerLevel nivel, Entity e, Vec3 c, double d, double r) {
+        if (e instanceof Mob m) {
+            m.setTarget(null);
+            m.setAggressive(false);
+            if (m instanceof PathfinderMob pm) {
+                Vec3 longe = pm.position().subtract(c);
+                longe = new Vec3(longe.x, 0, longe.z);
+                longe = longe.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : longe.normalize();
+                Vec3 alvo = pm.position().add(longe.scale(24));
+                pm.getNavigation().moveTo(alvo.x, alvo.y, alvo.z, 1.6);
+            }
+            return;
+        }
+        if (!(e instanceof ServerPlayer p) || p.isCreative()) return;
+        RandomSource rnd = nivel.random;
+        if (d < r * 2.0) p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, true, false, false));
+        if (d < r * 1.6 && rnd.nextInt(3) == 0) p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 70, 0, true, false, false));
+        if (rnd.nextInt(4) == 0) p.playNotifySound(SoundEvents.AMBIENT_CAVE.value(), SoundSource.AMBIENT, 0.7F, 0.5F + rnd.nextFloat() * 0.3F);
+        if (rnd.nextInt(8) == 0) {
+            p.displayClientMessage(Desejos.msg("azathoth_sussurro_" + rnd.nextInt(4)).withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC), true);
+        }
+    }
+}
