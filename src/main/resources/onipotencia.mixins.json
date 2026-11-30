@@ -10,12 +10,17 @@
     "ServerPlayerMixin",
     "SynchedEntityDataMixin",
     "ServerGamePacketListenerImplMixin",
-    "FoodDataMixin"
+    "FoodDataMixin",
+    "BlockStateBaseMixin",
+    "BaseFireBlockMixin",
+    "ServerLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 0
   },
   "client": [
-    "cliente.LocalPlayerMixin"
+    "cliente.LocalPlayerMixin",
+    "cliente.RenderChunkRegionMixin",
+    "cliente.EntityRenderDispatcherMixin"
   ]
 }
