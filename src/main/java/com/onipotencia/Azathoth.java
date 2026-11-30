@@ -63,6 +63,8 @@ public final class Azathoth {
         public float raio;
         public int semente;
         public long nascimento;
+        /** Para onde a boca aponta (forma B): para quem o invocou, no momento em que foi invocado. */
+        public double ax = 0, ay = -0.3, az = 0.95;
 
         CompoundTag salvar() {
             CompoundTag t = new CompoundTag();
@@ -72,6 +74,9 @@ public final class Azathoth {
             t.putFloat("raio", raio);
             t.putInt("semente", semente);
             t.putLong("nascimento", nascimento);
+            t.putDouble("ax", ax);
+            t.putDouble("ay", ay);
+            t.putDouble("az", az);
             return t;
         }
 
@@ -83,7 +88,31 @@ public final class Azathoth {
             s.raio = Math.max(10.0F, t.getFloat("raio"));
             s.semente = t.getInt("semente");
             s.nascimento = t.getLong("nascimento");
+            if (t.contains("ax")) {
+                s.ax = t.getDouble("ax");
+                s.ay = t.getDouble("ay");
+                s.az = t.getDouble("az");
+            }
+            s.normalizarEixo();
             return s;
+        }
+
+        void normalizarEixo() {
+            double l = Math.sqrt(ax * ax + ay * ay + az * az);
+            if (l < 1.0E-6) {
+                ax = 0;
+                ay = -0.3;
+                az = 0.95;
+                l = Math.sqrt(ay * ay + az * az);
+            }
+            ax /= l;
+            ay /= l;
+            az /= l;
+        }
+
+        /** As formas de agora {A, B, C}. */
+        double[] pesos(long tempo) {
+            return FormaAzathoth.pesos((tempo - nascimento) / 20.0);
         }
 
         /** O raio de agora (ele vai surgindo do nada nos primeiros 10 segundos). */
@@ -185,6 +214,11 @@ public final class Azathoth {
         s.raio = raio;
         s.semente = nivel.random.nextInt();
         s.nascimento = nivel.getGameTime();
+        // a boca (quando ele virar a boca) aponta para quem o chamou
+        s.ax = p.getX() - s.x;
+        s.ay = p.getEyeY() - s.y;
+        s.az = p.getZ() - s.z;
+        s.normalizarEixo();
         dd.seres.add(s);
         dd.setDirty();
         algum = true;
@@ -204,15 +238,19 @@ public final class Azathoth {
 
     private static AzathothPayload pacote(ServerLevel nivel) {
         List<Ser> l = dados(nivel).seres;
-        double[] d = new double[l.size() * 6];
+        double[] d = new double[l.size() * AzathothPayload.CAMPOS];
         for (int i = 0; i < l.size(); i++) {
             Ser s = l.get(i);
-            d[i * 6] = s.x;
-            d[i * 6 + 1] = s.y;
-            d[i * 6 + 2] = s.z;
-            d[i * 6 + 3] = s.raio;
-            d[i * 6 + 4] = s.semente;
-            d[i * 6 + 5] = s.nascimento;
+            int k = i * AzathothPayload.CAMPOS;
+            d[k] = s.x;
+            d[k + 1] = s.y;
+            d[k + 2] = s.z;
+            d[k + 3] = s.raio;
+            d[k + 4] = s.semente;
+            d[k + 5] = s.nascimento;
+            d[k + 6] = s.ax;
+            d[k + 7] = s.ay;
+            d[k + 8] = s.az;
         }
         return new AzathothPayload(d);
     }
@@ -286,13 +324,14 @@ public final class Azathoth {
     private static void devorarComTentaculos(ServerLevel nivel, Ser s, double r, long tempo) {
         RandomSource rnd = nivel.random;
         double t = tempo / 20.0;
+        double[] pesos = s.pesos(tempo);
         double raioPonta = Math.max(3.0, r * 0.014);
         int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
         for (int i = 0; i < FormaAzathoth.TENTACULOS; i++) {
-            Vec3 p = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r).add(s.x, s.y, s.z);
+            Vec3 p = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r, s.ax, s.ay, s.az, pesos).add(s.x, s.y, s.z);
             if (p.y + raioPonta < min || p.y - raioPonta > max) continue;
             if (!nivel.hasChunk(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4)) continue;
-            for (int k = 0; k < 40; k++) {
+            for (int k = 0; k < 24; k++) {
                 double ox = (rnd.nextDouble() * 2 - 1) * raioPonta, oy = (rnd.nextDouble() * 2 - 1) * raioPonta,
                         oz = (rnd.nextDouble() * 2 - 1) * raioPonta;
                 if (ox * ox + oy * oy + oz * oz > raioPonta * raioPonta) continue;
@@ -319,8 +358,9 @@ public final class Azathoth {
         for (Entity e : nivel.getAllEntities()) todas.add(e);
         Vec3 c = new Vec3(s.x, s.y, s.z);
         double t = tempo / 20.0;
+        double[] pesos = s.pesos(tempo);
         Vec3[] pontas = new Vec3[FormaAzathoth.TENTACULOS];
-        for (int i = 0; i < pontas.length; i++) pontas[i] = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r).add(c);
+        for (int i = 0; i < pontas.length; i++) pontas[i] = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r, s.ax, s.ay, s.az, pesos).add(c);
         double raioPonta = Math.max(3.0, r * 0.014) * 1.6;
         DamageSource fonte = null;
         for (Entity e : todas) {
@@ -328,7 +368,7 @@ public final class Azathoth {
             Vec3 pe = e.getBoundingBox().getCenter();
             double d = pe.distanceTo(c);
             boolean tocou = d < r * 0.97;
-            if (!tocou && d < r * 2.0) {
+            if (!tocou && d < r * 2.6) {
                 for (Vec3 ponta : pontas) {
                     if (ponta.distanceToSqr(pe) < raioPonta * raioPonta) {
                         tocou = true;
