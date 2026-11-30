@@ -185,7 +185,7 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 
 ### 🌊 Catástrofes
 - **Dilúvio:** "crie um dilúvio" (a água sobe num raio de 48 blocos, com tempestade). Você controla a área e a altura: "dilúvio 300" (raio de 300 blocos), "dilúvio raio 200 altura 40", "dilúvio gigante". Vai até 512 blocos de raio; os grandes sobem mais devagar para não travar. "secar" faz a água baixar.
-- **Tsunami:** "crie um tsunami": uma onda 3D de verdade (com a água animada do jogo, crista de espuma e o tubo da onda) anda para onde você olha, arrasta tudo, quebra folhas, plantas e vidro e deixa uma inundação rasa que recua depois de 30 segundos. "tsunami gigante", "tsunami 300" (distância), "tsunami altura 40 largura 200", "parar o tsunami".
+- **Tsunami:** "crie um tsunami": uma onda 3D de verdade (com a água animada do jogo, crista de espuma e o tubo da onda), de **40 blocos de altura e 180 de largura** (o gigante: 80 × 360), avança devagar e pesada para onde você olha, arrasta tudo, quebra folhas, plantas e vidro e deixa uma inundação rasa que recua depois de 30 segundos. "tsunami gigante", "tsunami 300" (distância, padrão 250), "tsunami altura 120 largura 600" (até 256 × 1024), "parar o tsunami".
 - **Chuva de raios:** "chuva de raios" ou "quero muitos raios": raios caem sem parar **onde você mira**, seguindo o cursor. "parar os raios" desliga.
 - **Aura de raios:** "raios saindo do meu corpo" / "aura de raios": raios saem de você e acertam monstros e quem te atacar. "aura de raios em todos" acerta qualquer um por perto.
 
@@ -199,7 +199,7 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 - "crie um buraco negro": ele nasce só com a sombra negra (o horizonte de eventos) e o espaço em volta já se dobra: a imagem atrás dele curva, gira e separa as cores (lente gravitacional, um efeito de tela).
 - Conforme engole matéria, ganha o **disco de acreção** no estilo do Interstellar: fino, com anéis laranja e amarelos, mais quente perto do centro, girando mais rápido por dentro, com o arco do disco de trás por cima e por baixo da sombra e o anel de fótons na borda.
 - A maré gravitacional **arranca blocos de todo o alcance** e eles voam para dentro; perto do horizonte, tudo some direto. Criaturas são esticadas (espaguetificação) e a sua câmera distorce.
-- **Nada escapa:** dentro do alcance a gravidade arrasta mais rápido do que se consegue voar (até voando no criativo). Só foge quem tiver velocidade maior que a de escape daquele ponto (veja *Velocidades*); dentro do horizonte, só mais rápido que a luz; da singularidade, só o imensurável. Isso vale até para você: fique invencível para não morrer lá dentro.
+- **Nada escapa:** dentro do alcance a gravidade arrasta mais rápido do que se consegue voar (até voando no criativo). Subsônico, supersônico, hipersônico, relativístico e **até a velocidade da luz ficam presos**: só foge quem for **mais rápido que a luz** (FTL para cima, veja *Velocidades*); da singularidade, só o imensurável. Isso vale até para você: fique invencível para não morrer lá dentro.
 - **Horizonte de eventos:** 66576776 de dano por tick. **Singularidade:** dano infinito constante.
 - "buraco negro 15" (horizonte, até 100), "buraco negro alcance 300", "aumentar o buraco negro", "apagar o buraco negro". Ele nasce longe o bastante para não te puxar na hora.
 
@@ -217,6 +217,23 @@ O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo no
 - "velocidade 1000" (m/s), "mach 10", "300 km/h", ou pelo nome da faixa: "supersônico", "hipersônico", "relativístico", "velocidade da luz", "FTL", "massivamente FTL", "10 vezes a luz", "velocidade infinita", "imensurável". "velocidade normal" volta ao normal.
 - A tabela é a mesma do print (de Imóvel até Massivamente FTL+, mais Infinita e Imensurável), e a resposta mostra a faixa, Mach e % da luz.
 - No mundo do jogo o movimento vai até 60 blocos por tick (o terreno não carrega mais rápido); para o resto (escapar de buraco negro) vale a velocidade de verdade.
+- **Imensurável:** você não corre, você **se teleporta**: cada toque no W, A, S ou D é um salto instantâneo de 24 blocos para aquele lado (segurando, os saltos se repetem). Funciona **até com o tempo parado**, mesmo para quem não é Onipotente.
+
+### ✧ Transcendência
+Em vez de números (vida = 100, dano = 500), quem transcende ganha **estados e leis próprias**. O mod muda o próprio jogo (mixins em `getHealth()`, `isAlive()`, `isDeadOrDying()`, `hurt()`, `die()`, `tickEffects()`, `isPushable()`, `isPickable()`, fome...), mas **só para as criaturas marcadas**: o resto do jogo e os outros mods não são afetados. Tudo fica salvo no NBT da criatura e é enviado aos outros jogadores.
+- **"transcender ataques"** (ou dano): cada golpe ensina. Um mesmo tipo de ataque, do mesmo tipo de atacante, faz 20% menos a cada vez; no 5º ele é **transcendido**: não faz mais efeito e **o dano volta para quem atacou**. Funciona com o dano de qualquer mod (vale o tipo de dano).
+- **"transcender a vida"**: você **não morre**, mesmo sem invencibilidade. Sem tela de morte; com 0 corações você continua de pé.
+- **Estados:** "me deixe indestrutível" (a vida é INDESTRUTÍVEL: `getHealth()` responde sempre cheia, nada fere) · "me deixe inclassificável" (a vida **não é um número**: `getHealth()` responde NaN, e nenhum mod que lê a vida entende o que você é) · "ser aniquilador" (todo golpe seu, ou do ser, é o **Infinito Absoluto**). A barra de vida vira o nome do estado.
+- **Eventos:** "transcender eventos": ninguém mira, bate, interage, empurra ou acerta você.
+- **Colisão e física:** "transcender colisão": intangível. Você atravessa paredes e interage com o mundo, mas nada te toca (nem projéteis, nem empurrão, nem a água).
+- **Tempo:** "transcender o tempo": veneno, fogo, fome, ar, congelamento e efeitos não passam para você, e você anda com o tempo parado.
+- **Dimensão:** "ir para a dimensão nativa": um lugar fora da realidade onde o tempo não passa e nada te afeta. Um **avatar** fica agindo no mundo real no seu lugar (o pedaço do mundo dele fica carregado); "sair da dimensão nativa" te manifesta onde ele estiver. A morte do avatar (ou do seu corpo) não te mata: você só se manifesta de novo.
+- **Decretos:** regras gravadas na realidade, ligadas e desligadas na hora: "decretar dano = ignorado", "decretar fogo não me afeta", "decretar sem gravidade", "decretar efeitos ignorados", "decretar sem empurrão", "decretar ninguém me mira", "decretar dano refletido", "revogar decreto fogo", "revogar decretos".
+- **Seres:** "crie um zumbi indestrutível e aniquilador", "crie 3 esqueletos inclassificáveis", "crie um ser intangível que transcendeu a vida com dano 50 e vida 500 tamanho 3". Sem criatura citada, nasce um "Ser" (um corpo).
+- "transcender tudo", "transcendência" (mostra o estado); "desfazer a transcendência" desfaz tudo, "deixar de ser indestrutível" ou "parar de transcender o tempo" desfaz só aquilo. Vale para outros também: "transcender a vida desse zumbi".
+- Quem transcende ganha partículas de luz e, na sua tela, a realidade ondula e se separa nas bordas.
+- **Até onde o Minecraft deixa:** os "decretos" não reescrevem o código do jogo enquanto ele roda (o Java não permite mudar uma classe já carregada assim): os pontos de injeção são colocados quando o jogo abre, e cada decreto liga ou desliga a regra na hora. Eventos de outros mods que não podem ser cancelados ainda chegam a eles, mas tudo o que pode ser cancelado é cancelado antes de todos. E o tick do corpo não é pulado inteiro (isso quebraria andar, portais e o salvamento): só o que depende do tempo passar é congelado.
+- O imortal (Onipotente + invencível) e quem transcendeu a vida não são apagados nem pelo Infinito Absoluto.
 
 ### 🌑 O fim
 - "apague o planeta": o mundo normal vira vazio, bloco por bloco (inclusive o que ainda vai ser gerado). Quem renasce ganha uma plataforma. "restaure o planeta" faz ele nascer de novo, inteiro, da próxima vez que o mundo for aberto.
@@ -279,7 +296,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.8.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.9.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
