@@ -245,7 +245,7 @@ public final class Transcendentes {
         if (quebrado) return;
         int l = leisLocais(mc);
         // o buraco negro tem prioridade (a lente dele usa o mesmo lugar)
-        if (l == 0 || mc.level == null || !EfeitosEspaco.buracos().isEmpty() || Lente.ativa) {
+        if (l == 0 || mc.level == null || !EfeitosEspaco.buracos().isEmpty() || Lente.ativa || TelaDimensional.quer()) {
             apagar(gr);
             return;
         }

@@ -59,6 +59,17 @@ public final class ClientSetup {
             new KeyMapping("key.onipotencia.ana", GLFW.GLFW_KEY_Y, "key.categories.onipotencia");
     public static final KeyMapping KATA =
             new KeyMapping("key.onipotencia.kata", GLFW.GLFW_KEY_H, "key.categories.onipotencia");
+    /** 5ª dimensão: o eixo V. */
+    public static final KeyMapping V_MAIS =
+            new KeyMapping("key.onipotencia.v_mais", GLFW.GLFW_KEY_U, "key.categories.onipotencia");
+    public static final KeyMapping V_MENOS =
+            new KeyMapping("key.onipotencia.v_menos", GLFW.GLFW_KEY_J, "key.categories.onipotencia");
+    /** 6ª dimensão: girar no círculo (agachado: para trás). */
+    public static final KeyMapping GIRAR =
+            new KeyMapping("key.onipotencia.girar", GLFW.GLFW_KEY_R, "key.categories.onipotencia");
+    /** 7ª dimensão: mergulhar na esfera (agachado: emergir). */
+    public static final KeyMapping MERGULHAR =
+            new KeyMapping("key.onipotencia.mergulhar", GLFW.GLFW_KEY_G, "key.categories.onipotencia");
 
     private ClientSetup() {}
 
@@ -73,12 +84,25 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(EfeitosEspaco.class);
         NeoForge.EVENT_BUS.register(Lente.class);
         NeoForge.EVENT_BUS.register(Transcendentes.class);
+        NeoForge.EVENT_BUS.register(ClienteHiper.class);
+        NeoForge.EVENT_BUS.register(TelaDimensional.class);
+        NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
+        ClienteHiper.instalar();
+    }
+
+    private static void aoSair(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        ClienteHiper.esquecer();
+        if (Minecraft.getInstance().getSingleplayerServer() == null) com.onipotencia.Leis.esquecer();
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
         event.register(ABRIR_INFINITO);
         event.register(ANA);
         event.register(KATA);
+        event.register(V_MAIS);
+        event.register(V_MENOS);
+        event.register(GIRAR);
+        event.register(MERGULHAR);
     }
 
     private static void registrarRenderizadores(EntityRenderersEvent.RegisterRenderers event) {
@@ -104,6 +128,12 @@ public final class ClientSetup {
         }
         while (ANA.consumeClick()) desejar(mc, "ana");
         while (KATA.consumeClick()) desejar(mc, "kata");
+        boolean agachado = mc.player != null && mc.player.isShiftKeyDown();
+        while (V_MAIS.consumeClick()) desejar(mc, "#hiper 5 1");
+        while (V_MENOS.consumeClick()) desejar(mc, "#hiper 5 -1");
+        while (GIRAR.consumeClick()) desejar(mc, agachado ? "#hiper 6 -1" : "#hiper 6 1");
+        while (MERGULHAR.consumeClick()) desejar(mc, agachado ? "#hiper 7 -1" : "#hiper 7 1");
+        ClienteHiper.aoTick(mc);
         if (mc.player != null && mc.player.tickCount % 10 == 0) ClientHooks.conferirHitboxPropria();
     }
 
@@ -158,6 +188,7 @@ public final class ClientSetup {
             g.drawString(mc.font, Component.translatable("onipotencia.msg.hud_w", dim.getPath().substring(1))
                     .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), 6, 6, 0xFFFFFF);
         }
+        ClienteHiper.desenharHud(event);
         if (!mc.level.tickRateManager().isFrozen()) return;
         int w = g.guiWidth();
         int h = g.guiHeight();

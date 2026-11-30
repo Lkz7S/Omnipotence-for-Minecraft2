@@ -92,5 +92,9 @@ public abstract class LivingEntityMixin implements Transcendivel {
     @Inject(method = "isPickable()Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$tocavel(CallbackInfoReturnable<Boolean> cir) {
         if ((onipotencia$leis & Transcendencia.COLISAO) != 0) cir.setReturnValue(false);
+        else if (com.onipotencia.Hiperespaco.ATIVO && ((Entity) (Object) this).level() != null
+                && ((Entity) (Object) this).level().isClientSide() && com.onipotencia.Hiperespaco.cliente.naoTocavel((Entity) (Object) this)) {
+            cir.setReturnValue(false); // noutra fatia: a mira passa direto
+        }
     }
 }

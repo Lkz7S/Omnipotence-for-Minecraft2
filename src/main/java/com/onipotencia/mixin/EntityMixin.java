@@ -1,18 +1,56 @@
 package com.onipotencia.mixin;
 
-import com.onipotencia.Blindagem;
 import com.onipotencia.Atravessar;
+import com.onipotencia.Blindagem;
+import com.onipotencia.Coordenadas;
+import com.onipotencia.Hiperespaco;
+import com.onipotencia.Leis;
+import com.onipotencia.Multidimensional;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Imortal não é removido do mundo: remove(), setRemoved() e discard() viram nada. */
+/**
+ * Imortal não é removido do mundo: remove(), setRemoved() e discard() viram nada.
+ *
+ * Dimensões de cima: cada entidade ganha um campo com as coordenadas além da 3ª. Quem está noutra fatia (4D/5D)
+ * não empurra nem é empurrado, aparece transparente (fatia vizinha) ou some (fatia longe) para quem olha.
+ * Leis do mundo: a gravidade (Entity#getGravity) e a lava que não queima (Entity#lavaHurt).
+ */
 @Mixin(Entity.class)
-public abstract class EntityMixin {
+public abstract class EntityMixin implements Multidimensional {
+    @Unique
+    private Coordenadas onipotencia$coord;
+    @Unique
+    private long onipotencia$obs;
+
+    @Override
+    public Coordenadas onipotencia$coordenadas() {
+        return onipotencia$coord;
+    }
+
+    @Override
+    public void onipotencia$definirCoordenadas(Coordenadas c) {
+        onipotencia$coord = c;
+    }
+
+    @Override
+    public long onipotencia$observacao() {
+        return onipotencia$obs;
+    }
+
+    @Override
+    public void onipotencia$definirObservacao(long v) {
+        onipotencia$obs = v;
+    }
+
     @Inject(method = "remove(Lnet/minecraft/world/entity/Entity$RemovalReason;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$remover(Entity.RemovalReason motivo, CallbackInfo ci) {
         if (Blindagem.bloquearRemocao(this, motivo)) ci.cancel();
@@ -32,5 +70,41 @@ public abstract class EntityMixin {
     @Inject(method = "discard()V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$descartar(CallbackInfo ci) {
         if (Blindagem.bloquearRemocao(this, Entity.RemovalReason.DISCARDED)) ci.cancel();
+    }
+
+    // ---------------- Leis do mundo ----------------
+
+    @Inject(method = "getGravity()D", at = @At("RETURN"), cancellable = true, require = 0)
+    private void onipotencia$gravidade(CallbackInfoReturnable<Double> cir) {
+        if (Leis.gravidade == 1.0F && Leis.modo == Leis.GRAV_NORMAL) return;
+        cir.setReturnValue(Leis.gravidade((Entity) (Object) this, cir.getReturnValue()));
+    }
+
+    @Inject(method = "lavaHurt()V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$lava(CallbackInfo ci) {
+        if (Leis.regras != 0 && Leis.lavaInofensiva((Entity) (Object) this)) ci.cancel();
+    }
+
+    // ---------------- 4ª e 5ª dimensões ----------------
+
+    @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$empurrar(Entity outra, CallbackInfo ci) {
+        if (!Hiperespaco.ATIVO) return;
+        if (!Coordenadas.mesmaFatia(onipotencia$coord, Hiperespaco.de(outra))) ci.cancel();
+    }
+
+    @Inject(method = "isInvisible()Z", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$invisivel(CallbackInfoReturnable<Boolean> cir) {
+        if (!Hiperespaco.ATIVO) return;
+        Entity eu = (Entity) (Object) this;
+        if (eu.level() != null && eu.level().isClientSide() && Hiperespaco.cliente.fantasma(eu)) cir.setReturnValue(true);
+    }
+
+    @Inject(method = "isInvisibleTo(Lnet/minecraft/world/entity/player/Player;)Z", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$invisivelPara(Player quem, CallbackInfoReturnable<Boolean> cir) {
+        if (!Hiperespaco.ATIVO) return;
+        Entity eu = (Entity) (Object) this;
+        if (eu.level() == null || !eu.level().isClientSide()) return;
+        if (Hiperespaco.cliente.fantasma(eu)) cir.setReturnValue(Hiperespaco.cliente.escondida(eu));
     }
 }
