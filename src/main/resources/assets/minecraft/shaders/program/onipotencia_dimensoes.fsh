@@ -5,6 +5,9 @@
 //  Giro (6D): a imagem torce em volta do centro, como se girasse num círculo minúsculo.
 //  Mergulho (7D): a imagem dobra para dentro (uma esfera em cada ponto).
 //  Superposicao (9D): várias imagens do mesmo mundo ao mesmo tempo, separando as cores.
+//  Axioma (10D): as leis mudaram — o mundo puxa para o vermelho, com "linhas de regra" passando.
+//  Fora (11D): o mundo visto de fora — claro, quase sem cor, com a grade de um arquivo aberto.
+//  Pausa (11D): a existência parada — tudo cinza-azulado e imóvel.
 
 uniform sampler2D DiffuseSampler;
 uniform vec2 OutSize;
@@ -13,6 +16,9 @@ uniform float Giro;
 uniform float Mergulho;
 uniform float Superposicao;
 uniform float Tempo;
+uniform float Axioma;
+uniform float Fora;
+uniform float Pausa;
 
 in vec2 texCoord;
 
@@ -63,9 +69,34 @@ void main() {
         cor = mix(cor, amostra(eco), 0.2 * Camada * borda);
     }
 
+    // 10D: as leis mudaram
+    if (Axioma > 0.001) {
+        float lum = dot(cor, vec3(0.299, 0.587, 0.114));
+        vec3 rubro = vec3(lum * 1.3, lum * 0.32, lum * 0.38);
+        cor = mix(cor, rubro, 0.38 * Axioma);
+        float linha = smoothstep(0.992, 1.0, sin((uv.y * 1.7 + uv.x * 0.3 + Tempo * 0.04) * 140.0));
+        cor += vec3(0.55, 0.06, 0.06) * linha * 0.22 * Axioma;
+    }
+
     // vinheta suave enquanto algo dimensional acontece
-    float forca = max(max(Giro, Mergulho), max(Camada * 0.6, Superposicao * 0.6));
+    float forca = max(max(Giro, Mergulho), max(max(Camada, Axioma) * 0.6, Superposicao * 0.6));
     cor *= 1.0 - forca * 0.35 * smoothstep(0.45, 1.0, r);
+
+    // 11D: de fora do mundo
+    if (Fora > 0.001) {
+        float lum = dot(cor, vec3(0.299, 0.587, 0.114));
+        cor = mix(cor, vec3(lum) * 1.1 + 0.1, 0.55 * Fora);
+        vec2 cel = fract(uv * OutSize / 48.0);
+        float grade = max(step(cel.x, 0.03), step(cel.y, 0.03));
+        cor = mix(cor, vec3(1.0), grade * 0.07 * Fora);
+        cor = mix(cor, vec3(1.0), Fora * 0.35 * smoothstep(0.4, 1.0, r));
+    }
+
+    // existência pausada
+    if (Pausa > 0.001) {
+        float lum = dot(cor, vec3(0.299, 0.587, 0.114));
+        cor = mix(cor, vec3(lum) * vec3(0.88, 0.94, 1.06), 0.8 * Pausa);
+    }
 
     fragColor = vec4(cor, 1.0);
 }

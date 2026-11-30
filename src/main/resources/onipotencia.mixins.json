@@ -13,7 +13,9 @@
     "FoodDataMixin",
     "BlockStateBaseMixin",
     "BaseFireBlockMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "LevelMixin",
+    "MinecraftServerMixin"
   ],
   "injectors": {
     "defaultRequire": 0
@@ -21,6 +23,7 @@
   "client": [
     "cliente.LocalPlayerMixin",
     "cliente.RenderChunkRegionMixin",
-    "cliente.EntityRenderDispatcherMixin"
+    "cliente.EntityRenderDispatcherMixin",
+    "cliente.ClientLevelMixin"
   ]
 }
