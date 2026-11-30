@@ -55,7 +55,7 @@ public final class ModAttachments {
 
     /** Quanto já se adaptou a cada tipo de ataque (0 a 1; 1 = transcendido). */
     public static final Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> ADAPTACOES = ATTACHMENTS.register("adaptacoes",
-            () -> AttachmentType.builder(net.minecraft.nbt.CompoundTag::new).serialize(net.minecraft.nbt.CompoundTag.CODEC)
+            () -> AttachmentType.builder(() -> new net.minecraft.nbt.CompoundTag()).serialize(net.minecraft.nbt.CompoundTag.CODEC)
                     .copyOnDeath().build());
 
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
