@@ -130,19 +130,37 @@ A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e tom
 - **Reescrever como uma dimensão é feita:** "trocar netherrack por gelo no nether", "transformar o end em ouro", "trocar pedra por ar no overworld". Vale para o terreno que já existe **e** para o que ainda vai ser gerado. "limpar regras do nether" para de aplicar.
 - **Destruir:** "destruir o nether" (pede "confirmar"). Todo mundo lá é expulso, ninguém entra mais, e os arquivos dela são **apagados de verdade** quando o servidor desligar. "recriar o nether" a traz de volta, nova em folha. O mundo normal não pode ser destruído.
 
-### 🧊 A 4ª dimensão espacial
-O mundo tem **7 camadas paralelas** num 4º eixo, o **W** (de -3 a 3; o mundo normal é W=0). Mover-se em W leva você para a **mesma posição** em outra "fatia" do mundo:
-| W | Como é |
-|---|---|
-| +3 | ilhas de pedra do End com a natureza do mundo normal |
-| +2 | o mundo se desfaz em ilhas flutuantes |
-| +1 | o mesmo lugar, com montanhas exageradas |
-| 0 | o mundo normal |
-| -1 | biomas gigantes |
-| -2 | tudo é caverna |
-| -3 | terreno do Nether sob o céu do mundo normal |
+### 🧊 Dimensões espaciais da 4ª à 9ª
+Tudo acontece **no mesmo mundo**: cada entidade tem coordenadas além de X, Y e Z (guardadas no NBT dela) e cada um vê e toca o bloco da camada da realidade onde está.
 
-**Tecla Y** = "ana" (W+1), **tecla H** = "kata" (W-1), ou escreva "w 2", "quarta dimensão", "ir para a 4ª dimensão". A tela mostra "4D · W = n".
+| Dimensão | O que é | Como usar |
+|---|---|---|
+| **4ª (W)** | Fatias do mesmo lugar. Um bloco pode existir em W=0 e não em W=1; uma criatura em W=0 não toca, não acerta e não é acertada por quem está em W=1. As fatias **vizinhas aparecem transparentes**; as mais longe, nada. | "w 2", "ir para a quarta dimensão", teclas **Y/H** |
+| **5ª (V)** | Um segundo eixo, perpendicular ao W: as fatias formam um plano inteiro. | "quinta dimensão 1", teclas **U/J** |
+| **6ª** | Um círculo minúsculo em cada ponto. Girar nele mostra o lugar **como ele era** (a história de cada bloco que mudou fica gravada); 360° volta ao presente. | "girar 90", tecla **R** (agachado: volta), "reviver a história" (replay), "restaurar o passado" (traz o que você vê para o presente) |
+| **7ª** | Uma esfera minúscula em cada ponto. Mergulhando, o **mundo se reorganiza** (cada bloco vira um parente dele; vale para blocos de outros mods). Cada profundidade guarda os seus blocos. | "mergulhar", "profundidade 3", "emergir", tecla **G** (agachado: emerge) |
+| **8ª** | A dimensão da **representação**: o bloco é o mesmo, mas muda como ele é descrito: aparência, som, colisão e o que solta. Cada bloco tem 50 representações, ou você descreve uma. Vale para todos os jogadores. | "representação 12 da pedra", "na oitava dimensão a pedra parece vidro, soa como lã e solta diamante", "esse bloco sem colisão", "representação original da pedra", "entrar na oitava dimensão" (mostra a representação de cada bloco que você olha) |
+| **9ª** | A **possibilidade pura**: você vê todos os estados possíveis de cada bloco ao mesmo tempo (transparentes, sobrepostos) e as criaturas em várias versões. Clique direito com a mão vazia **colapsa** o bloco num estado. "efeito observador": criaturas só existem quando alguém olha; fora da vista ficam paradas e, ao serem vistas, colapsam num lugar. | "entrar na nona dimensão", "colapsar", "ativar efeito observador" |
+
+- Quebrar e colocar numa fatia (4D/5D) ou numa profundidade (7D) muda **só ela** (o mundo de sempre continua igual). A transmutação também respeita isso. O passado (6D) só se olha.
+- **Um corpo 3D é incompatível com as dimensões de cima (de propósito):** qualquer criatura que não seja Onipotente, mandada para lá ("mande esse zumbi para w 3"), sofre **cisalhamento dimensional** (dano, náusea, lentidão) até morrer ou voltar. "eleve o zumbi para a 5ª dimensão" dá ao corpo dele mais dimensões.
+- "camadas" lista as camadas salvas; "desativar/ativar/apagar a camada w 2". "voltar para 3D" volta tudo ao normal.
+- A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria e um pouco transparente noutra fatia (4D/5D) e mostra várias imagens na superposição (9D).
+- **Para outros mods:** `com.onipotencia.api.EspacoSuperior` (coordenadas, posto, mesma fatia, bloco visto, possibilidades, registrar um `ProvedorDePossibilidades`) e o evento `MudancaDimensionalEvent`. As coordenadas também ficam no NBT (`onipotencia:w`, `onipotencia:v`, `onipotencia:fase`, `onipotencia:profundidade`, `onipotencia:superposto`, `onipotencia:visao8`, `onipotencia:posto`).
+- As 7 fatias-mundo antigas (ilhas flutuantes, cavernas, terreno do Nether...) continuam: "mundo paralelo 2".
+
+### ✦ Transmutação e manipulação de entidades
+- **Blocos (qualquer um, inclusive de outros mods):** "transforme esse bloco em ouro" (o que você olha), "a água vira lava", "a grama vira obsidiana" (num raio de 16), "transforme toda a pedra num raio de 30 em ar", "transforme tudo num raio de 5 em vidro", "transforme o bloco na minha mão em diamante". Escadas e troncos mantêm a direção. Áreas grandes (até 256 de raio) vão aos poucos, sem travar.
+- **Conversão:** "transforme esse zumbi em vaca", "transforme os esqueletos em aldeões", "transforme o dragão em galinha", "transforme esse zumbi em pedra" (vira bloco), "transforme esse bloco em zumbi".
+- **Duplicar qualquer entidade:** "duplique esse mob", "duplique os porcos 3 vezes". A cópia leva **todo o NBT** (equipamento, nome, dados de outros mods, até a transcendência); só o UUID é novo. Sem criatura na mira, duplica o item da mão.
+
+### ⚖ Leis do mundo
+- "o fogo não queima", "a lava não queima", "a água queima", "a chuva queima", "a água cura", "o fogo cura", "a lava cura".
+- "o leite não pode ser bebido", "poções não podem ser bebidas", "ninguém pode comer", "proibir maçã" (qualquer item).
+- "explosões não quebram blocos", "sem dano de queda", "mobs não atacam", "todos os mobs atacam".
+- **Gravidade a favor do Onipotente** (você nunca é afetado): "gravidade a meu favor" (inimigos esmagados no chão, itens e experiência caem em você), "gravidade puxa para mim 64", "gravidade longe de mim", "gravidade global 3", "gravidade do mundo invertida", "gravidade global normal".
+- **Velocidade do tempo:** "velocidade do tempo 3" (3×), "acelerar o tempo 5 vezes", "desacelerar o tempo", "câmera lenta", "jogo normal".
+- "leis do mundo" mostra o que está valendo; "leis normais" desfaz tudo. Fica salvo no mundo.
 
 ### 🐑 Comportamento das criaturas
 - "deixe esse creeper pacífico": não ataca ninguém, não explode, não causa dano.
@@ -296,7 +314,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.9.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.10.0.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.
