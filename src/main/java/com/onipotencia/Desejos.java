@@ -1151,11 +1151,31 @@ public final class Desejos {
                 "representacao", "representacoes", "representation", "representations", "representacion", "superposicao",
                 "superposition", "superposicion", "colapsar", "colapse", "colapsa", "collapse", "elevar", "eleve", "camadas", "replay",
                 "reviver", "reviva", "relive", "revivir",
-                "3d", "3 dimensoes", "tres dimensoes", "three dimensions", "3 dimensions", "tres dimensiones", "3 dimensiones"));
-        for (int n = 4; n <= 9; n++) {
+                "3d", "3 dimensoes", "tres dimensoes", "three dimensions", "3 dimensions", "tres dimensiones", "3 dimensiones",
+                // 10ª: os axiomas
+                "decima dimensao", "tenth dimension", "decima dimension", "axioma", "axiomas", "axiom", "axioms",
+                "nao existe", "nao existem", "nao existira", "deixa de existir", "deixam de existir", "volta a existir",
+                "voltam a existir", "existe de novo", "existem de novo", "doesnt exist", "dont exist", "does not exist",
+                "do not exist", "no longer exists", "no longer exist", "exists again", "no existe", "no existen", "ya no existe",
+                "deja de existir", "vuelve a existir", "tempo nao linear", "nonlinear time", "tiempo no lineal", "materia nao colide",
+                "materia que nao colide", "matter doesnt collide", "materia no colisiona", "dano cura", "damage heals",
+                "hot swap", "hotswap", "recarregar a realidade", "recarregar o jogo", "reload reality", "recargar la realidad",
+                // 11ª: fora do mundo
+                "decima primeira dimensao", "eleventh dimension", "undecima dimension", "decimoprimera dimension",
+                "onceava dimension", "observatorio", "observatory", "pausar a existencia", "pause existence",
+                "pausar la existencia", "retomar a existencia", "resume existence", "reanudar la existencia", "duplicar o mundo",
+                "duplique o mundo", "duplicate the world", "duplicar el mundo", "versoes do mundo", "world versions",
+                "versiones del mundo", "fora do mundo", "outside the world", "fuera del mundo", "sair do mundo", "leave the world",
+                "salir del mundo", "saia do mundo", "voltar para o mundo", "voltar ao mundo", "volte para o mundo", "volte ao mundo",
+                "back to the world", "return to the world", "volver al mundo", "regresar al mundo"));
+        for (int n = 4; n <= 11; n++) {
             hiper.addAll(List.of(n + " dimensao", n + "a dimensao", n + "o dimensao", n + "ª dimensao", "dimensao " + n, n + "d",
                     n + "th dimension", "dimension " + n, n + " dimension", n + "a dimension"));
         }
+        // 11ª: "versão 2 real", "version 3 real on reopen"
+        hiper.addAll(List.of("versoes", "escolher a versao", "escolho a versao", "tornar real a versao", "torne real a versao",
+                "versao real", "choose version", "choose the version", "make version", "elegir la version", "elige la version"));
+        for (int n = 1; n <= 30; n++) hiper.addAll(List.of("versao " + n, "version " + n));
         prioridade(def("hiperespaco", true, Hiperespaco::comando), hiper.toArray(new String[0]));
         prioridade(def("leis", false, Leis::comando),
                 "fogo nao queima", "fogo queima", "fogo cura", "fogo nao cura", "lava nao queima", "lava queima", "lava cura",
@@ -1239,6 +1259,8 @@ public final class Desejos {
         for (Prioridade pr : PRIORIDADES) {
             // "espada indestrutível" é a qualidade do item (inquebrável), não o estado INDESTRUTÍVEL
             if (itemIndestrutivel && pr.intencao().id().equals("transcendencia")) continue;
+            // "revogue os axiomas" é com a 10ª dimensão
+            if (pr.intencao().id().equals("transcendencia") && (comEspacos.contains(" axioma") || comEspacos.contains(" axiom"))) continue;
             // "portal para a quarta dimensão" é com os portais
             if (pr.intencao().id().equals("hiperespaco") && (comEspacos.contains(" portal ") || comEspacos.contains(" portais ")
                     || comEspacos.contains(" portals ") || comEspacos.contains(" portales "))) continue;
@@ -2415,7 +2437,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "hiperespaco", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "hiperespaco", "axiomas", "observatorio", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2449,6 +2471,7 @@ public final class Desejos {
             case "#criar_dim" -> Dimensoes.criar(p, a.length > 1 ? a[1] : "vazio", inteiro(a, 2, 64));
             case "#regra" -> regra(p, a);
             case "#hiper" -> Hiperespaco.mover(p, inteiro(a, 1, 4), inteiro(a, 2, 1));
+            case "#onze" -> Onze.diretiva(p, a);
             default -> erro(p, "desconhecido");
         }
     }

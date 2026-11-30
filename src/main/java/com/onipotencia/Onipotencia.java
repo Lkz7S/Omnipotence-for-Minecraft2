@@ -17,6 +17,8 @@ import com.onipotencia.network.TranscendenciaPayload;
 import com.onipotencia.network.AcaoCamadaPayload;
 import com.onipotencia.network.CamadaPayload;
 import com.onipotencia.network.CoordenadasPayload;
+import com.onipotencia.network.AxiomasPayload;
+import com.onipotencia.network.ClienteComandoPayload;
 import com.onipotencia.network.LeisPayload;
 import com.onipotencia.network.RepresentacoesPayload;
 import com.onipotencia.network.VisaoPayload;
@@ -34,7 +36,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.10.0";
+    public static final String VERSAO = "1.11.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -67,6 +69,9 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Hiperespaco.class);
         NeoForge.EVENT_BUS.register(Leis.class);
         NeoForge.EVENT_BUS.register(Transmutacao.class);
+        NeoForge.EVENT_BUS.register(Axiomas.class);
+        NeoForge.EVENT_BUS.register(Onze.class);
+        NeoForge.EVENT_BUS.register(Versoes.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -78,7 +83,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("9");
+        PayloadRegistrar registrar = event.registrar("10");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -113,6 +118,10 @@ public class Onipotencia {
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.visao(payload)));
         registrar.playToClient(RepresentacoesPayload.TYPE, RepresentacoesPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.representacoes(payload)));
+        registrar.playToClient(AxiomasPayload.TYPE, AxiomasPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.axiomas(payload)));
+        registrar.playToClient(ClienteComandoPayload.TYPE, ClienteComandoPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.TelaObservatorio.receber(payload)));
         registrar.playToClient(LeisPayload.TYPE, LeisPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> Leis.receber(payload)));
         registrar.playToServer(TelecinesePayload.TYPE, TelecinesePayload.STREAM_CODEC, (payload, ctx) ->

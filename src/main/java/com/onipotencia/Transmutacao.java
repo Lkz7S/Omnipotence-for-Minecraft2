@@ -407,7 +407,7 @@ public final class Transmutacao {
             long r2 = (long) raio * raio;
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
             Coordenadas co = Hiperespaco.de(dono);
-            boolean naCamada = co != null && !co.vistaBase();
+            boolean naCamada = co != null && !co.escreveNoMundo();
             long chave = 0;
             if (naCamada) {
                 if (co.temFase()) return true;

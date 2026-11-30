@@ -77,6 +77,12 @@ public final class ModAttachments {
     /** 9ª dimensão: na superposição de todas as possibilidades. */
     public static final Supplier<AttachmentType<Boolean>> SUPERPOSTO = ATTACHMENTS.register("superposto",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    /** 10ª dimensão: sob os axiomas (outras leis do que é um bloco e da física). */
+    public static final Supplier<AttachmentType<Boolean>> DEZ = ATTACHMENTS.register("dez",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    /** 11ª dimensão: fora do mundo, observando. */
+    public static final Supplier<AttachmentType<Boolean>> ONZE = ATTACHMENTS.register("onze",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
     /** Quantas dimensões o corpo tem (3 = um ser comum). */
     public static final Supplier<AttachmentType<Integer>> POSTO = ATTACHMENTS.register("posto",
             () -> AttachmentType.builder(() -> 3).serialize(Codec.INT).copyOnDeath().build());

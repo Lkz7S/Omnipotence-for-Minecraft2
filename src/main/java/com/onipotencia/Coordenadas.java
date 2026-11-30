@@ -9,6 +9,8 @@ package com.onipotencia;
  * 7D: profundidade (uma esfera minúscula em cada ponto: mergulhar nela reorganiza o mundo).
  * 8D: visão das representações (como as coisas são descritas).
  * 9D: superposição (todas as possibilidades ao mesmo tempo).
+ * 10D: os axiomas (as regras que dizem o que é um bloco e como a física funciona).
+ * 11D: fora do mundo, olhando de fora (observador).
  *
  * posto = quantas dimensões o corpo tem (3 = um ser comum; um corpo 3D não aguenta existir fora das 3 dimensões).
  */
@@ -17,8 +19,12 @@ public final class Coordenadas {
 
     public double w, v, fase;
     public int prof;
-    public boolean superposto, visao8;
+    public boolean superposto, visao8, dez, onze;
     public int posto = 3;
+
+    /** Tempo não linear (10D): por onde a entidade passou nos últimos 3 segundos (não é salvo). */
+    public transient double[] rastro;
+    public transient int rastroIndice;
 
     public int fw() {
         return (int) Math.max(-64, Math.min(64, Math.round(w)));
@@ -45,16 +51,23 @@ public final class Coordenadas {
 
     /** Os blocos que ela vê são os do mundo de sempre? */
     public boolean vistaBase() {
+        return naFatiaBase() && !temFase() && prof == 0 && !dez;
+    }
+
+    /** O que ela quebra e coloca vai para o mundo de sempre (fatia 0,0, presente, profundidade 0)? */
+    public boolean escreveNoMundo() {
         return naFatiaBase() && !temFase() && prof == 0;
     }
 
     /** Totalmente nas 3 dimensões (nada a guardar). */
     public boolean ehBase() {
-        return vistaBase() && !superposto && !visao8 && posto <= 3;
+        return vistaBase() && !superposto && !visao8 && !dez && !onze && posto <= 3;
     }
 
     /** A maior dimensão que ela ocupa agora (3 = nenhuma além das normais). */
     public int dimensaoOcupada() {
+        if (onze) return 11;
+        if (dez) return 10;
         if (superposto) return 9;
         if (visao8) return 8;
         if (prof != 0) return 7;
@@ -76,6 +89,8 @@ public final class Coordenadas {
         c.prof = prof;
         c.superposto = superposto;
         c.visao8 = visao8;
+        c.dez = dez;
+        c.onze = onze;
         c.posto = posto;
         return c;
     }

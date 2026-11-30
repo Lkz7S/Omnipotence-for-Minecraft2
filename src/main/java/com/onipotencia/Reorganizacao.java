@@ -34,6 +34,15 @@ public final class Reorganizacao {
     private static volatile List<Block> TODOS;
     private static final Map<Long, BlockState> CACHE = new ConcurrentHashMap<>();
 
+    /** Esquece as famílias (depois de um hot-swap, blocos e tags podem ter mudado). */
+    public static void limpar() {
+        synchronized (Reorganizacao.class) {
+            FAMILIAS = null;
+            TODOS = null;
+            CACHE.clear();
+        }
+    }
+
     private static Map<Block, List<Block>> familias() {
         Map<Block, List<Block>> f = FAMILIAS;
         if (f != null) return f;

@@ -112,6 +112,11 @@ public final class Hiperespaco {
         default boolean naoTocavel(Entity e) {
             return false;
         }
+
+        /** É o jogador deste computador? */
+        default boolean ehLocal(Entity e) {
+            return false;
+        }
     }
 
     public static Cliente cliente = new Cliente() {};
@@ -134,7 +139,7 @@ public final class Hiperespaco {
     }
 
     public static int postoEfetivo(Entity e) {
-        if (onipotente(e)) return 10;
+        if (onipotente(e)) return 99;
         Coordenadas c = de(e);
         return c == null ? 3 : c.posto;
     }
@@ -166,6 +171,8 @@ public final class Hiperespaco {
         porSeMudou(e, ModAttachments.VISAO8, c.visao8, false);
         porSeMudou(e, ModAttachments.SUPERPOSTO, c.superposto, false);
         porSeMudou(e, ModAttachments.POSTO, c.posto, 3);
+        porSeMudou(e, ModAttachments.DEZ, c.dez, false);
+        porSeMudou(e, ModAttachments.ONZE, c.onze, false);
     }
 
     private static <T> void porSeMudou(Entity e, java.util.function.Supplier<net.neoforged.neoforge.attachment.AttachmentType<T>> tipo,
@@ -177,7 +184,8 @@ public final class Hiperespaco {
     private static Coordenadas carregar(Entity e) {
         if (!e.hasData(ModAttachments.W.get()) && !e.hasData(ModAttachments.V.get()) && !e.hasData(ModAttachments.FASE.get())
                 && !e.hasData(ModAttachments.PROFUNDIDADE.get()) && !e.hasData(ModAttachments.SUPERPOSTO.get())
-                && !e.hasData(ModAttachments.VISAO8.get()) && !e.hasData(ModAttachments.POSTO.get())) return null;
+                && !e.hasData(ModAttachments.VISAO8.get()) && !e.hasData(ModAttachments.POSTO.get())
+                && !e.hasData(ModAttachments.DEZ.get()) && !e.hasData(ModAttachments.ONZE.get())) return null;
         Coordenadas c = new Coordenadas();
         c.w = e.getData(ModAttachments.W);
         c.v = e.getData(ModAttachments.V);
@@ -186,6 +194,8 @@ public final class Hiperespaco {
         c.visao8 = e.getData(ModAttachments.VISAO8);
         c.superposto = e.getData(ModAttachments.SUPERPOSTO);
         c.posto = e.getData(ModAttachments.POSTO);
+        c.dez = e.getData(ModAttachments.DEZ);
+        c.onze = e.getData(ModAttachments.ONZE);
         return c.ehBase() ? null : c;
     }
 
@@ -208,7 +218,7 @@ public final class Hiperespaco {
 
     public static boolean escreverPara(Entity quem, ServerLevel nivel, BlockPos pos, BlockState estado) {
         Coordenadas co = de(quem);
-        if (co == null || co.vistaBase()) {
+        if (co == null || co.escreveNoMundo()) {
             nivel.setBlock(pos, estado, Block.UPDATE_ALL);
             return true;
         }
@@ -249,6 +259,7 @@ public final class Hiperespaco {
         PacketDistributor.sendToPlayer(p, CoordenadasPayload.de(p.getId(), de(p)));
         atualizarPassado(p);
         Leis.sincronizar(p);
+        Axiomas.sincronizar(p);
     }
 
     private static void enviarCamada(ServerPlayer p, long chave, Long2ObjectOpenHashMap<BlockState> m, boolean ativa) {
@@ -657,11 +668,13 @@ public final class Hiperespaco {
     // =====================================================================
 
     private static final String[][] ORDINAIS = {
+            {"decima primeira", "11"}, {"decimo primeira", "11"}, {"undecima", "11"}, {"eleventh", "11"}, {"onceava", "11"},
+            {"decimoprimera", "11"}, {"decima", "10"}, {"tenth", "10"}, {"decimo", "10"},
             {"quarta", "4"}, {"fourth", "4"}, {"cuarta", "4"}, {"quinta", "5"}, {"fifth", "5"}, {"sexta", "6"}, {"sixth", "6"},
             {"setima", "7"}, {"seventh", "7"}, {"septima", "7"}, {"oitava", "8"}, {"eighth", "8"}, {"octava", "8"},
             {"nona", "9"}, {"ninth", "9"}, {"novena", "9"}};
     private static final Pattern NUMERO_DIM = Pattern.compile(
-            "(?:\\b([4-9])\\s*(?:a|o|th|ª|º)?\\s*dimens\\w*|\\bdimens\\w*\\s*([4-9])\\s*d?\\b|\\b([4-9])\\s*d\\b)");
+            "(?:\\b(1[01]|[4-9])\\s*(?:a|o|th|ª|º)?\\s*dimens\\w*|\\bdimens\\w*\\s*(1[01]|[4-9])\\s*d?\\b|\\b(1[01]|[4-9])\\s*d\\b)");
 
     /** "quinta dimensão", "5ª dimensão", "dimensão 5", "5d" -> 5. 0 = nenhuma. */
     public static int dimensaoCitada(String texto) {
@@ -687,6 +700,21 @@ public final class Hiperespaco {
     public static void comando(ServerPlayer p, Desejos.Pedido d) {
         String texto = d.texto();
         int dim = dimensaoCitada(texto);
+        // ---- 10ª e 11ª (antes de adivinhar pelas palavras: "gravidade para ana" é axioma, não 4D) ----
+        if (dim == 0 && d.tem(" axiom", " nao existe", " nao existem", " nao existira", " deixa de existir", " deixam de existir",
+                " volta a existir", " voltam a existir", " existe de novo", " existem de novo", " doesnt exist", " dont exist",
+                " does not exist", " do not exist", " no longer exist", " exists again", " no existe", " no existen", " ya no existe",
+                " deja de existir", " vuelve a existir", " tempo nao linear", " nonlinear time", " tiempo no lineal",
+                " materia nao colide", " materia que nao colide", " matter doesnt collide", " materia no colisiona", " dano cura",
+                " damage heals", " hot swap", " hotswap", " recarregar a realidade", " recarregar o jogo", " reload reality",
+                " recargar la realidad")) dim = 10;
+        if (dim == 0 && d.tem(" observatorio", " observatory", " fora do mundo", " outside the world", " fuera del mundo",
+                " pausar a existencia", " pause existence", " pausar la existencia", " retomar a existencia", " resume existence",
+                " reanudar la existencia", " duplicar o mundo", " duplique o mundo", " duplicate the world", " duplicar el mundo",
+                " versao real", " versoes do mundo", " world versions", " versiones del mundo", " sair do mundo", " leave the world",
+                " salir del mundo", " saia do mundo", " voltar para o mundo", " voltar ao mundo", " volte para o mundo", " volte ao mundo",
+                " back to the world", " return to the world", " volver al mundo", " regresar al mundo", " versao", " versoes",
+                " version", " versiones")) dim = 11;
         if (dim == 0) {
             if (d.tem(" w ", " eixo w", " ana", " kata")) dim = 4;
             else if (d.tem(" eixo v", " v ")) dim = 5;
@@ -702,6 +730,17 @@ public final class Hiperespaco {
         Double valor = numeros.isEmpty() ? null : numeros.get(0);
         boolean desligar = !d.ligar() || d.tem(" sair", " saia", " voltar", " volte", " volta ", " leave", " exit", " back ", " salir",
                 " volver", " vuelve", " desligar", " desativar", " desative", " turn off", " apagar", " normal", " 3d", " 3 d");
+
+        if (dim == 11) {
+            Onze.comando(p, d, desligar);
+            return;
+        }
+        if (dim == 10 && (d.tem(" axiom", " existe", " exist", " gravidade", " gravity", " gravedad", " cair", " fall", " caer",
+                " tempo", " time", " tiempo", " materia", " matter", " luz", " light", " dano cura", " causalidade", " damage heals",
+                " hot swap", " hotswap", " recarreg", " reload", " recarg") && !d.tem(" entrar", " entre ", " enter", " ir para", " va para"))) {
+            Axiomas.comando(p, d);
+            return;
+        }
 
         // ---- especiais ----
         if (d.tem(" camadas", " layers", " capas")) {
@@ -779,6 +818,7 @@ public final class Hiperespaco {
                 }
                 case 8 -> c.visao8 = !desligar;
                 case 9 -> c.superposto = !desligar;
+                case 10 -> c.dez = !desligar;
                 default -> {
                 }
             }
@@ -808,6 +848,7 @@ public final class Hiperespaco {
 
     private static Object valorMostrado(Coordenadas c, int dim) {
         return switch (dim) {
+            case 10 -> "";
             case 4 -> c.fw();
             case 5 -> c.fv();
             case 6 -> Math.round(Math.toDegrees(c.faseNormal())) + "°";
@@ -853,6 +894,8 @@ public final class Hiperespaco {
         if (c.prof != 0) sb.append("7D ↓").append(c.prof).append("  ");
         if (c.visao8) sb.append("8D ◇  ");
         if (c.superposto) sb.append("9D ∿  ");
+        if (c.dez) sb.append("10D ⚖").append(Axiomas.SETAS[Axiomas.sentido]).append("  ");
+        if (c.onze) sb.append("11D ◎  ");
         return Component.literal("✧ " + sb.toString().trim());
     }
 
@@ -868,7 +911,7 @@ public final class Hiperespaco {
         for (Entity e : r.alvos()) {
             if (onipotente(e)) continue;
             Coordenadas c = copiaDe(e);
-            c.posto = rebaixar ? 3 : Math.max(3, Math.min(9, dim));
+            c.posto = rebaixar ? 3 : Math.max(3, Math.min(11, dim));
             definir(e, c);
             efeito(e, c.posto);
             n++;
