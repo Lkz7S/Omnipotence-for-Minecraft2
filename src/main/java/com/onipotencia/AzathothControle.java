@@ -39,10 +39,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * O Onipotente no controle de Azathoth (a forma verdadeira dele).
+ * Azathoth vivo: vagando sozinho, e o Onipotente virando ele (a forma verdadeira dele).
  *
- * - Controlar (tecla Z, ou "controlar Azathoth"): a tela fica toda preta, porque Azathoth é cego.
- *   WASD, espaço e shift movem a massa inteira (Ctrl: mais rápido); o seu corpo fica parado onde estava.
+ * - Sozinho (sem ninguém no controle), ele vaga devagar pelo território em volta de onde foi invocado, baixo, raspando
+ *   no chão, com a boca virada para onde vai: devora tudo pelo caminho (menos o Onipotente). "Azathoth, pare" o deixa
+ *   parado; "Azathoth, vague" o solta de novo (com o território em volta de você).
+ * - O coração dele é uma entidade de verdade, com uma caixa de colisão pequena (entity/AzathothCoracao).
+ * - Controlar (tecla Z, ou "controlar Azathoth"): você vira ele. O seu corpo vai para o coração dele, e a câmera é a dele
+ *   (F5: de dentro, de trás, de frente). WASD, espaço e shift o movem para onde você olha (Ctrl: mais rápido), e a boca
+ *   dele aponta para onde você olha. B fecha os olhos (tela preta: ele é cego). Soltar (Z) devolve a sua forma humana,
+ *   do lado dele.
  * - Devorar ao acaso (clique esquerdo, ou "Azathoth, devore"): tentáculos saem para pontos do chão e seres ao acaso em
  *   volta dele e comem tudo o que alcançam (o que é comido deixa de existir).
  * - Acordar (segurar o clique direito por 3 segundos, ou "acordar Azathoth"): o ataque supremo.
@@ -63,6 +69,8 @@ public final class AzathothControle {
         boolean correr;
         int ultimo;
         long recarga;
+        /** Podia voar antes de virar Azathoth (para devolver como estava). */
+        boolean voavaAntes;
 
         Vontade(ResourceKey<Level> mundo) {
             this.mundo = mundo;
@@ -132,31 +140,89 @@ public final class AzathothControle {
             enviar(p, false);
             return;
         }
-        CONTROLES.put(p.getUUID(), new Vontade(nivel.dimension()));
+        Vontade v = new Vontade(nivel.dimension());
+        v.voavaAntes = p.getAbilities().mayfly;
+        CONTROLES.put(p.getUUID(), v);
+        // o seu corpo vai para o coração dele
+        p.getAbilities().mayfly = true;
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.teleportTo(s.x, s.y - p.getEyeHeight(), s.z);
+        p.resetFallDistance();
         enviar(p, true);
         Desejos.ok(p, "azathoth_controle_on");
         p.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 1.0F, 0.5F);
     }
 
     public static void soltar(ServerPlayer p, boolean avisar) {
-        boolean estava = CONTROLES.remove(p.getUUID()) != null;
+        Vontade v = CONTROLES.remove(p.getUUID());
         enviar(p, false);
+        if (v != null) voltarAoCorpo(p, v);
         if (!avisar) return;
-        if (estava) Desejos.ok(p, "azathoth_controle_off");
+        if (v != null) Desejos.ok(p, "azathoth_controle_off");
         else Desejos.erro(p, "azathoth_controle_nao");
     }
 
-    /** Todos que controlam o Azathoth deste mundo voltam a ver. */
+    /** A forma humana de volta: do lado de fora dele, olhando para ele. */
+    private static void voltarAoCorpo(ServerPlayer p, Vontade v) {
+        p.noPhysics = false;
+        p.resetFallDistance();
+        if (!v.voavaAntes && !p.isCreative() && !p.isSpectator()) {
+            p.getAbilities().mayfly = false;
+            p.getAbilities().flying = false;
+            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 600, 0, false, false));
+        }
+        p.onUpdateAbilities();
+        if (!(p.level() instanceof ServerLevel nivel) || p.level().dimension() != v.mundo) return;
+        Azathoth.Ser s = Azathoth.unico(nivel);
+        if (s == null) return;
+        double r = s.raioAgora(nivel.getGameTime());
+        Vec3 olhar = p.getViewVector(1.0F);
+        Vec3 tras = new Vec3(-olhar.x, 0, -olhar.z);
+        tras = tras.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : tras.normalize();
+        double fora = r * 1.35 + 8;
+        double y = Mth.clamp(s.y, nivel.getMinBuildHeight() + 2, nivel.getMaxBuildHeight() + 64);
+        p.teleportTo(s.x + tras.x * fora, y, s.z + tras.z * fora);
+    }
+
+    /** Todos que controlam o Azathoth deste mundo voltam à forma humana. */
     private static void soltarTodos(ServerLevel nivel) {
         MinecraftServer server = nivel.getServer();
-        Iterator<Map.Entry<UUID, Vontade>> it = CONTROLES.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<UUID, Vontade> e = it.next();
-            if (e.getValue().mundo != nivel.dimension()) continue;
-            it.remove();
+        List<Map.Entry<UUID, Vontade>> saem = new ArrayList<>();
+        for (Map.Entry<UUID, Vontade> e : CONTROLES.entrySet()) if (e.getValue().mundo == nivel.dimension()) saem.add(e);
+        for (Map.Entry<UUID, Vontade> e : saem) {
+            CONTROLES.remove(e.getKey());
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-            if (p != null) enviar(p, false);
+            if (p == null) continue;
+            enviar(p, false);
+            voltarAoCorpo(p, e.getValue());
         }
+    }
+
+    /** Quem é Azathoth agora fica no coração dele (sem colidir com nada, sem cair). */
+    @SubscribeEvent
+    public static void aoTickDoJogador(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        Vontade v = CONTROLES.get(p.getUUID());
+        if (v == null) return;
+        p.noPhysics = true;
+        p.resetFallDistance();
+        p.setDeltaMovement(Vec3.ZERO);
+        if (!p.getAbilities().flying) {
+            p.getAbilities().mayfly = true;
+            p.getAbilities().flying = true;
+            p.onUpdateAbilities();
+        }
+        if (!(p.level() instanceof ServerLevel nivel) || nivel.dimension() != v.mundo) return;
+        Azathoth.Ser s = Azathoth.unico(nivel);
+        if (s == null) {
+            soltar(p, false);
+            return;
+        }
+        // o cliente põe o corpo no coração (suave); se ficou longe demais, o servidor põe
+        double r = s.raioAgora(nivel.getGameTime());
+        double longe = Math.max(16.0, r * 0.25);
+        if (p.distanceToSqr(s.x, s.y - p.getEyeHeight(), s.z) > longe * longe) p.teleportTo(s.x, s.y - p.getEyeHeight(), s.z);
     }
 
     /** Azathoth foi dispensado (ou trocado) neste mundo. */
@@ -167,7 +233,9 @@ public final class AzathothControle {
 
     @SubscribeEvent
     public static void aoSair(PlayerEvent.PlayerLoggedOutEvent event) {
-        CONTROLES.remove(event.getEntity().getUUID());
+        Vontade v = CONTROLES.remove(event.getEntity().getUUID());
+        // sai do jogo do lado de fora dele (e entra de novo assim)
+        if (v != null && event.getEntity() instanceof ServerPlayer p) voltarAoCorpo(p, v);
     }
 
     @SubscribeEvent
@@ -199,11 +267,25 @@ public final class AzathothControle {
     }
 
     static void viver(ServerLevel nivel, Azathoth.Ser s, double r, long tempo) {
-        mover(nivel, s, r);
+        mover(nivel, s, r, tempo);
+        coracao(nivel, s, tempo);
         if (s.despertar >= 0) despertando(nivel, s, r, tempo);
     }
 
-    private static void mover(ServerLevel nivel, Azathoth.Ser s, double r) {
+    /** O coração (a caixa de colisão pequena): se não existe e o chunk do centro está ativo, nasce um. */
+    private static void coracao(ServerLevel nivel, Azathoth.Ser s, long tempo) {
+        if (tempo % 10 != 0) return;
+        Entity atual = s.coracao == null ? null : nivel.getEntity(s.coracao);
+        if (atual != null && !atual.isRemoved()) return;
+        if (!nivel.isPositionEntityTicking(BlockPos.containing(s.x, s.y, s.z))) return;
+        com.onipotencia.entity.AzathothCoracao novo = ModEntities.AZATHOTH.get().create(nivel);
+        if (novo == null) return;
+        novo.moveTo(s.x, s.y - com.onipotencia.entity.AzathothCoracao.TAMANHO / 2.0, s.z);
+        s.coracao = novo.getUUID();
+        nivel.addFreshEntity(novo);
+    }
+
+    private static void mover(ServerLevel nivel, Azathoth.Ser s, double r, long tempo) {
         MinecraftServer server = nivel.getServer();
         ServerPlayer quem = null;
         Vontade v = null;
@@ -214,13 +296,18 @@ public final class AzathothControle {
             break;
         }
         double ax = 0, ay = 0, az = 0;
-        if (v != null && quem != null && s.despertar < 0) {
+        // para onde a boca quer apontar, e com que pressa ela vira
+        double ex = s.ax, ey = s.ay, ez = s.az, giro = 0.02, acel = 0.03;
+        if (s.despertar >= 0) {
+            // acordando: ele para
+        } else if (v != null && quem != null) {
             if (server.getTickCount() - v.ultimo > 40) {
                 v.frente = 0;
                 v.lado = 0;
                 v.subir = 0;
             }
-            double vel = Math.max(0.8, r * 0.006) * (v.correr ? 3.0 : 1.0);
+            // (no máximo 8 blocos por tique: mais que isso o jogo acha que o corpo dentro dele está trapaceando)
+            double vel = Math.min(8.0, Math.max(0.8, r * 0.006) * (v.correr ? 3.0 : 1.0));
             double f = v.frente, l = v.lado;
             double tam = Math.sqrt(f * f + l * l);
             if (tam > 1) {
@@ -233,11 +320,55 @@ public final class AzathothControle {
             ax = (l * cos - f * sen) * vel;
             az = (f * cos + l * sen) * vel;
             ay = v.subir * vel;
+            // a boca aponta para onde você olha
+            Vec3 olhar = quem.getViewVector(1.0F);
+            ex = olhar.x;
+            ey = olhar.y;
+            ez = olhar.z;
+            giro = 0.12;
+            acel = 0.12;
+        } else if (s.vagar) {
+            // sozinho: escolhe um lugar do território e vai, devagar, devorando o caminho
+            RandomSource rnd = nivel.random;
+            double dx = s.alvoX - s.x, dz = s.alvoZ - s.z;
+            if (tempo >= s.trocaAlvo || dx * dx + dz * dz < (r * 0.3) * (r * 0.3)) {
+                double territorio = Math.max(1200.0, r * 3.0);
+                double ang = rnd.nextDouble() * Math.PI * 2, d = territorio * Math.sqrt(rnd.nextDouble());
+                s.alvoX = s.casaX + Math.cos(ang) * d;
+                s.alvoZ = s.casaZ + Math.sin(ang) * d;
+                s.trocaAlvo = tempo + 600 + rnd.nextInt(900);
+                dx = s.alvoX - s.x;
+                dz = s.alvoZ - s.z;
+            }
+            double l = Math.sqrt(dx * dx + dz * dz);
+            double vel = 0.2 + r * 0.0007;
+            if (l > 1) {
+                ax = dx / l * vel;
+                az = dz / l * vel;
+                ex = dx / l;
+                ey = -0.45;
+                ez = dz / l;
+            }
+            // baixo: a parte de baixo dele raspa no chão (e vai comendo)
+            int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
+            if (nivel.hasChunk(bx >> 4, bz >> 4)) {
+                double chao = Math.max(nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz), nivel.getSeaLevel());
+                double alvoY = chao + r * 0.6;
+                ay = Mth.clamp((alvoY - s.y) * 0.01, -vel, vel);
+            }
         }
         // a massa é pesada: acelera e freia devagar
-        s.vx += (ax - s.vx) * 0.12;
-        s.vy += (ay - s.vy) * 0.12;
-        s.vz += (az - s.vz) * 0.12;
+        s.vx += (ax - s.vx) * acel;
+        s.vy += (ay - s.vy) * acel;
+        s.vz += (az - s.vz) * acel;
+        // a boca vira devagar
+        double el = Math.sqrt(ex * ex + ey * ey + ez * ez);
+        if (el > 1.0E-6) {
+            s.ax += (ex / el - s.ax) * giro;
+            s.ay += (ey / el - s.ay) * giro;
+            s.az += (ez / el - s.az) * giro;
+            s.normalizarEixo();
+        }
         if (Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.vz) < 1.0E-3) {
             s.vx = 0;
             s.vy = 0;

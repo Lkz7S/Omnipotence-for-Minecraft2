@@ -127,6 +127,7 @@ public final class ClientSetup {
         event.register(MERGULHAR);
         event.register(OBSERVATORIO);
         event.register(ControleCliente.TECLA);
+        event.register(ControleCliente.OLHOS);
         event.register(RaiosCliente.TECLA_MODO);
     }
 
@@ -136,6 +137,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.METEORO.get(), MeteoroRenderer::new);
         event.registerEntityRenderer(ModEntities.TSUNAMI.get(), TsunamiRenderer::new);
         event.registerEntityRenderer(ModEntities.ESTRELA.get(), EstrelaRenderer::new);
+        event.registerEntityRenderer(ModEntities.AZATHOTH.get(), CoracaoRenderer::new);
     }
 
     /** O portal é tingido com a cor escolhida (a textura é cinza). */

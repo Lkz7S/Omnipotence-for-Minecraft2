@@ -194,18 +194,27 @@ Entre com "entrar na décima dimensão": as leis valem para tudo o que está no 
 - Quem ficou preso no modo espectador pela 11ª dimensão da versão 1.11 volta sozinho ao lugar e ao modo de jogo de antes ao entrar no mundo.
 
 ### ◉ Azathoth
-"invocar Azathoth" chama o deus cego do centro do caos. Ele aparece devagar no céu, na sua frente, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com 40 tentáculos que se estendem e voltam, dezenas de olhos leitosos e cegos que abrem e fecham sem olhar para nada, e uma corte de seres menores dançando em volta dele. Ele brilha com luz própria e é visto de muito longe, no lugar e no tamanho de verdade (os morros na frente dele ficam na frente dele).
-- **Ele não para de mudar de forma** (uma volta a cada 2 minutos e meio): surge como a **massa de névoa** (veias de luz roxa, névoa viva), vira a **boca** (um anel de carne cheio de dobras em volta de uma boca imensa com três fileiras de dentes, virada para quem o invocou, com os tentáculos saindo da borda e se enrolando nas pontas, num brilho laranja), depois o **caos** (a massa se rasga em cristas e espinhos com veias ciano, tentáculos esticados ao máximo) e volta à névoa.
+"invocar Azathoth" chama o deus cego do centro do caos. Ele surge devagar no céu, longe o bastante para caber inteiro na tela, **dormindo**: uma massa de 1000 blocos (ou "Azathoth 2000" para outro diâmetro) que nunca para de borbulhar, com 40 tentáculos, dezenas de olhos leitosos e cegos, e uma corte de seres menores dançando em volta. Ele brilha com luz própria e é visto de muito longe, no lugar e no tamanho de verdade: o alcance da câmera é estendido direto na matriz de projeção enquanto ele existe (o F3 mostra uma linha "Azathoth: … câmera … ok").
+- **Ele vive sozinho:** vaga devagar pelo território em volta de onde foi invocado, baixo, com a parte de baixo raspando no chão e a boca virada para onde vai, **devorando tudo pelo caminho (menos o Onipotente)**. "Azathoth, pare" o deixa parado; "Azathoth, vague" o solta de novo, com o território em volta de você.
+- **O coração dele é uma entidade de verdade**, com uma caixa de colisão pequena (4×4, aparece no F3+B). Nada a fere e `/kill` não a tira.
+- **Ele não para de mudar de forma, sem ordem fixa** (a cada ~40 segundos ele vira outra, sorteada, nunca a mesma duas vezes seguidas):
+  - **névoa:** veias de luz roxa e névoa viva;
+  - **boca:** um anel de carne cheio de dobras em volta de uma boca imensa com três fileiras de dentes, os tentáculos saindo da borda e se enrolando;
+  - **caos:** a massa se rasga em cristas e espinhos com veias ciano;
+  - **vórtice:** ele achata num disco de poeira dourada com braços em espiral girando, e no meio uma boca funda em espiral, com seis anéis de dentes girando em sentidos opostos até um olho aceso lá no fundo;
+  - **fera:** o corpo se alonga, com placas nas costas, oito membros que terminam em garras, um núcleo vermelho aceso no peito, dezenas de tentáculos arrastando para trás e um buraco negro atrás dele (a sombra preta, o anel de luz e o disco de acreção inclinado, girando).
 - Todos os jogadores no mesmo mundo veem ele no mesmo lugar.
-- **A presença:** quem chega perto ouve flautas e tambores monótonos, a tela ondula, as cores se separam e a câmera respira. As criaturas fogem dele e esquecem quem atacavam; os jogadores perto ficam tontos, a vista escurece em ondas e eles ouvem sussurros.
+- **A presença:** quem chega perto ouve flautas e tambores monótonos, a tela ondula, as cores se separam e a câmera respira. As criaturas fogem dele; os jogadores perto ficam tontos, a vista escurece em ondas e eles ouvem sussurros.
 - **Sem perceber, ele devora:** o terreno dentro da massa vai sumindo, as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
-- Não tem caixa de colisão: nada o acerta, nem `/kill`. "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
+- "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
 
-#### Controlar Azathoth (a sua forma verdadeira)
-**Tecla Z** (ou "controlar Azathoth") entra nele; Z de novo (ou "soltar Azathoth") sai. Azathoth é cego, então **a sua tela fica toda preta** enquanto você o controla (nada do mundo nem da barra aparece; só o chat, se você abrir). As flautas e os tambores tocam em volta de você.
-- **WASD, espaço e shift** movem a massa inteira, para onde você está olhando (Ctrl: mais rápido). O seu corpo fica parado onde estava.
-- **Clique esquerdo: devorar ao acaso.** Tentáculos saem dele até pontos do chão e seres ao acaso em volta (até 4 vezes e meia o raio dele) e mordem: o que é mordido deixa de existir, e o chão some numa cratera irregular. Todo mundo no mundo vê os tentáculos saindo. ("Azathoth, devore" faz o mesmo sem controlar.)
-- **Segurar o clique direito por 3 segundos: ACORDAR.** No escuro, um olho vai se abrindo no meio da tela e o coração dele bate cada vez mais rápido (soltar antes cancela). ("acordar Azathoth" faz o mesmo na hora.)
+#### Virar Azathoth (a sua forma verdadeira)
+**Tecla Z** (ou "controlar Azathoth"): a tela pisca preta e você abre os olhos como ele. O seu corpo vai para o coração dele, e a câmera é a dele. **Z** de novo (ou "soltar Azathoth") te devolve a forma humana, do lado de fora dele.
+- **F5** troca a vista: de dentro (do coração, vendo os seus tentáculos e o chão sumindo lá embaixo), de trás, ou de frente (vendo a cara dele). A câmera não se afasta mais que a sua distância de renderização (longe disso o jogo não desenha o chão); quanto maior a distância de renderização, mais você vê.
+- **WASD, espaço e shift** movem Azathoth para onde você olha (Ctrl: mais rápido), e **a boca dele aponta para onde você olha**.
+- **Clique esquerdo: devorar ao acaso.** Tentáculos saem dele até pontos do chão e seres ao acaso em volta e mordem: o que é mordido deixa de existir, e o chão some numa cratera irregular. ("Azathoth, devore" faz o mesmo sem virar ele.)
+- **Segurar o clique direito por 3 segundos: ACORDAR.** A tela escurece, um olho vai se abrindo no meio e o coração dele bate cada vez mais rápido (soltar antes cancela). ("acordar Azathoth" faz o mesmo na hora.)
+- **B: fechar os olhos.** Azathoth é cego: com os olhos fechados a tela fica toda preta (só o chat aparece). B de novo abre.
 
 #### Acordar: o ataque supremo (o Fim)
 Quando ele acorda, quem o controlava volta a ver. Todos no mundo leem "AZATHOTH ACORDOU", o mundo treme, a música para e só se ouve o coração dele. Em 4 segundos **todos os olhos se abrem, pegam fogo e olham para você**. Então uma **onda de luz branca** sai dele e atravessa o mundo inteiro (cada vez mais rápida; um clarão quando passa por você): **todo ser deste mundo deixa de existir**, inclusive os que estão em chunks descarregados (ao carregar, eles não voltam). Só o Onipotente (e os corpos dele) fica. Depois ele volta a dormir, e o sonho recomeça (o que nascer depois vive normalmente). Os jogadores vão para a tela de morte e renascem normalmente.
@@ -442,7 +451,9 @@ src/main/java/com/onipotencia/
   item/OmnipotenceItem.java a transformação
   item/InfinitoItem.java    abre a tela de desejos
   item/CetroItem.java       os 6 poderes do Cetro (Raios.java: os 4 jeitos de mandar raios; client/RaiosCliente.java: o desenho)
-  Azathoth.java             Azathoth (a presença); AzathothControle.java: controlar, devorar ao acaso e acordar
+  Azathoth.java             Azathoth (a presença); AzathothControle.java: vagar, virar ele, devorar ao acaso e acordar
+  FormaAzathoth.java        as 5 formas em números (névoa, boca, caos, vórtice, fera), iguais no servidor e no cliente
+  entity/AzathothCoracao.java  o coração dele (a caixa de colisão pequena)
   Fim.java                  o ataque absoluto (marca na alma, sair do mundo sem remove(), não voltar, eras)
   Unico.java                só um Onipotente por mundo
   item/CoroaItem.java

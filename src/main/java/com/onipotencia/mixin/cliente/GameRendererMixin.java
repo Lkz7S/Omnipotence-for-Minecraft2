@@ -29,6 +29,7 @@ public abstract class GameRendererMixin {
 
     @ModifyReturnValue(method = "getProjectionMatrix(D)Lorg/joml/Matrix4f;", at = @At("RETURN"), require = 0)
     private Matrix4f onipotencia$ortografica(Matrix4f m) {
-        return Cameras.projecao(m);
+        // a 1ª e a 2ª dimensões sem perspectiva; e o alcance da câmera até onde Azathoth precisa
+        return com.onipotencia.client.AzathothCliente.estender(Cameras.projecao(m));
     }
 }

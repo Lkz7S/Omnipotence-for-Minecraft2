@@ -87,6 +87,10 @@ public final class Cameras {
     public static Pose pose(Entity foco, float parcial, boolean destacada) {
         Minecraft mc = Minecraft.getInstance();
         if (foco == null || mc.level == null || foco != mc.player) return null;
+        if (ControleCliente.ativo()) {
+            Pose p = azathoth(foco, parcial);
+            if (p != null) return p;
+        }
         double x = Mth.lerp(parcial, foco.xo, foco.getX());
         double y = Mth.lerp(parcial, foco.yo, foco.getY());
         double z = Mth.lerp(parcial, foco.zo, foco.getZ());
@@ -109,6 +113,27 @@ public final class Cameras {
             return new Pose(x - olhar.x * 9, ey - olhar.y * 9 + 2.5, z - olhar.z * 9, yaw, pitch, 0.0F, true);
         }
         return null;
+    }
+
+    /**
+     * Quem virou Azathoth vê com os olhos dele (F5 troca):
+     * primeira pessoa = do coração dele; atrás = de trás e de cima dele; frente = de frente, vendo a cara dele.
+     * A câmera não se afasta mais que o alcance da visão (longe disso o jogo não desenha o chão em volta dele).
+     */
+    private static Pose azathoth(Entity foco, float parcial) {
+        Minecraft mc = Minecraft.getInstance();
+        double[] c = AzathothCliente.controlado(parcial);
+        if (c == null) return null;
+        float yaw = foco.getViewYRot(parcial), pitch = foco.getViewXRot(parcial);
+        CameraType tipo = mc.options.getCameraType();
+        if (tipo == CameraType.FIRST_PERSON) return new Pose(c[0], c[1], c[2], yaw, pitch, 0.0F, false);
+        double visao = mc.options.getEffectiveRenderDistance() * 16.0;
+        double dist = Mth.clamp(visao * 0.7, 24.0, c[3] * 2.4 + 24.0);
+        Vec3 olhar = Vec3.directionFromRotation(pitch, yaw);
+        if (tipo == CameraType.THIRD_PERSON_BACK) {
+            return new Pose(c[0] - olhar.x * dist, c[1] - olhar.y * dist + dist * 0.15, c[2] - olhar.z * dist, yaw, pitch, 0.0F, true);
+        }
+        return new Pose(c[0] + olhar.x * dist, c[1] + olhar.y * dist, c[2] + olhar.z * dist, yaw + 180.0F, -pitch, 0.0F, true);
     }
 
     // ---------------- Projeção sem perspectiva (mixin em GameRenderer#getProjectionMatrix) ----------------

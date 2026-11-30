@@ -159,6 +159,7 @@ public final class Fim {
     public static boolean intocavel(Entity e) {
         if (Hiperespaco.onipotente(e)) return true;
         if (e instanceof Corpo) return true;
+        if (e instanceof com.onipotencia.entity.AzathothCoracao) return true; // o coração do próprio Azathoth
         if (e instanceof Player p && p.isSpectator()) return true;
         return false;
     }

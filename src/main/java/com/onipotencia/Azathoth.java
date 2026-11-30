@@ -71,8 +71,21 @@ public final class Azathoth {
         public long despertar = -1;
         /** Quantos deixaram de existir neste despertar. */
         int apagados;
-        /** Velocidade (quando o Onipotente o move). */
+        /** Velocidade (vagando sozinho, ou quando o Onipotente o move). */
         double vx, vy, vz;
+        /** O território: ele vaga em volta deste ponto (onde foi invocado). */
+        public double casaX, casaZ;
+        /** Vaga sozinho devorando (false = "Azathoth, pare"). */
+        public boolean vagar = true;
+        /** Para onde está indo agora, e quando escolhe outro lugar (não é salvo). */
+        double alvoX, alvoZ;
+        long trocaAlvo;
+        /** O coração dele (a entidade com a caixa de colisão pequena). */
+        java.util.UUID coracao;
+
+        public java.util.UUID coracaoId() {
+            return coracao;
+        }
 
         CompoundTag salvar() {
             CompoundTag t = new CompoundTag();
@@ -85,6 +98,9 @@ public final class Azathoth {
             t.putDouble("ax", ax);
             t.putDouble("ay", ay);
             t.putDouble("az", az);
+            t.putDouble("casaX", casaX);
+            t.putDouble("casaZ", casaZ);
+            t.putBoolean("vagar", vagar);
             return t;
         }
 
@@ -102,6 +118,9 @@ public final class Azathoth {
                 s.az = t.getDouble("az");
             }
             s.normalizarEixo();
+            s.casaX = t.contains("casaX") ? t.getDouble("casaX") : s.x;
+            s.casaZ = t.contains("casaZ") ? t.getDouble("casaZ") : s.z;
+            s.vagar = !t.contains("vagar") || t.getBoolean("vagar");
             return s;
         }
 
@@ -118,9 +137,9 @@ public final class Azathoth {
             az /= l;
         }
 
-        /** As formas de agora {A, B, C}. */
+        /** As formas de agora {A, B, C, D, E}. */
         double[] pesos(long tempo) {
-            return FormaAzathoth.pesos((tempo - nascimento) / 20.0);
+            return FormaAzathoth.pesos((tempo - nascimento) / 20.0, semente);
         }
 
         /** O raio de agora (ele vai surgindo do nada nos primeiros 10 segundos). */
@@ -210,6 +229,28 @@ public final class Azathoth {
             else AzathothControle.controlar(p);
             return;
         }
+        // vagar sozinho (ou ficar parado)
+        boolean parar = d.tem(" pare", " parado", " parada", " fique", " fica ", " quieto", " stay", " stop", " detente", " quedate");
+        if (parar || d.tem(" vag", " ande", " andar", " anda ", " wander", " roam", " deambul", " camin", " passe", " passear")) {
+            Ser s = unico(nivel);
+            if (s == null) {
+                Desejos.erro(p, "azathoth_nenhum");
+                return;
+            }
+            s.vagar = !parar && d.ligar();
+            if (!s.vagar) {
+                s.vx = 0;
+                s.vy = 0;
+                s.vz = 0;
+            } else {
+                s.casaX = p.getX();
+                s.casaZ = p.getZ();
+                s.trocaAlvo = 0;
+            }
+            dd.setDirty();
+            Desejos.ok(p, s.vagar ? "azathoth_vagando" : "azathoth_parado");
+            return;
+        }
         // devorar ao acaso
         if (d.tem(" devor", " devour", " engol", " eat ", " comer", " traga", " tragar", " swallow")) {
             if (d.ligar()) AzathothControle.devorarPorDesejo(p);
@@ -243,11 +284,14 @@ public final class Azathoth {
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
         dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
-        double dist = raio + 96;
+        // longe o bastante para caber inteiro na tela (perto demais ele cobre tudo e parece não sair do lugar)
+        double dist = raio * 2.2 + 64;
         Ser s = new Ser();
         s.x = p.getX() + dir.x * dist;
         s.z = p.getZ() + dir.z * dist;
-        s.y = Math.max(p.getY(), nivel.getSeaLevel()) + raio * 0.92;
+        s.y = Math.max(p.getY(), nivel.getSeaLevel()) + raio * 0.6;
+        s.casaX = p.getX();
+        s.casaZ = p.getZ();
         s.raio = raio;
         s.semente = nivel.random.nextInt();
         s.nascimento = nivel.getGameTime();
@@ -339,6 +383,7 @@ public final class Azathoth {
     static boolean poupado(Entity e) {
         if (e.isRemoved() || e.isSpectator()) return true;
         if (Fim.intocavel(e)) return true; // o Onipotente e os corpos dele
+        if (e instanceof com.onipotencia.entity.AzathothCoracao) return true; // o coração dele mesmo
         if (e.getFirstPassenger() != null && Hiperespaco.onipotente(e.getFirstPassenger())) return true;
         return false;
     }

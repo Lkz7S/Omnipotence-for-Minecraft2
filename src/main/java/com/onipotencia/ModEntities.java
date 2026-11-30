@@ -66,6 +66,17 @@ public final class ModEntities {
                     .updateInterval(20)
                     .build("estrela"));
 
+    /** O coração de Azathoth: a caixa de colisão pequena no centro dele (o desenho dele inteiro é do cliente). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.onipotencia.entity.AzathothCoracao>> AZATHOTH =
+            ENTIDADES.register("azathoth", () -> EntityType.Builder.<com.onipotencia.entity.AzathothCoracao>of(
+                            com.onipotencia.entity.AzathothCoracao::new, MobCategory.MISC)
+                    .sized(com.onipotencia.entity.AzathothCoracao.TAMANHO, com.onipotencia.entity.AzathothCoracao.TAMANHO)
+                    .fireImmune()
+                    .noSummon()
+                    .clientTrackingRange(32)
+                    .updateInterval(1)
+                    .build("azathoth"));
+
     public static void atributos(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), Corpo.atributos().build());
     }
