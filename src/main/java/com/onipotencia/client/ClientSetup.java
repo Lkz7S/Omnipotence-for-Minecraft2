@@ -71,6 +71,10 @@ public final class ClientSetup {
     public static final KeyMapping MERGULHAR =
             new KeyMapping("key.onipotencia.mergulhar", GLFW.GLFW_KEY_G, "key.categories.onipotencia");
 
+    /** 11ª dimensão: abrir o Observatório (só quando você está fora do mundo). */
+    public static final KeyMapping OBSERVATORIO =
+            new KeyMapping("key.onipotencia.observatorio", GLFW.GLFW_KEY_O, "key.categories.onipotencia");
+
     private ClientSetup() {}
 
     public static void init(IEventBus modEventBus) {
@@ -86,13 +90,17 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(Transcendentes.class);
         NeoForge.EVENT_BUS.register(ClienteHiper.class);
         NeoForge.EVENT_BUS.register(TelaDimensional.class);
+        NeoForge.EVENT_BUS.register(Atmosfera.class);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
         ClienteHiper.instalar();
     }
 
     private static void aoSair(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         ClienteHiper.esquecer();
-        if (Minecraft.getInstance().getSingleplayerServer() == null) com.onipotencia.Leis.esquecer();
+        if (Minecraft.getInstance().getSingleplayerServer() == null) {
+            com.onipotencia.Leis.esquecer();
+            com.onipotencia.Axiomas.esquecer();
+        }
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
@@ -103,6 +111,7 @@ public final class ClientSetup {
         event.register(V_MENOS);
         event.register(GIRAR);
         event.register(MERGULHAR);
+        event.register(OBSERVATORIO);
     }
 
     private static void registrarRenderizadores(EntityRenderersEvent.RegisterRenderers event) {
@@ -133,6 +142,10 @@ public final class ClientSetup {
         while (V_MENOS.consumeClick()) desejar(mc, "#hiper 5 -1");
         while (GIRAR.consumeClick()) desejar(mc, agachado ? "#hiper 6 -1" : "#hiper 6 1");
         while (MERGULHAR.consumeClick()) desejar(mc, agachado ? "#hiper 7 -1" : "#hiper 7 1");
+        while (OBSERVATORIO.consumeClick()) {
+            com.onipotencia.Coordenadas c = mc.player == null ? null : com.onipotencia.Hiperespaco.de(mc.player);
+            if (c != null && c.onze) desejar(mc, "#onze abrir");
+        }
         ClienteHiper.aoTick(mc);
         if (mc.player != null && mc.player.tickCount % 10 == 0) ClientHooks.conferirHitboxPropria();
     }

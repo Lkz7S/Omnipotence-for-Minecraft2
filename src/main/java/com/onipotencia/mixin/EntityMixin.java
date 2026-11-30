@@ -1,6 +1,7 @@
 package com.onipotencia.mixin;
 
 import com.onipotencia.Atravessar;
+import com.onipotencia.Axiomas;
 import com.onipotencia.Blindagem;
 import com.onipotencia.Coordenadas;
 import com.onipotencia.Hiperespaco;
@@ -76,8 +77,19 @@ public abstract class EntityMixin implements Multidimensional {
 
     @Inject(method = "getGravity()D", at = @At("RETURN"), cancellable = true, require = 0)
     private void onipotencia$gravidade(CallbackInfoReturnable<Double> cir) {
-        if (Leis.gravidade == 1.0F && Leis.modo == Leis.GRAV_NORMAL) return;
-        cir.setReturnValue(Leis.gravidade((Entity) (Object) this, cir.getReturnValue()));
+        boolean leis = Leis.gravidade != 1.0F || Leis.modo != Leis.GRAV_NORMAL;
+        boolean axioma = Axiomas.sentido != Axiomas.BAIXO && onipotencia$coord != null && onipotencia$coord.dez;
+        if (!leis && !axioma) return;
+        double g = cir.getReturnValue();
+        if (leis) g = Leis.gravidade((Entity) (Object) this, g);
+        if (axioma) g = Axiomas.gravidade((Entity) (Object) this, g);
+        cir.setReturnValue(g);
+    }
+
+    /** 10ª dimensão: a gravidade em 10 sentidos e o tempo não linear (no fim do tick de cada entidade). */
+    @Inject(method = "tick()V", at = @At("TAIL"), require = 0)
+    private void onipotencia$aposTick(CallbackInfo ci) {
+        if (onipotencia$coord != null && onipotencia$coord.dez) Axiomas.aposTick((Entity) (Object) this);
     }
 
     @Inject(method = "lavaHurt()V", at = @At("HEAD"), cancellable = true, require = 0)

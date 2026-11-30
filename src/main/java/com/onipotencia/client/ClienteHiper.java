@@ -1,5 +1,6 @@
 package com.onipotencia.client;
 
+import com.onipotencia.Axiomas;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.onipotencia.Camadas;
@@ -11,6 +12,7 @@ import com.onipotencia.Reorganizacao;
 import com.onipotencia.Representacoes;
 import com.onipotencia.network.AcaoCamadaPayload;
 import com.onipotencia.network.CamadaPayload;
+import com.onipotencia.network.AxiomasPayload;
 import com.onipotencia.network.CoordenadasPayload;
 import com.onipotencia.network.RepresentacoesPayload;
 import com.onipotencia.network.VisaoPayload;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -100,7 +103,29 @@ public final class ClienteHiper {
             BlockState e = PROF_EXPLICITA.get(pos);
             s = e != null ? e : Reorganizacao.de(s, d);
         }
+        if (DEZ && !s.isAir() && !Axiomas.existe(s)) s = Blocks.AIR.defaultBlockState();
         return s;
+    }
+
+    /** 10ª dimensão: você está nela e algum axioma apaga blocos. */
+    private static volatile boolean DEZ = false;
+
+    /** Os axiomas chegaram do servidor. */
+    public static void axiomas(AxiomasPayload a) {
+        Axiomas.receber(a);
+        atualizarDez(true);
+    }
+
+    private static void atualizarDez(boolean axiomasMudaram) {
+        Coordenadas c = minhas();
+        boolean dez = c != null && c.dez;
+        boolean antes = DEZ;
+        DEZ = dez && Axiomas.temExistencia();
+        Axiomas.blocosSomemNoCliente = DEZ;
+        Axiomas.tempoTortoNoCliente = dez && Axiomas.tem(Axiomas.TEMPO_NAO_LINEAR);
+        atualizarMuda();
+        Minecraft mc = Minecraft.getInstance();
+        if ((antes != DEZ || (DEZ && axiomasMudaram)) && mc.levelRenderer != null && mc.level != null) mc.levelRenderer.allChanged();
     }
 
     private static Coordenadas minhas() {
@@ -150,6 +175,11 @@ public final class ClienteHiper {
                 if (mc.player == null || e == mc.player) return false;
                 int d = Coordenadas.distanciaFatias(Hiperespaco.de(e), Hiperespaco.de(mc.player));
                 return d > 1 || (d == 1 && !(e instanceof LivingEntity));
+            }
+
+            @Override
+            public boolean ehLocal(Entity e) {
+                return e == Minecraft.getInstance().player;
             }
 
             @Override
@@ -269,6 +299,7 @@ public final class ClienteHiper {
         if (profAntes != profAgora && mc.levelRenderer != null) mc.levelRenderer.allChanged();
         boolean superAntes = antes != null && antes.superposto, superAgora = agora != null && agora.superposto;
         if (superAntes != superAgora) sujarPerto(2);
+        atualizarDez(false);
     }
 
     /** Monta o que você vê a partir das camadas (thread do jogo) e marca para redesenhar o que mudou. */
@@ -299,7 +330,7 @@ public final class ClienteHiper {
     }
 
     private static void atualizarMuda() {
-        MUDA = !VISTA.isEmpty() || PROF > 0 || Representacoes.algumaAtiva() || !REP_POS.isEmpty();
+        MUDA = !VISTA.isEmpty() || PROF > 0 || Representacoes.algumaAtiva() || !REP_POS.isEmpty() || DEZ;
     }
 
     private static final LongOpenHashSet SUJAS = new LongOpenHashSet();
@@ -348,6 +379,7 @@ public final class ClienteHiper {
             SUJAS.clear();
         }
         TelaDimensional.aoTick(mc);
+        Atmosfera.aoTick(mc);
     }
 
     private static BlockPos ultimaSuperposicao;
@@ -363,6 +395,11 @@ public final class ClienteHiper {
         MUDA = false;
         PENDENTES.clear();
         POR_SECAO.clear();
+        DEZ = false;
+        Axiomas.blocosSomemNoCliente = false;
+        Axiomas.tempoTortoNoCliente = false;
+        Axiomas.escrevendo = 0;
+        TelaObservatorio.esquecer();
     }
 
     // =====================================================================

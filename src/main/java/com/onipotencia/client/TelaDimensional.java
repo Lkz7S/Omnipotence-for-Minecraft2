@@ -92,7 +92,8 @@ public final class TelaDimensional {
         procurar();
         if (quebrado) return;
         Coordenadas c = mc.player == null ? null : Hiperespaco.de(mc.player);
-        boolean precisa = c != null && (!c.naFatiaBase() || c.temFase() || c.prof > 0 || c.superposto) || giro > 0 || mergulho > 0;
+        boolean precisa = c != null && (!c.naFatiaBase() || c.temFase() || c.prof > 0 || c.superposto || c.dez || c.onze)
+                || giro > 0 || mergulho > 0 || TelaObservatorio.pausado;
         if (!precisa || mc.level == null || Lente.ativa || !EfeitosEspaco.buracos().isEmpty()) {
             apagar(gr);
             return;
@@ -122,6 +123,9 @@ public final class TelaDimensional {
         pc.setUniform("Mergulho", m);
         pc.setUniform("Superposicao", s);
         pc.setUniform("Tempo", (float) ((System.nanoTime() / 1.0E9) % 10000.0));
+        pc.setUniform("Axioma", c != null && c.dez ? 1.0F : 0.0F);
+        pc.setUniform("Fora", c != null && c.onze ? 1.0F : 0.0F);
+        pc.setUniform("Pausa", TelaObservatorio.pausado ? 1.0F : 0.0F);
     }
 
     private static boolean ehDaTranscendencia(PostChain pc) {
