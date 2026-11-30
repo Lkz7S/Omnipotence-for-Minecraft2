@@ -834,15 +834,19 @@ public final class Desejos {
         t(ceuDim, PT, null, "reino celestial", "dimensao celestial", "celestial", "ilhas flutuantes");
         t(ceuDim, EN, null, "sky realm", "celestial realm", "celestial", "floating islands", "sky dimension");
         t(ceuDim, ES, null, "reino celestial", "dimension celestial", "celestial", "islas flotantes");
-        Intencao ana = def("ana", false, (p, d) -> Dimensoes.moverW(p, 1));
+        Intencao ana = def("ana", false, (p, d) -> Hiperespaco.mover(p, 4, 1));
         t(ana, PT, null, "ana", "w mais", "avancar w", "subir w", "proxima camada");
         t(ana, EN, null, "ana", "next layer", "w plus");
         t(ana, ES, null, "ana", "siguiente capa");
-        Intencao kata = def("kata", false, (p, d) -> Dimensoes.moverW(p, -1));
+        Intencao kata = def("kata", false, (p, d) -> Hiperespaco.mover(p, 4, -1));
         t(kata, PT, null, "kata", "w menos", "voltar w", "descer w", "camada anterior");
         t(kata, EN, null, "kata", "previous layer", "w minus");
         t(kata, ES, null, "kata", "capa anterior");
-        Intencao quarta = def("quarta", false, Desejos::quartaDimensao);
+        Intencao fatias = def("fatias", false, (p, d) -> Dimensoes.irW(p, d.numero(1)));
+        t(fatias, PT, null, "mundo paralelo", "mundos paralelos", "fatia do mundo", "ir para o mundo paralelo");
+        t(fatias, EN, null, "parallel world", "parallel worlds", "world slice");
+        t(fatias, ES, null, "mundo paralelo", "mundos paralelos");
+        Intencao quarta = def("quarta", false, Hiperespaco::comando);
         t(quarta, PT, null, "quarta dimensao", "4d", "dimensao w", "eixo w", "w", "camada");
         t(quarta, EN, null, "fourth dimension", "4d", "w axis", "w", "4th dimension", "layer");
         t(quarta, ES, null, "cuarta dimension", "4d", "eje w", "w", "capa");
@@ -1137,6 +1141,60 @@ public final class Desejos {
                 "inclassificavel", "inclassificaveis", "unclassifiable", "inclasificable", "inclasificables",
                 "aniquilador", "aniquiladora", "aniquiladores", "annihilator", "annihilators",
                 "dimensao nativa", "native dimension", "dimension nativa", "minha dimensao nativa");
+        List<String> hiper = new ArrayList<>(List.of(
+                "quarta dimensao", "quinta dimensao", "sexta dimensao", "setima dimensao", "oitava dimensao", "nona dimensao",
+                "fourth dimension", "fifth dimension", "sixth dimension", "seventh dimension", "eighth dimension", "ninth dimension",
+                "cuarta dimension", "quinta dimension", "sexta dimension", "septima dimension", "octava dimension", "novena dimension",
+                "dimensoes superiores", "higher dimensions", "dimensiones superiores", "efeito observador", "observer effect",
+                "efecto observador", "eixo w", "eixo v", "w axis", "v axis", "eje w", "eje v",
+                "hiperespaco", "hyperspace", "hiperespacio", "girar", "gire", "mergulhar", "mergulhe", "mergulha", "emergir", "emerja",
+                "representacao", "representacoes", "representation", "representations", "representacion", "superposicao",
+                "superposition", "superposicion", "colapsar", "colapse", "colapsa", "collapse", "elevar", "eleve", "camadas", "replay",
+                "reviver", "reviva", "relive", "revivir",
+                "3d", "3 dimensoes", "tres dimensoes", "three dimensions", "3 dimensions", "tres dimensiones", "3 dimensiones"));
+        for (int n = 4; n <= 9; n++) {
+            hiper.addAll(List.of(n + " dimensao", n + "a dimensao", n + "o dimensao", n + "ª dimensao", "dimensao " + n, n + "d",
+                    n + "th dimension", "dimension " + n, n + " dimension", n + "a dimension"));
+        }
+        prioridade(def("hiperespaco", true, Hiperespaco::comando), hiper.toArray(new String[0]));
+        prioridade(def("leis", false, Leis::comando),
+                "fogo nao queima", "fogo queima", "fogo cura", "fogo nao cura", "lava nao queima", "lava queima", "lava cura",
+                "agua queima", "agua nao queima", "agua cura", "chuva queima", "chuva nao queima",
+                "fire doesnt burn", "fire does not burn", "fire burns", "fire heals", "lava doesnt burn", "lava does not burn",
+                "lava burns", "water burns", "water heals", "rain burns",
+                "fuego no quema", "fuego quema", "fuego cura", "lava no quema", "agua quema", "lluvia quema",
+                "nao pode ser bebido", "nao pode ser bebida", "nao pode ser comido", "nao pode ser comida", "nao pode ser usado",
+                "nao pode ser usada", "nao podem ser usados", "nao podem ser usadas", "nao podem ser bebidas", "nao podem ser comidas",
+                "ninguem pode beber", "ninguem pode comer", "ninguem pode usar", "pode ser bebido de novo", "proibir", "proiba",
+                "proibido", "proibida", "proibidos", "liberar o leite", "cannot be drunk", "cant be drunk", "cannot be eaten",
+                "cant be eaten", "cannot be used", "nobody can drink", "nobody can eat", "forbid", "forbidden", "no se puede beber",
+                "no se puede comer", "no se puede usar", "nadie puede beber", "nadie puede comer", "prohibir", "prohibido",
+                "explosoes nao quebram", "explosao nao quebra", "explosoes nao destroem", "explosoes quebram", "explosions dont break",
+                "explosions do not break", "las explosiones no rompen", "explosiones no rompen",
+                "queda nao machuca", "sem dano de queda", "dano de queda", "no fall damage", "fall damage", "sin dano de caida",
+                "dano de caida", "mobs nao atacam", "nenhum mob ataca", "mobs pacificos", "todos os mobs atacam", "mobs furiosos",
+                "mobs atacam", "mobs dont attack", "no mob attacks", "all mobs attack", "los mobs no atacan", "ningun mob ataca",
+                "todos los mobs atacan", "leis do mundo", "regras do mundo", "leis normais", "restaurar as leis", "restaure as leis",
+                "world laws", "world rules", "leyes del mundo", "reglas del mundo", "leyes normales");
+        prioridade(def("gravidade_global", false, Leis::gravidadeGlobal),
+                "gravidade global", "gravidade do mundo", "gravidade mundial", "gravidade a meu favor", "gravidade ao meu favor",
+                "gravidade em minha direcao", "gravidade na minha direcao", "gravidade para mim", "gravidade me favorece",
+                "gravidade puxa para mim", "gravidade longe de mim", "gravidade empurra", "gravidade de todo mundo", "world gravity",
+                "global gravity", "gravity in my favor", "gravity towards me", "gravity away from me", "gravedad global",
+                "gravedad del mundo", "gravedad a mi favor", "gravedad hacia mi", "gravedad lejos de mi");
+        prioridade(def("tempo_velocidade", false, Leis::velocidadeTempo),
+                "velocidade do tempo", "time speed", "velocidad del tiempo", "acelerar o tempo", "acelere o tempo", "acelera o tempo",
+                "desacelerar o tempo", "desacelere o tempo", "desacelera o tempo", "tempo mais rapido", "tempo mais lento",
+                "tempo mais devagar", "speed up time", "slow down time", "acelerar el tiempo", "ralentizar el tiempo",
+                "tiempo mas rapido", "tiempo mas lento");
+        prioridade(def("transmutacao", false, Transmutacao::comando),
+                "transmutar", "transmute", "transmuta", "transmutem", "transmutacao", "transmutation", "transmutacion", "transformar",
+                "transforme", "transforma", "transformem", "transform", "transforms", "converter", "converta", "converte", "convertam",
+                "convert", "converts", "convertir", "convierte", "convierta", "vira", "virar", "virem", "viram", "vire", "se torna",
+                "se tornar", "se tornam", "se tornem", "becomes", "become", "turn into", "turns into", "into", "se convierte", "se convierten",
+                "se vuelve", "se vuelven");
+        prioridade(def("duplicar_entidade", false, Transmutacao::duplicar),
+                "duplicar", "duplique", "duplica", "dupliquem", "duplicate", "duplicates", "dupe", "duplicacao");
         prioridade(def("controle", true, (p, d) -> Controle.comando(p, d)),
                 "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
         prioridade(def("portal", true, Desejos::portal),
@@ -1181,6 +1239,13 @@ public final class Desejos {
         for (Prioridade pr : PRIORIDADES) {
             // "espada indestrutível" é a qualidade do item (inquebrável), não o estado INDESTRUTÍVEL
             if (itemIndestrutivel && pr.intencao().id().equals("transcendencia")) continue;
+            // "portal para a quarta dimensão" é com os portais
+            if (pr.intencao().id().equals("hiperespaco") && (comEspacos.contains(" portal ") || comEspacos.contains(" portais ")
+                    || comEspacos.contains(" portals ") || comEspacos.contains(" portales "))) continue;
+            // "transformar o nether em gelo" é regra de terreno; "me transforme em gigante" é com outro pedido
+            if (pr.intencao().id().equals("transmutacao") && (Transmutacao.ehRegraDeDimensao(comEspacos)
+                    || comEspacos.contains(" me ") || comEspacos.contains(" eu ") || comEspacos.contains(" myself ")
+                    || comEspacos.contains(" yo "))) continue;
             for (String frase : pr.palavras()) {
                 if (frase.indexOf(' ') > 0 && comEspacos.contains(" " + frase + " ")) {
                     boolean ligar = !(negado && pr.intencao().negavel());
@@ -2089,7 +2154,7 @@ public final class Desejos {
         else ok(p, "encantados", n, Numeros.mostrar(nivel, Numeros.FINITO, literal));
     }
 
-    private static void duplicar(ServerPlayer p, Pedido d) {
+    static void duplicar(ServerPlayer p, Pedido d) {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         ItemStack copia = mao.copy();
@@ -2350,7 +2415,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "hiperespaco", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2383,6 +2448,7 @@ public final class Desejos {
             case "#restaurar_especie" -> restaurarEspecie(p, a);
             case "#criar_dim" -> Dimensoes.criar(p, a.length > 1 ? a[1] : "vazio", inteiro(a, 2, 64));
             case "#regra" -> regra(p, a);
+            case "#hiper" -> Hiperespaco.mover(p, inteiro(a, 1, 4), inteiro(a, 2, 1));
             default -> erro(p, "desconhecido");
         }
     }

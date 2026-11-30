@@ -58,6 +58,29 @@ public final class ModAttachments {
             () -> AttachmentType.builder(() -> new net.minecraft.nbt.CompoundTag()).serialize(net.minecraft.nbt.CompoundTag.CODEC)
                     .copyOnDeath().build());
 
+    // ---- Dimensões espaciais acima da 3ª (4D a 9D). Ficam no NBT da entidade; outros mods podem ler. ----
+    /** 4ª dimensão: o eixo W. */
+    public static final Supplier<AttachmentType<Double>> W = ATTACHMENTS.register("w",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).build());
+    /** 5ª dimensão: o eixo V. */
+    public static final Supplier<AttachmentType<Double>> V = ATTACHMENTS.register("v",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).build());
+    /** 6ª dimensão: a fase no círculo minúsculo (radianos). */
+    public static final Supplier<AttachmentType<Double>> FASE = ATTACHMENTS.register("fase",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).build());
+    /** 7ª dimensão: profundidade na esfera minúscula. */
+    public static final Supplier<AttachmentType<Integer>> PROFUNDIDADE = ATTACHMENTS.register("profundidade",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+    /** 8ª dimensão: vendo as representações. */
+    public static final Supplier<AttachmentType<Boolean>> VISAO8 = ATTACHMENTS.register("visao8",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    /** 9ª dimensão: na superposição de todas as possibilidades. */
+    public static final Supplier<AttachmentType<Boolean>> SUPERPOSTO = ATTACHMENTS.register("superposto",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    /** Quantas dimensões o corpo tem (3 = um ser comum). */
+    public static final Supplier<AttachmentType<Integer>> POSTO = ATTACHMENTS.register("posto",
+            () -> AttachmentType.builder(() -> 3).serialize(Codec.INT).copyOnDeath().build());
+
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
     public static final Supplier<AttachmentType<Double>> DESTRUICAO = ATTACHMENTS.register("destruicao",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());

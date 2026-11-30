@@ -14,6 +14,12 @@ import com.onipotencia.network.SincPayload;
 import com.onipotencia.network.TelecinesePayload;
 import com.onipotencia.network.PiscarPayload;
 import com.onipotencia.network.TranscendenciaPayload;
+import com.onipotencia.network.AcaoCamadaPayload;
+import com.onipotencia.network.CamadaPayload;
+import com.onipotencia.network.CoordenadasPayload;
+import com.onipotencia.network.LeisPayload;
+import com.onipotencia.network.RepresentacoesPayload;
+import com.onipotencia.network.VisaoPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -28,7 +34,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.9.0";
+    public static final String VERSAO = "1.10.0";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -58,6 +64,9 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Meteoros.class);
         NeoForge.EVENT_BUS.register(Telecinese.class);
         NeoForge.EVENT_BUS.register(Transcendencia.class);
+        NeoForge.EVENT_BUS.register(Hiperespaco.class);
+        NeoForge.EVENT_BUS.register(Leis.class);
+        NeoForge.EVENT_BUS.register(Transmutacao.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -69,7 +78,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("8");
+        PayloadRegistrar registrar = event.registrar("9");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -92,6 +101,20 @@ public class Onipotencia {
                 }));
         registrar.playToClient(TranscendenciaPayload.TYPE, TranscendenciaPayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> ClientHooks.transcendencia(payload.entidade(), payload.leis())));
+        registrar.playToServer(AcaoCamadaPayload.TYPE, AcaoCamadaPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) Hiperespaco.acao(sp, payload);
+                }));
+        registrar.playToClient(CoordenadasPayload.TYPE, CoordenadasPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.coordenadas(payload)));
+        registrar.playToClient(CamadaPayload.TYPE, CamadaPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.camada(payload)));
+        registrar.playToClient(VisaoPayload.TYPE, VisaoPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.visao(payload)));
+        registrar.playToClient(RepresentacoesPayload.TYPE, RepresentacoesPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> com.onipotencia.client.ClienteHiper.representacoes(payload)));
+        registrar.playToClient(LeisPayload.TYPE, LeisPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> Leis.receber(payload)));
         registrar.playToServer(TelecinesePayload.TYPE, TelecinesePayload.STREAM_CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer sp) Telecinese.clique(sp, payload.agachado());

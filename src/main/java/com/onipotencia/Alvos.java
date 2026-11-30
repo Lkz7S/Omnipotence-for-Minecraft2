@@ -153,6 +153,27 @@ public final class Alvos {
         return melhor;
     }
 
+    /** Item citado no texto (pelo nome traduzido ou pelo id em inglês); o nome mais comprido ganha. */
+    public static net.minecraft.world.item.Item itemCitado(String textoNormalizado, Desejos.Idioma id) {
+        List<String> texto = Desejos.tokens(textoNormalizado, id);
+        if (texto.isEmpty()) return null;
+        net.minecraft.world.item.Item melhor = null;
+        int tamanho = 0;
+        for (net.minecraft.world.item.Item it : BuiltInRegistries.ITEM) {
+            if (it == net.minecraft.world.item.Items.AIR) continue;
+            ResourceLocation rl = BuiltInRegistries.ITEM.getKey(it);
+            List<String> traduzido = Desejos.tokens(Desejos.normalizar(it.getDescription().getString()), id);
+            List<String> ingles = Desejos.tokens(rl.getPath().replace('_', ' '), Desejos.Idioma.EN);
+            for (List<String> nome : List.of(traduzido, ingles)) {
+                if (nome.isEmpty() || nome.size() <= tamanho) continue;
+                if (Collections.indexOfSubList(texto, nome) < 0) continue;
+                melhor = it;
+                tamanho = nome.size();
+            }
+        }
+        return melhor;
+    }
+
     private static List<String> semPalavraBloco(List<String> nome) {
         List<String> out = new ArrayList<>();
         for (String w : nome) if (!w.equals("bloco") && !w.equals("block") && !w.equals("bloque")) out.add(w);

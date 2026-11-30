@@ -47,6 +47,8 @@ public final class Aniquilacao {
     public static final ResourceKey<DamageType> SINGULARIDADE = chave("singularidade");
     /** A onda de uma supernova. */
     public static final ResourceKey<DamageType> SUPERNOVA = chave("supernova");
+    /** Um corpo 3D se rasgando fora das 3 dimensões. */
+    public static final ResourceKey<DamageType> CISALHAMENTO = chave("cisalhamento");
 
     private static ResourceKey<DamageType> chave(String nome) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, nome));
