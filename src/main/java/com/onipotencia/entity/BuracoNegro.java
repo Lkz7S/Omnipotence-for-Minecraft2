@@ -142,7 +142,8 @@ public class BuracoNegro extends Entity {
 
     /** Nada escapa: nem você (só quem é rápido o bastante, ou invencível para não morrer lá dentro). */
     private boolean afeta(Entity e) {
-        return e != this && !(e instanceof BuracoNegro) && !e.isSpectator() && !e.isRemoved();
+        return e != this && !(e instanceof BuracoNegro) && !e.isSpectator() && !e.isRemoved()
+                && !com.onipotencia.Transcendencia.transcendente(e); // quem transcendeu a física/os eventos não é puxado
     }
 
     /**
@@ -162,13 +163,13 @@ public class BuracoNegro extends Entity {
             if (d > alcance) continue;
             dv = d < 1.0E-3 ? new Vec3(0, -1, 0) : dv.scale(1.0 / d);
 
+            // só escapa quem é MAIS rápido que a luz (FTL para cima); da singularidade, só o imensurável
             boolean escapa = false;
             if (e instanceof Player pl) {
                 double v = Velocidades.real(pl);
                 int n = Velocidades.nivel(pl);
                 if (d <= rs) escapa = n >= Velocidades.IMENSURAVEL;
-                else if (d <= r) escapa = v > Velocidades.C;
-                else escapa = v >= Velocidades.C * Math.sqrt(r / d);
+                else escapa = v > Velocidades.C;
             }
 
             if (d <= rs + e.getBbWidth() * 0.5) {

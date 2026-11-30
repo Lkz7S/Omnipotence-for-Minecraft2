@@ -60,7 +60,13 @@ public final class TempoParado {
     }
 
     private static boolean onipotente(Player p) {
-        return ModAttachments.get(p).onipotente();
+        return livre(p);
+    }
+
+    /** Quem anda com o tempo parado: Onipotentes, quem tem velocidade imensurável e quem transcendeu o tempo. */
+    public static boolean livre(Player p) {
+        return ModAttachments.get(p).onipotente() || Velocidades.nivel(p) >= Velocidades.IMENSURAVEL
+                || Transcendencia.tem(p, Transcendencia.TEMPO);
     }
 
     // =====================================================================

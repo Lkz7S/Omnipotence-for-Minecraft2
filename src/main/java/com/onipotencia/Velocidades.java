@@ -200,6 +200,7 @@ public final class Velocidades {
         p.setData(ModAttachments.VELOCIDADE, v);
         p.setData(ModAttachments.VELOCIDADE_NIVEL, nivel);
         p.setData(ModAttachments.VELOCIDADE_TEXTO, literal == null ? "" : literal);
+        Poderes.sincronizarCliente(p);
         if (nivel == FINITA && v < 0) {
             AttributeInstance andar = p.getAttribute(Attributes.MOVEMENT_SPEED);
             if (andar != null) andar.setBaseValue(0.1);
@@ -218,10 +219,54 @@ public final class Velocidades {
                 : n == INFINITA ? Component.literal("∞") : Component.literal((t.isEmpty() ? Desejos.formatar(v) : t) + " m/s");
         String extra = n >= INFINITA ? "" : " (" + detalhes(v) + ")";
         Desejos.ok(p, "velocidade_definida", nomeDaFaixa(v, n), numero, extra);
-        if (n >= INFINITA || v > TETO_NO_JOGO) {
+        if (n >= IMENSURAVEL) {
+            Desejos.responder(p, Desejos.msg("vel_imensuravel_dica").withStyle(ChatFormatting.LIGHT_PURPLE));
+        } else if (n >= INFINITA || v > TETO_NO_JOGO) {
             Desejos.responder(p, Desejos.msg("velocidade_teto", Desejos.formatar(TETO_NO_JOGO / 20.0)).withStyle(ChatFormatting.GRAY));
         }
     }
+
+    /**
+     * Velocidade imensurável: cada toque no W, A, S ou D é um salto instantâneo de 24 blocos para aquele lado
+     * (segurando, os saltos se repetem; funciona até com o tempo parado). frente/lado: -1, 0 ou 1.
+     */
+    public static void piscar(ServerPlayer p, int frente, int lado) {
+        if (nivel(p) < IMENSURAVEL || (frente == 0 && lado == 0)) return;
+        long agora = System.currentTimeMillis(); // o relógio real: com o tempo parado o do jogo não anda
+        Long ultimo = ULTIMO_SALTO.get(p.getUUID());
+        if (ultimo != null && agora - ultimo < 90) return;
+        ULTIMO_SALTO.put(p.getUUID(), agora);
+        float yaw = p.getYRot() * ((float) Math.PI / 180F);
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);   // para onde você olha
+        double lx = Math.cos(yaw), lz = Math.sin(yaw);    // esquerda
+        double dx = fx * frente + lx * lado, dz = fz * frente + lz * lado;
+        double n = Math.sqrt(dx * dx + dz * dz);
+        if (n < 1.0E-4) return;
+        dx /= n;
+        dz /= n;
+        net.minecraft.server.level.ServerLevel nivel = p.serverLevel();
+        net.minecraft.world.phys.Vec3 de = p.position();
+        double dist = 24;
+        net.minecraft.world.phys.Vec3 ate = null;
+        // procura um lugar livre no caminho (se tiver parede, para antes; se for chão, sobe por cima)
+        for (double d = dist; d >= 2 && ate == null; d -= 1) {
+            double x = de.x + dx * d, z = de.z + dz * d;
+            for (int sobe = 0; sobe <= 6 && ate == null; sobe++) {
+                double y = de.y + sobe;
+                net.minecraft.world.phys.AABB caixa = p.getBoundingBox().move(x - de.x, y - de.y, z - de.z);
+                if (nivel.noCollision(p, caixa)) ate = new net.minecraft.world.phys.Vec3(x, y, z);
+            }
+        }
+        if (ate == null) return;
+        nivel.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, de.x, de.y + 1, de.z, 25, 0.3, 0.6, 0.3, 0.05);
+        p.teleportTo(ate.x, ate.y, ate.z);
+        p.resetFallDistance();
+        nivel.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, ate.x, ate.y + 1, ate.z, 15, 0.3, 0.6, 0.3, 0.02);
+        nivel.playSound(null, ate.x, ate.y, ate.z, net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.4F, 1.8F);
+    }
+
+    private static final java.util.Map<java.util.UUID, Long> ULTIMO_SALTO = new java.util.HashMap<>();
 
     /** Coloca a velocidade no andar (atributo) e no voar (habilidade). */
     public static void aplicar(ServerPlayer p) {
@@ -231,7 +276,8 @@ public final class Velocidades {
         if (n == FINITA && v < 0) return; // normal: não mexe (o "voar rápido" continua valendo)
         double noJogo = n >= INFINITA ? TETO_NO_JOGO : Math.min(v, TETO_NO_JOGO);
         double porTick = noJogo / 20.0;
-        if (andar != null) andar.setBaseValue(porTick / 2.159);
+        // imensurável: no chão você não "corre", você salta de ponto em ponto (cada toque no W/A/S/D)
+        if (andar != null) andar.setBaseValue(n >= IMENSURAVEL ? 0.1 : porTick / 2.159);
         p.getAbilities().setFlyingSpeed((float) (porTick / 10.9));
         p.onUpdateAbilities();
     }

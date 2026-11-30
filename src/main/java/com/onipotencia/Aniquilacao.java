@@ -100,28 +100,44 @@ public final class Aniquilacao {
     }
 
     public static boolean aniquilar(ServerPlayer atacante, Entity alvoBruto, int nivel) {
+        return aniquilarPor(atacante, alvoBruto, nivel);
+    }
+
+    private static boolean aniquilando;
+
+    /** O mesmo golpe vindo de qualquer criatura (um ser criado com o estado ANIQUILADOR, por exemplo). */
+    public static boolean aniquilarPor(Entity atacante, Entity alvoBruto, int nivel) {
+        if (aniquilando) return false;
         Entity alvo = alvoBruto instanceof PartEntity<?> parte && parte.getParent() != null ? parte.getParent() : alvoBruto;
         if (alvo == null || alvo == atacante || alvo.isRemoved()) return false;
-        if (Blindagem.protegido(alvo)) {
-            atacante.displayClientMessage(Desejos.msg("alvo_imortal", alvo.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        // o imortal e quem transcendeu a vida não são apagados nem pelo Absoluto
+        if (Blindagem.protegido(alvo) || Transcendencia.naoMorre(Transcendencia.leis(alvo))) {
+            if (atacante instanceof ServerPlayer p) {
+                p.displayClientMessage(Desejos.msg("alvo_imortal", alvo.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            }
             return false;
         }
-        DamageSource fonte = fonte(atacante, nivel);
-        efeito(alvo, nivel);
-        if (nivel >= Numeros.ABSOLUTO) {
-            apagar(alvo, fonte);
-            return true;
-        }
-        alvo.invulnerableTime = 0;
-        alvo.hurt(fonte, Float.MAX_VALUE);
-        if (nivel >= Numeros.TRANSFINITO) {
-            if (alvo instanceof LivingEntity v) {
-                if (!v.isDeadOrDying() && !v.isRemoved()) forcarMorte(v, fonte);
-            } else if (!alvo.isRemoved()) {
-                alvo.kill();
+        aniquilando = true;
+        try {
+            DamageSource fonte = fonte(atacante, nivel);
+            efeito(alvo, nivel);
+            if (nivel >= Numeros.ABSOLUTO) {
+                apagar(alvo, fonte);
+                return true;
             }
+            alvo.invulnerableTime = 0;
+            alvo.hurt(fonte, Float.MAX_VALUE);
+            if (nivel >= Numeros.TRANSFINITO) {
+                if (alvo instanceof LivingEntity v) {
+                    if (!v.isDeadOrDying() && !v.isRemoved()) forcarMorte(v, fonte);
+                } else if (!alvo.isRemoved()) {
+                    alvo.kill();
+                }
+            }
+            return true;
+        } finally {
+            aniquilando = false;
         }
-        return true;
     }
 
     // =====================================================================

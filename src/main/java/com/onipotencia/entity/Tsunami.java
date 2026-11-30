@@ -42,7 +42,7 @@ public class Tsunami extends Entity {
     private static final EntityDataAccessor<Vector3f> DIRECAO =
             SynchedEntityData.defineId(Tsunami.class, EntityDataSerializers.VECTOR3);
 
-    public static final double VELOCIDADE = 0.75;
+    public static final double VELOCIDADE = 0.35;
 
     private double distancia = 150;
     private double percorrido = 0;
@@ -79,8 +79,8 @@ public class Tsunami extends Entity {
     public void configurar(double largura, double altura, double distancia, Vec3 direcao, UUID dono) {
         Vec3 d = new Vec3(direcao.x, 0, direcao.z);
         d = d.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : d.normalize();
-        this.entityData.set(LARGURA, (float) Math.max(8, Math.min(largura, 512)));
-        this.entityData.set(ALTURA, (float) Math.max(3, Math.min(altura, 128)));
+        this.entityData.set(LARGURA, (float) Math.max(8, Math.min(largura, 1024)));
+        this.entityData.set(ALTURA, (float) Math.max(3, Math.min(altura, 256)));
         this.entityData.set(DIRECAO, new Vector3f((float) d.x, 0, (float) d.z));
         this.distancia = distancia;
         this.dono = dono;
@@ -163,8 +163,8 @@ public class Tsunami extends Entity {
     private void quebrarFrageis(ServerLevel nivel, Vec3 d, double h) {
         double meia = largura() / 2.0;
         double px = -d.z, pz = d.x;
-        int passo = largura() > 64 ? 2 : 1;
-        int orcamento = 700;
+        int passo = largura() > 256 ? 4 : (largura() > 96 ? 2 : 1);
+        int orcamento = 1500;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         double fx = getX() + d.x * h * 0.35, fz = getZ() + d.z * h * 0.35;
         for (double w = -meia; w <= meia && orcamento > 0; w += passo) {

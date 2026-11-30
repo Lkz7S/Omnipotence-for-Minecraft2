@@ -25,6 +25,7 @@ public final class Atravessar {
         if (!(o instanceof Player p)) return false;
         try {
             if (p.level() == null) return false;
+            if (Transcendencia.tem(p, Transcendencia.COLISAO)) return !p.level().isClientSide() || p.isLocalPlayer(); // intangível
             if (p.level().isClientSide()) return cliente && p.isLocalPlayer();
             if (!p.hasData(ModAttachments.ESTADO.get())) return false;
             EstadoOnipotente e = ModAttachments.get(p);

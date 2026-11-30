@@ -37,8 +37,18 @@ public final class ClientHooks {
     /** Telecinese ligada: o botão de atacar pega / arremessa. */
     public static boolean telecinese = false;
 
-    public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao, boolean valorTelecinese) {
+    /** O servidor contou o que uma criatura transcendeu. */
+    public static void transcendencia(int entidade, int leis) {
+        Transcendentes.receber(entidade, leis);
+    }
+
+    /** Velocidade imensurável: cada toque no WASD é um salto instantâneo. */
+    public static boolean imensuravel = false;
+
+    public static void sincronizar(double valorAlcance, boolean valorAtravessar, double valorDestruicao, boolean valorTelecinese,
+                                   boolean valorImensuravel) {
         telecinese = valorTelecinese;
+        imensuravel = valorImensuravel;
         alcance = valorAlcance;
         atravessar = valorAtravessar;
         com.onipotencia.Atravessar.cliente = valorAtravessar;

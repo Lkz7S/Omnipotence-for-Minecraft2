@@ -44,11 +44,48 @@ public final class EfeitosEspaco {
         ESTRELAS.clear();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        saltos(mc);
+        Transcendentes.aoTick(mc);
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof BuracoNegro b) BURACOS.add(b);
             else if (e instanceof Estrela st) ESTRELAS.add(st);
         }
         PILHA.clear();
+    }
+
+    private static int segurando = 0;
+
+    /**
+     * Velocidade imensurável: cada toque no W/A/S/D é um salto instantâneo (o servidor faz o salto).
+     * Segurando a tecla, depois de um instante os saltos se repetem.
+     */
+    private static void saltos(Minecraft mc) {
+        var o = mc.options;
+        boolean pode = ClientHooks.imensuravel && mc.player != null && mc.screen == null;
+        int frente = 0, lado = 0;
+        while (o.keyUp.consumeClick()) frente = 1;
+        while (o.keyDown.consumeClick()) frente = -1;
+        while (o.keyLeft.consumeClick()) lado = 1;
+        while (o.keyRight.consumeClick()) lado = -1;
+        if (!pode) {
+            segurando = 0;
+            return;
+        }
+        int fSeg = (o.keyUp.isDown() ? 1 : 0) - (o.keyDown.isDown() ? 1 : 0);
+        int lSeg = (o.keyLeft.isDown() ? 1 : 0) - (o.keyRight.isDown() ? 1 : 0);
+        boolean apertou = frente != 0 || lado != 0;
+        if (fSeg != 0 || lSeg != 0) segurando++;
+        else segurando = 0;
+        if (!apertou && segurando > 6 && segurando % 3 == 0) {
+            frente = fSeg;
+            lado = lSeg;
+        } else if (apertou) {
+            if (frente == 0) frente = fSeg;
+            if (lado == 0) lado = lSeg;
+        }
+        if (frente != 0 || lado != 0) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.onipotencia.network.PiscarPayload(frente, lado));
+        }
     }
 
     /** O buraco negro que mais puxa este ponto, e o quanto (0 = nada, 1 = no horizonte). */

@@ -249,13 +249,13 @@ public final class Catastrofes {
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
         if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0, 0, 1);
         dir = dir.normalize();
-        double h = altura != null ? altura : (gigante ? 30 : 15);
-        double w = largura != null ? largura : (gigante ? 120 : 56);
-        double dist = Math.max(32, Math.min(distancia != null ? distancia : 150, 1000));
+        double h = altura != null ? altura : (gigante ? 80 : 40);
+        double w = largura != null ? largura : (gigante ? 360 : 180);
+        double dist = Math.max(32, Math.min(distancia != null ? distancia : 250, 2000));
         Tsunami onda = ModEntities.TSUNAMI.get().create(nivel);
         if (onda == null) return;
         onda.configurar(w, h, dist, dir, p.getUUID());
-        onda.moveTo(p.getX() + dir.x * 8, p.getY() - 1, p.getZ() + dir.z * 8, 0, 0);
+        onda.moveTo(p.getX() + dir.x * (h * 0.5 + 8), p.getY() - 1, p.getZ() + dir.z * (h * 0.5 + 8), 0, 0);
         nivel.addFreshEntity(onda);
         nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.WEATHER, 1.5F, 0.5F);
         Desejos.ok(p, "tsunami_comecou", (int) dist);

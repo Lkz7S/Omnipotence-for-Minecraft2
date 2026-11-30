@@ -54,6 +54,7 @@ public final class Golpe {
 
     /** Nível do golpe: o do item (se o dano dele foi mudado) ou o da força da mão. */
     public static int nivel(Player p) {
+        if (Transcendencia.tem(p, Transcendencia.ANIQUILADOR)) return Numeros.ABSOLUTO; // estado ANIQUILADOR
         int item = Poderes.nivelDano(p.getMainHandItem());
         if (item >= 0) return item;
         return forca(p) > 0 ? p.getData(ModAttachments.FORCA_NIVEL) : Numeros.FINITO;

@@ -72,6 +72,7 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoMostrarDescricao);
         NeoForge.EVENT_BUS.register(EfeitosEspaco.class);
         NeoForge.EVENT_BUS.register(Lente.class);
+        NeoForge.EVENT_BUS.register(Transcendentes.class);
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {

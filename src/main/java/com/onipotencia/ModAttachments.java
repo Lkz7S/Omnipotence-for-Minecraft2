@@ -49,6 +49,15 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<String>> VELOCIDADE_TEXTO = ATTACHMENTS.register("velocidade_texto",
             () -> AttachmentType.builder(() -> "").serialize(Codec.STRING).copyOnDeath().build());
 
+    /** O que esta criatura transcendeu (bits de Transcendencia). Salvo no NBT dela. */
+    public static final Supplier<AttachmentType<Integer>> LEIS = ATTACHMENTS.register("leis",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).copyOnDeath().build());
+
+    /** Quanto já se adaptou a cada tipo de ataque (0 a 1; 1 = transcendido). */
+    public static final Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> ADAPTACOES = ATTACHMENTS.register("adaptacoes",
+            () -> AttachmentType.builder(net.minecraft.nbt.CompoundTag::new).serialize(net.minecraft.nbt.CompoundTag.CODEC)
+                    .copyOnDeath().build());
+
     /** Raio da cratera que cada clique abre (0 = nenhuma). */
     public static final Supplier<AttachmentType<Double>> DESTRUICAO = ATTACHMENTS.register("destruicao",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());

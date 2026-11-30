@@ -97,6 +97,7 @@ public final class Telecinese {
 
     private static boolean pode(ServerPlayer p, Entity e) {
         if (e == null || e == p || e.isRemoved() || e.isSpectator()) return false;
+        if (Transcendencia.transcendente(e)) return false; // intangível / fora dos eventos: não se pega
         return !(e instanceof Player pl && pl.hasData(ModAttachments.ESTADO.get()) && ModAttachments.get(pl).onipotente());
     }
 

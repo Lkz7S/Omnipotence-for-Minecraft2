@@ -14,4 +14,10 @@ public abstract class LocalPlayerMixin {
     private void onipotencia$naoEmpurrar(double x, double z, CallbackInfo ci) {
         if (Atravessar.ativo(this)) ci.cancel();
     }
+
+    /** Vida inclassificável (não é número): o servidor manda NaN; não pisca o vermelho de dano a cada tick. */
+    @Inject(method = "hurtTo(F)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$vidaInclassificavel(float vida, CallbackInfo ci) {
+        if (com.onipotencia.Transcendencia.tem(this, com.onipotencia.Transcendencia.INCLASSIFICAVEL)) ci.cancel();
+    }
 }

@@ -147,7 +147,8 @@ public final class Poderes {
     public static void sincronizarCliente(ServerPlayer p) {
         EstadoOnipotente e = ModAttachments.get(p);
         PacketDistributor.sendToPlayer(p, new SincPayload(e.alcance(), e.onipotente() && e.atravessar(),
-                e.onipotente() ? p.getData(ModAttachments.DESTRUICAO) : 0.0, Telecinese.ativa(p)));
+                e.onipotente() ? p.getData(ModAttachments.DESTRUICAO) : 0.0, Telecinese.ativa(p),
+                Velocidades.nivel(p) >= Velocidades.IMENSURAVEL));
     }
 
     // ---------------- Hitbox ----------------

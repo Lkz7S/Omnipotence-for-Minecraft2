@@ -1126,6 +1126,17 @@ public final class Desejos {
                 "mas rapido que la luz", "velocidade infinita", "infinite speed", "velocidad infinita", "velocidade normal",
                 "normal speed", "velocidad normal", "sobre humano", "pico humano", "peak human", "superhuman",
                 "lightspeed", "light speed");
+        prioridade(def("transcendencia", true, Transcendencia::comando),
+                "transcender", "transcenda", "transcende", "transcendeu", "transcendo", "transcendi", "transcendido",
+                "transcendida", "transcendidos", "transcendencia", "transcendencias", "transcendental", "transcendentais",
+                "transcendente", "transcendentes", "transcend", "transcends", "transcended", "transcendence", "transcendent",
+                "trascender", "trascienda", "trasciende", "trascendio", "trascendencia", "trascendente", "trascendental",
+                "decreto", "decretos", "decretar", "decrete", "decreta", "decretei", "decree", "decrees",
+                "revogar", "revogue", "revoke", "revocar", "revoca",
+                "indestrutivel", "indestrutiveis", "indestructible", "indestructibles",
+                "inclassificavel", "inclassificaveis", "unclassifiable", "inclasificable", "inclasificables",
+                "aniquilador", "aniquiladora", "aniquiladores", "annihilator", "annihilators",
+                "dimensao nativa", "native dimension", "dimension nativa", "minha dimensao nativa");
         prioridade(def("controle", true, (p, d) -> Controle.comando(p, d)),
                 "controlar", "controle", "controla", "control", "controlling", "controlem", "controlen", "controlo");
         prioridade(def("portal", true, Desejos::portal),
@@ -1166,7 +1177,10 @@ public final class Desejos {
         for (String t : semNum) if (!ehNegacao(t, id)) semNeg.add(t);
 
         String comEspacos = " " + n + " ";
+        boolean itemIndestrutivel = itemIndestrutivel(comEspacos);
         for (Prioridade pr : PRIORIDADES) {
+            // "espada indestrutível" é a qualidade do item (inquebrável), não o estado INDESTRUTÍVEL
+            if (itemIndestrutivel && pr.intencao().id().equals("transcendencia")) continue;
             for (String frase : pr.palavras()) {
                 if (frase.indexOf(' ') > 0 && comEspacos.contains(" " + frase + " ")) {
                     boolean ligar = !(negado && pr.intencao().negavel());
@@ -1189,6 +1203,23 @@ public final class Desejos {
             return Optional.of(new Entendimento(g.intencao(), ligar, valores, exato));
         }
         return Optional.empty();
+    }
+
+    /** Itens que podem ser "indestrutíveis" (inquebráveis). */
+    public static final String[] PALAVRAS_DE_ITEM = {" item ", " itens ", " items ", " espada", " ferramenta", " armadura",
+            " picareta", " machado", " pa ", " enxada", " arco ", " besta ", " tridente", " escudo", " capacete", " peitoral",
+            " calca", " botas", " bota ", " elmo", " maca ", " vara", " elitro", " sword", " tool", " armor", " armour",
+            " pickaxe", " axe ", " shovel", " hoe ", " bow ", " crossbow", " trident", " shield", " helmet", " chestplate",
+            " leggings", " boots", " mace", " rod ", " elytra", " pico ", " hacha", " pala ", " azada", " ballesta",
+            " casco", " peto ", " pantalon", " herramienta", " isso ", " this ", " esto ", " na mao", " in my hand",
+            " en la mano", " na minha mao", " picaxe"};
+
+    /** A frase fala de deixar um ITEM indestrutível (e não de transcender). */
+    public static boolean itemIndestrutivel(String comEspacos) {
+        if (!(comEspacos.contains("indestrut") || comEspacos.contains("indestructib"))) return false;
+        if (comEspacos.contains("transcend") || comEspacos.contains("trascend")) return false;
+        for (String w : PALAVRAS_DE_ITEM) if (comEspacos.contains(w)) return true;
+        return false;
     }
 
     /** Usado pelo cliente: 2 = pedido reconhecido exatamente, 1 = parcialmente, 0 = não é uma palavra-chave. */
@@ -2024,7 +2055,7 @@ public final class Desejos {
         return mao;
     }
 
-    private static void inquebravel(ServerPlayer p, Pedido d) {
+    static void inquebravel(ServerPlayer p, Pedido d) {
         ItemStack mao = itemNaMao(p);
         if (mao.isEmpty()) return;
         mao.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
@@ -2319,7 +2350,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
