@@ -9,7 +9,8 @@
     "PlayerMixin",
     "ServerPlayerMixin",
     "SynchedEntityDataMixin",
-    "ServerGamePacketListenerImplMixin"
+    "ServerGamePacketListenerImplMixin",
+    "FoodDataMixin"
   ],
   "injectors": {
     "defaultRequire": 0
