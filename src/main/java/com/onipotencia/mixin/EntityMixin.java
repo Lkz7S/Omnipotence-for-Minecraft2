@@ -7,6 +7,8 @@ import com.onipotencia.Coordenadas;
 import com.onipotencia.Hiperespaco;
 import com.onipotencia.Leis;
 import com.onipotencia.Multidimensional;
+import com.onipotencia.Mundos;
+import com.onipotencia.Planos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -65,6 +67,16 @@ public abstract class EntityMixin implements Multidimensional {
     /** Atravessar paredes: o mod faz o movimento sem colisão (só o chão segura). */
     @Inject(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$mover(MoverType tipo, Vec3 movimento, CallbackInfo ci) {
+        Entity eu = (Entity) (Object) this;
+        if (Mundos.ehBaixo(eu.level())) {
+            // num ponto nada se move; numa linha só existe x
+            Vec3 certo = Planos.movimento(eu, movimento);
+            if (certo != movimento) {
+                ci.cancel();
+                if (certo.lengthSqr() > 0) eu.move(tipo, certo);
+                return;
+            }
+        }
         if (Atravessar.mover(this, tipo, movimento)) ci.cancel();
     }
 
@@ -78,7 +90,8 @@ public abstract class EntityMixin implements Multidimensional {
     @Inject(method = "getGravity()D", at = @At("RETURN"), cancellable = true, require = 0)
     private void onipotencia$gravidade(CallbackInfoReturnable<Double> cir) {
         boolean leis = Leis.gravidade != 1.0F || Leis.modo != Leis.GRAV_NORMAL;
-        boolean axioma = Axiomas.sentido != Axiomas.BAIXO && onipotencia$coord != null && onipotencia$coord.dez;
+        boolean axioma = Axiomas.sentido != Axiomas.BAIXO
+                && (Mundos.ehDez(((Entity) (Object) this).level()) || (onipotencia$coord != null && onipotencia$coord.dez));
         if (!leis && !axioma) return;
         double g = cir.getReturnValue();
         if (leis) g = Leis.gravidade((Entity) (Object) this, g);
@@ -86,10 +99,29 @@ public abstract class EntityMixin implements Multidimensional {
         cir.setReturnValue(g);
     }
 
-    /** 10ª dimensão: a gravidade em 10 sentidos e o tempo não linear (no fim do tick de cada entidade). */
+    /**
+     * No fim do tick de cada entidade:
+     * 10ª dimensão: a gravidade em 10 sentidos e o tempo não linear;
+     * 0ª, 1ª e 2ª: x, y e z travados no que a dimensão permite (um ponto fica em (0,8,0); a linha só tem x; o plano não tem altura).
+     */
     @Inject(method = "tick()V", at = @At("TAIL"), require = 0)
     private void onipotencia$aposTick(CallbackInfo ci) {
-        if (onipotencia$coord != null && onipotencia$coord.dez) Axiomas.aposTick((Entity) (Object) this);
+        Entity eu = (Entity) (Object) this;
+        if (Mundos.ehDez(eu.level()) || (onipotencia$coord != null && onipotencia$coord.dez)) Axiomas.aposTick(eu);
+        else if (Mundos.ehBaixo(eu.level())) Planos.travar(eu);
+    }
+
+    /** O olhar: um ponto não olha para lugar nenhum; a linha só olha para frente ou para trás; o plano não olha para cima. */
+    @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void onipotencia$virar(double giroY, double giroX, CallbackInfo ci) {
+        Entity eu = (Entity) (Object) this;
+        if (Mundos.ehBaixo(eu.level()) && Planos.virar(eu, giroY, giroX)) ci.cancel();
+    }
+
+    @Inject(method = "turn(DD)V", at = @At("TAIL"), require = 0)
+    private void onipotencia$virou(double giroY, double giroX, CallbackInfo ci) {
+        Entity eu = (Entity) (Object) this;
+        if (Mundos.ehPlano(eu.level())) Planos.aposVirar(eu);
     }
 
     @Inject(method = "lavaHurt()V", at = @At("HEAD"), cancellable = true, require = 0)
@@ -101,6 +133,10 @@ public abstract class EntityMixin implements Multidimensional {
 
     @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$empurrar(Entity outra, CallbackInfo ci) {
+        if (Mundos.ehPonto(((Entity) (Object) this).level())) {
+            ci.cancel(); // um ponto não tem corpo
+            return;
+        }
         if (!Hiperespaco.ATIVO) return;
         if (!Coordenadas.mesmaFatia(onipotencia$coord, Hiperespaco.de(outra))) ci.cancel();
     }

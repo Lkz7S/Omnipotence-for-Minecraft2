@@ -53,6 +53,9 @@ public final class Atmosfera {
 
     private static float[] cor(int d, float tempo) {
         return switch (d) {
+            case 0 -> new float[]{0.0F, 0.0F, 0.0F};
+            case 1 -> new float[]{0.86F, 0.90F, 0.96F};
+            case 2 -> new float[]{0.95F, 0.92F, 0.85F};
             case 4 -> new float[]{0.22F, 0.78F, 0.82F};
             case 5 -> new float[]{0.55F, 0.28F, 0.88F};
             case 6 -> new float[]{0.86F, 0.62F, 0.30F};
@@ -90,21 +93,20 @@ public final class Atmosfera {
             mistura = 0;
             return;
         }
-        Coordenadas c = Hiperespaco.de(mc.player);
-        int agora = c == null ? 3 : c.dimensaoOcupada();
+        int agora = com.onipotencia.Mundos.dimensao(mc.player);
         if (agora != dim) {
             anterior = dim;
             dim = agora;
-            if (agora > 3) chegou(mc, agora);
+            if (agora != 3) chegou(mc, agora);
         }
-        float alvo = dim > 3 ? 1 : 0;
+        float alvo = dim != 3 ? 1 : 0;
         mistura += (alvo - mistura) * 0.06F;
         if (Math.abs(alvo - mistura) < 0.002F) mistura = alvo;
-        float[] k = cor(dim > 3 ? dim : anterior, mc.level.getGameTime());
+        float[] k = cor(dim != 3 ? dim : anterior, mc.level.getGameTime());
         r += (k[0] - r) * 0.08F;
         g += (k[1] - g) * 0.08F;
         b += (k[2] - b) * 0.08F;
-        longe += (distancia(dim > 3 ? dim : anterior) - longe) * 0.06F;
+        longe += (distancia(dim != 3 ? dim : anterior) - longe) * 0.06F;
         if (dim > 3 && !mc.isPaused()) {
             particulas(mc, dim);
             if (--proximoSom <= 0) {
@@ -214,7 +216,7 @@ public final class Atmosfera {
     @SubscribeEvent
     public static void corDaNevoa(ViewportEvent.ComputeFogColor event) {
         if (mistura <= 0.001F) return;
-        float m = mistura * 0.85F;
+        float m = mistura * (dim <= 2 || dim == 4 || dim == 11 ? 1.0F : 0.85F);
         event.setRed(Mth.lerp(m, event.getRed(), r));
         event.setGreen(Mth.lerp(m, event.getGreen(), g));
         event.setBlue(Mth.lerp(m, event.getBlue(), b));
@@ -236,26 +238,5 @@ public final class Atmosfera {
         if (mistura <= 0.001F) return v;
         float m = mistura * forca;
         return new Vec3(Mth.lerp(m, v.x, r), Mth.lerp(m, v.y, g), Mth.lerp(m, v.z, b));
-    }
-
-    /** 10ª dimensão: a câmera tomba um pouco para o lado em que a gravidade puxa. */
-    @SubscribeEvent
-    public static void camera(ViewportEvent.ComputeCameraAngles event) {
-        float alvo = 0;
-        if (dim == 10) {
-            int s = Axiomas.sentido;
-            if (s >= Axiomas.NORTE && s <= Axiomas.OESTE) {
-                Vec3 gv = Axiomas.vetorAtual();
-                double yaw = Math.toRadians(event.getYaw());
-                // vetor "direita" da câmera
-                double dx = -Math.cos(yaw), dz = -Math.sin(yaw);
-                alvo = (float) ((gv.x * dx + gv.z * dz) * 25.0);
-            } else if (s == Axiomas.CIMA) {
-                Minecraft mc = Minecraft.getInstance();
-                alvo = mc.level == null ? 0 : (float) Math.sin(mc.level.getGameTime() * 0.05) * 6.0F;
-            }
-        }
-        giroCamera += (alvo - giroCamera) * 0.08F;
-        if (Math.abs(giroCamera) > 0.01F) event.setRoll(event.getRoll() + giroCamera);
     }
 }

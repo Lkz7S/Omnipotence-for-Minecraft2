@@ -81,6 +81,7 @@ public final class ClientSetup {
         modEventBus.addListener(ClientSetup::registrarTeclas);
         modEventBus.addListener(ClientSetup::registrarRenderizadores);
         modEventBus.addListener(ClientSetup::registrarCores);
+        modEventBus.addListener(ClientSetup::registrarCeus);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoTick);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoAtacar);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoDesenharHud);
@@ -91,16 +92,24 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(ClienteHiper.class);
         NeoForge.EVENT_BUS.register(TelaDimensional.class);
         NeoForge.EVENT_BUS.register(Atmosfera.class);
+        NeoForge.EVENT_BUS.register(Cameras.class);
+        NeoForge.EVENT_BUS.register(AzathothCliente.class);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
         ClienteHiper.instalar();
     }
 
     private static void aoSair(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         ClienteHiper.esquecer();
+        AzathothCliente.esquecer();
         if (Minecraft.getInstance().getSingleplayerServer() == null) {
             com.onipotencia.Leis.esquecer();
             com.onipotencia.Axiomas.esquecer();
         }
+    }
+
+    /** O "céu" das dimensões sem céu (ponto, linha, plano, 4ª e o lado de fora): só a cor de fundo, sem sol, lua ou nuvens. */
+    private static void registrarCeus(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
+        event.register(Cameras.EFEITO_VAZIO, new Cameras.EfeitoVazio());
     }
 
     private static void registrarTeclas(RegisterKeyMappingsEvent event) {
@@ -143,8 +152,7 @@ public final class ClientSetup {
         while (GIRAR.consumeClick()) desejar(mc, agachado ? "#hiper 6 -1" : "#hiper 6 1");
         while (MERGULHAR.consumeClick()) desejar(mc, agachado ? "#hiper 7 -1" : "#hiper 7 1");
         while (OBSERVATORIO.consumeClick()) {
-            com.onipotencia.Coordenadas c = mc.player == null ? null : com.onipotencia.Hiperespaco.de(mc.player);
-            if (c != null && c.onze) desejar(mc, "#onze abrir");
+            if (mc.level != null && com.onipotencia.Mundos.ehOnze(mc.level)) desejar(mc, "#onze abrir");
         }
         ClienteHiper.aoTick(mc);
         if (mc.player != null && mc.player.tickCount % 10 == 0) ClientHooks.conferirHitboxPropria();

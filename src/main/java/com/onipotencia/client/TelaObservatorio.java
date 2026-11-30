@@ -115,7 +115,8 @@ public class TelaObservatorio extends Screen {
         y += 22;
         botao("pacifico", meio - 205, y, 100, () -> mandar("pacifico"));
         botao("dificil", meio - 100, y, 100, () -> mandar("dificil"));
-        botao("sair", meio + 4, y, 201, () -> mandar("sair"));
+        botao("maquete", meio + 4, y, 97, () -> mandar("maquete"));
+        botao("sair", meio + 108, y, 97, () -> mandar("sair"));
 
         // coluna das criaturas
         int ex = meio - 205, ey = 86;

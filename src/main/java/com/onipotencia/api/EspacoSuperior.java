@@ -2,6 +2,7 @@ package com.onipotencia.api;
 
 import com.onipotencia.Coordenadas;
 import com.onipotencia.Hiperespaco;
+import com.onipotencia.Mundos;
 import com.onipotencia.Possibilidades;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -69,5 +70,20 @@ public final class EspacoSuperior {
 
     public static List<BlockState> possibilidades(Level nivel, BlockPos pos) {
         return Possibilidades.de(nivel, pos, nivel.getBlockState(pos), 8);
+    }
+
+    /** O mundo de cada dimensão espacial (0, 1, 2 e 4 a 11; null para a 3ª, que é qualquer mundo comum). */
+    public static net.minecraft.resources.ResourceKey<Level> mundoDaDimensao(int dimensao) {
+        return dimensao == 3 ? null : Mundos.chave(dimensao);
+    }
+
+    /** Em que dimensão espacial a entidade está (3 = um mundo comum). */
+    public static int dimensao(Entity e) {
+        return Mundos.dimensao(e);
+    }
+
+    /** Leva a entidade para o mundo de uma dimensão (3 = de volta ao mundo comum de onde veio). Só no servidor. */
+    public static boolean levar(Entity e, int dimensao) {
+        return Mundos.ir(e, dimensao);
     }
 }

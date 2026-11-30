@@ -116,9 +116,11 @@ public final class ClienteHiper {
         atualizarDez(true);
     }
 
+    private static net.minecraft.world.level.Level ultimoMundo;
+
     private static void atualizarDez(boolean axiomasMudaram) {
-        Coordenadas c = minhas();
-        boolean dez = c != null && c.dez;
+        Minecraft mc0 = Minecraft.getInstance();
+        boolean dez = mc0.level != null && com.onipotencia.Mundos.ehDez(mc0.level);
         boolean antes = DEZ;
         DEZ = dez && Axiomas.temExistencia();
         Axiomas.blocosSomemNoCliente = DEZ;
@@ -353,6 +355,11 @@ public final class ClienteHiper {
     /** A cada tick: manda redesenhar os pedaços que mudaram, e aplica coordenadas que chegaram antes da entidade. */
     public static void aoTick(Minecraft mc) {
         if (mc.level == null) return;
+        if (mc.level != ultimoMundo) {
+            // mudou de mundo (de dimensão): a 10ª apaga blocos, as outras não
+            ultimoMundo = mc.level;
+            atualizarDez(false);
+        }
         if (!PENDENTES.isEmpty()) {
             PENDENTES.entrySet().removeIf(e -> {
                 Entity en = mc.level.getEntity(e.getKey());
@@ -398,7 +405,8 @@ public final class ClienteHiper {
         DEZ = false;
         Axiomas.blocosSomemNoCliente = false;
         Axiomas.tempoTortoNoCliente = false;
-        Axiomas.escrevendo = 0;
+        Axiomas.escrevendoCliente = 0;
+        ultimoMundo = null;
         TelaObservatorio.esquecer();
     }
 
@@ -630,13 +638,15 @@ public final class ClienteHiper {
 
     public static void desenharHud(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.options.hideGui) return;
         Coordenadas c = minhas();
-        if (c == null || mc.level == null || mc.options.hideGui) return;
         GuiGraphics g = event.getGuiGraphics();
-        if (c.dimensaoOcupada() > 3) {
-            g.drawString(mc.font, Hiperespaco.descrever(c).withStyle(ChatFormatting.LIGHT_PURPLE), 6, 18, 0xFFFFFF, true);
+        int onde = com.onipotencia.Mundos.dimensao(mc.player);
+        if (onde == 0) return; // num ponto não há nada para mostrar
+        if (onde != 3) {
+            g.drawString(mc.font, Hiperespaco.descrever(mc.player).withStyle(ChatFormatting.LIGHT_PURPLE), 6, 18, 0xFFFFFF, true);
         }
-        if (c.visao8 && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (c != null && c.visao8 && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = hit.getBlockPos();
             BlockState s = visto(pos.asLong(), mc.level.getBlockState(pos));
             Representacoes.Rep r = Representacoes.de(s, pos.asLong(), REP_POS);
