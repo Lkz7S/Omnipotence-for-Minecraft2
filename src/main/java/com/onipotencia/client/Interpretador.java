@@ -124,8 +124,19 @@ public final class Interpretador {
             "replace ", "swap ", "cambiar ", "cambia ", "reemplazar ", "reemplaza ", "sustituir ", "sustituye "};
     private static final String[] PREF_TRANSFORMAR = {"transformar ", "transforme ", "transforma ", "turn ", "convert ",
             "convertir ", "convierte ", "mudar ", "muda ", "mude ", "make ", "fazer ", "faca ", "hacer ", "haz "};
+    /** Virar uma criatura (metamorfose): "me transforme em um lobo", "turn me into a creeper", "conviérteme en un zombi". */
+    private static final String[] PREF_METAMORFOSE = {"me transforme em ", "me transforma em ", "me transformar em ",
+            "me transforme num ", "me transforme numa ", "me transforma num ", "me transforma numa ", "me transformar num ",
+            "me transformar numa ", "transforme-me em ", "transforma-me em ", "transforme me em ", "transforma me em ",
+            "se transformar em ", "se transformar num ", "se transformar numa ", "quero me transformar em ", "quero virar ",
+            "quero ser um ", "quero ser uma ", "metamorfose em ", "metamorfose de ", "metamorfosear em ", "me metamorfoseie em ",
+            "metamorfoseie em ", "metamorfoseia em ", "me metamorfosear em ", "me vire ", "me vira ", "me virar ", "virar ", "vire ",
+            "turn me into ", "transform me into ", "change me into ", "morph me into ", "morph into ", "shapeshift into ",
+            "transform into ", "make me a ", "make me an ", "i want to be a ", "i want to be an ", "become a ", "become an ",
+            "convierteme en ", "transformame en ", "convertirme en ", "transformarme en ", "metamorfosis en ", "quiero ser un ",
+            "quiero ser una ", "quiero convertirme en ", "volverme "};
     private static final String[][] TODOS_PREFIXOS = {PREF_INVOCAR, PREF_MATAR, PREF_CHUVA, PREF_COLOCAR, PREF_TIRAR,
-            PREF_ENCANTAR, PREF_APAGAR, PREF_RESTAURAR, PREF_CRIAR_DIM, PREF_TROCAR, PREF_TRANSFORMAR};
+            PREF_ENCANTAR, PREF_APAGAR, PREF_RESTAURAR, PREF_CRIAR_DIM, PREF_TROCAR, PREF_TRANSFORMAR, PREF_METAMORFOSE};
 
     /** Palavras que indicam "esse aqui", e não a espécie inteira. */
     private static final Set<String> DEMONSTRATIVOS = conjunto("esse", "essa", "este", "esta", "aquele", "aquela",
@@ -201,6 +212,12 @@ public final class Interpretador {
     }
 
     private static Resultado resolver(String clausula, Idioma id) {
+        // "virar um lobo", "become a wolf": virar a criatura (antes da transmutação, que pegaria o "virar")
+        String restoMet = depoisDe(semFillerInicial(Desejos.normalizar(clausula)), PREF_METAMORFOSE);
+        if (restoMet != null) {
+            Resultado r = metamorfose(restoMet, id);
+            if (r != null) return r;
+        }
         int intencao = Desejos.nivelDeEntendimento(clausula, id);
         if (intencao == 2) return bruto(50, clausula);
 
@@ -251,9 +268,65 @@ public final class Interpretador {
         return null;
     }
 
+    /**
+     * Metamorfose: o Onipotente vira a criatura (a aparência, para todos, e o tamanho dela). "virar Azathoth" é outra coisa
+     * (entrar nele), e o nome tem que ser de uma criatura mesmo ("virar dia" não é).
+     */
+    private static Resultado metamorfose(String resto, Idioma id) {
+        if (resto.isEmpty()) return null;
+        String r = " " + resto + " ";
+        if (r.contains("azathoth") && !(r.contains(" filho") || r.contains(" son") || r.contains(" hijo") || r.contains(" cria")
+                || r.contains(" spawn"))) return null;
+        Achado a = achar(resto, MOB, id);
+        if (a == null || a.tipo != MOB || a.pontos < 80) return null;
+        return bruto(40, "#forma " + a.id);
+    }
+
+    private static final String[] VERBO_ENCANTAR = {"encant", "enchant", "hechiz"};
+    /** Para onde o encantamento vai (só para reconhecer a frase): "na espada", "on my sword", "en la espada"... */
+    private static final Set<String> NO_ITEM = conjunto("na", "no", "nas", "nos", "em", "pra", "para", "on", "onto", "to", "en", "al");
+
+    /**
+     * Um encantamento pelo nome no meio da frase é só ele: "encante minha espada com afiação", "coloque afiação na minha
+     * espada", "put sharpness on my sword", "encanta mi espada con filo". Antes isso caía no "encantar" geral, que põe
+     * todos os encantamentos que o item aceita. Precisa do verbo (encantar) ou de "na/no/on/en" + o nome exato.
+     */
+    private static Resultado encantamentoNoMeio(String n, Idioma id) {
+        String[] w = n.split(" ");
+        boolean verbo = false, noItem = false;
+        for (String p : w) {
+            for (String v : VERBO_ENCANTAR) if (p.startsWith(v)) verbo = true;
+            if (NO_ITEM.contains(p)) noItem = true;
+        }
+        if (!verbo && !noItem) return null;
+        Achado melhor = null;
+        for (int tam = Math.min(4, w.length); tam >= 1 && melhor == null; tam--) {
+            for (int i = 0; i + tam <= w.length; i++) {
+                boolean pula = false;
+                for (int k = i; k < i + tam; k++) for (String v : VERBO_ENCANTAR) if (w[k].startsWith(v)) pula = true;
+                if (pula) continue;
+                Achado a = acharLiteral(String.join(" ", Arrays.copyOfRange(w, i, i + tam)), ENCANTAMENTO, id);
+                if (a == null || a.pontos < 95) continue;
+                if (melhor == null || a.pontos > melhor.pontos) melhor = a;
+            }
+        }
+        if (melhor == null) return null;
+        List<String> numeros = Desejos.literais(Desejos.normalizar(n));
+        if (!numeros.isEmpty()) {
+            String lit = numeros.get(0).replace("∞", "infinito").replace("×", "*");
+            if (!lit.contains("*")) return bruto(40, "#encantar " + melhor.id + " " + lit);
+            return bruto(40, "#encantar " + melhor.id + " " + Desejos.valores(Desejos.normalizar(n)).get(0));
+        }
+        return melhor.resultado(40);
+    }
+
     /** Frases com formato conhecido: invocar X, matar X, chuva de X, colocar X, tirar X, encantar com X. */
     private static Resultado padroes(String n, Idioma id) {
         String resto;
+        if ((resto = depoisDe(n, PREF_METAMORFOSE)) != null) {
+            Resultado r = metamorfose(resto, id);
+            if (r != null) return r;
+        }
         if ((resto = depoisDe(n, PREF_INVOCAR)) != null) {
             Achado a = achar(resto, MOB, id);
             if (a != null) return a.resultado(40);
@@ -291,6 +364,9 @@ public final class Interpretador {
                 return a.resultado(40);
             }
         }
+        // "encante minha espada com afiação", "coloque afiação na espada": só aquele encantamento
+        Resultado enc = encantamentoNoMeio(n, id);
+        if (enc != null) return enc;
         if ((resto = depoisDe(n, PREF_CRIAR_DIM)) != null) {
             Resultado r = criarDimensao(resto, id);
             if (r != null) return r;

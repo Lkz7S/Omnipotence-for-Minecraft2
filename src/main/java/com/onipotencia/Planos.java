@@ -38,8 +38,9 @@ import java.util.Set;
  * 2ª  um plano (x e z). Não há cima nem baixo: ninguém cai, sobe ou pula.
  *
  * Na 1ª e na 2ª, cada "célula" do plano tem a altura de uma criatura (dois blocos iguais, um sobre o outro):
- * quebrar ou pôr um bloco muda a célula inteira. Bordas invisíveis seguram o universo (o chão e o teto do plano,
- * e as paredes do tubo da linha).
+ * quebrar ou pôr um bloco muda a célula inteira. O chão é visível (na linha, uma faixa de quartzo com uma luz a cada 16
+ * blocos; no plano, grama, areia debaixo dos lagos e pedra debaixo das rochas) e não quebra; o teto e as paredes do tubo
+ * da linha são bordas invisíveis.
  */
 public final class Planos {
     private Planos() {}
@@ -153,6 +154,19 @@ public final class Planos {
         return null;
     }
 
+    /** O chão visível debaixo da linha (no lugar da borda invisível). */
+    public static BlockState chao1D(int x) {
+        return Math.floorMod(x, 16) == 0 ? Blocks.SEA_LANTERN.defaultBlockState() : Blocks.SMOOTH_QUARTZ.defaultBlockState();
+    }
+
+    /** O chão visível debaixo do plano: grama, areia debaixo da água e da areia, pedra debaixo das rochas. */
+    public static BlockState chao2D(long s, int x, int z) {
+        BlockState t = terreno2D(s, x, z);
+        if (t == null) return Blocks.GRASS_BLOCK.defaultBlockState();
+        if (t.is(Blocks.WATER) || t.is(Blocks.SAND)) return Blocks.SAND.defaultBlockState();
+        return Blocks.STONE.defaultBlockState();
+    }
+
     /** Põe o conteúdo do plano/linha num pedaço novo do mundo. */
     public static void gerar(ChunkAccess chunk, long semente, int dimensoes) {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
@@ -161,6 +175,7 @@ public final class Planos {
         if (dimensoes == 2) {
             for (int dx = 0; dx < 16; dx++) {
                 for (int dz = 0; dz < 16; dz++) {
+                    chunk.setBlockState(m.set(x0 + dx, P - 1, z0 + dz), chao2D(semente, x0 + dx, z0 + dz), false);
                     BlockState c = celula2D(semente, x0 + dx, z0 + dz);
                     if (c == null) continue;
                     chunk.setBlockState(m.set(x0 + dx, P, z0 + dz), c, false);
@@ -170,6 +185,7 @@ public final class Planos {
         } else if (dimensoes == 1) {
             for (int dx = 0; dx < 16; dx++) {
                 int x = x0 + dx;
+                if (z0 <= 0 && 0 <= z0 + 15) chunk.setBlockState(m.set(x, P - 1, 0), chao1D(x), false);
                 for (int z : new int[]{-1, 0, 1}) {
                     if (z < z0 || z > z0 + 15) continue;
                     BlockState c = z == 0 ? celula1D(semente, x) : borda;
@@ -323,6 +339,7 @@ public final class Planos {
     public static void aoQuebrarBorda(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof Level nivel) || !Mundos.ehBaixo(nivel)) return;
         if (event.getState().is(Blocks.BARRIER)) event.setCanceled(true); // as bordas do universo não quebram
+        if (event.getPos().getY() == P - 1) event.setCanceled(true); // nem o chão
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -342,7 +359,7 @@ public final class Planos {
         int n = Mundos.numero(l);
         if (n != 1 && n != 2) return;
         List<BlockPos> lista = event.getAffectedBlocks();
-        lista.removeIf(p -> l.getBlockState(p).is(Blocks.BARRIER));
+        lista.removeIf(p -> l.getBlockState(p).is(Blocks.BARRIER) || p.getY() == P - 1);
         Set<BlockPos> ja = new HashSet<>(lista);
         List<BlockPos> extra = new ArrayList<>();
         for (BlockPos p : lista) {
@@ -369,7 +386,39 @@ public final class Planos {
             EntityType.CHICKEN);
     private static final List<EntityType<? extends Mob>> HOSTIS = List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.CREEPER);
 
+    /**
+     * Os mundos criados antes do chão visível: em volta de quem está na linha ou no plano, a borda invisível de baixo vira
+     * o chão (aos poucos, sem pesar).
+     */
+    private static void consertarChao(MinecraftServer server) {
+        for (int n = 1; n <= 2; n++) {
+            ServerLevel nivel = server.getLevel(Mundos.chave(n));
+            if (nivel == null || nivel.players().isEmpty()) continue;
+            long sem = nivel.getSeed();
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (ServerPlayer p : nivel.players()) {
+                int px = Mth.floor(p.getX()), pz = Mth.floor(p.getZ());
+                if (n == 1) {
+                    for (int x = px - 64; x <= px + 64; x++) {
+                        if (!nivel.hasChunk(x >> 4, 0)) continue;
+                        if (nivel.getBlockState(m.set(x, P - 1, 0)).is(Blocks.BARRIER)) nivel.setBlock(m, chao1D(x), Block.UPDATE_CLIENTS);
+                    }
+                } else {
+                    for (int x = px - 40; x <= px + 40; x++) {
+                        for (int z = pz - 40; z <= pz + 40; z++) {
+                            if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
+                            if (nivel.getBlockState(m.set(x, P - 1, z)).is(Blocks.BARRIER)) {
+                                nivel.setBlock(m, chao2D(sem, x, z), Block.UPDATE_CLIENTS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public static void aoTickServidor(MinecraftServer server, int tick) {
+        if (tick % 20 == 7) consertarChao(server);
         if (tick % 200 != 0) return;
         for (int n = 1; n <= 2; n++) {
             ServerLevel nivel = server.getLevel(Mundos.chave(n));

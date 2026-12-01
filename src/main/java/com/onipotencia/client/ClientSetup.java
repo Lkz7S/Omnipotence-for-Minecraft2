@@ -97,6 +97,8 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(AzathothCliente.class);
         NeoForge.EVENT_BUS.register(ControleCliente.class);
         NeoForge.EVENT_BUS.register(RaiosCliente.class);
+        NeoForge.EVENT_BUS.register(XRay.class);
+        NeoForge.EVENT_BUS.register(Metamorfoses.class);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
         ClienteHiper.instalar();
     }
@@ -106,6 +108,8 @@ public final class ClientSetup {
         AzathothCliente.esquecer();
         ControleCliente.esquecer();
         RaiosCliente.esquecer();
+        XRay.esquecer();
+        Metamorfoses.esquecer();
         if (Minecraft.getInstance().getSingleplayerServer() == null) {
             com.onipotencia.Leis.esquecer();
             com.onipotencia.Axiomas.esquecer();
@@ -138,6 +142,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.TSUNAMI.get(), TsunamiRenderer::new);
         event.registerEntityRenderer(ModEntities.ESTRELA.get(), EstrelaRenderer::new);
         event.registerEntityRenderer(ModEntities.AZATHOTH.get(), CoracaoRenderer::new);
+        event.registerEntityRenderer(ModEntities.FILHO.get(), FilhoRenderer::new);
     }
 
     /** O portal é tingido com a cor escolhida (a textura é cinza). */

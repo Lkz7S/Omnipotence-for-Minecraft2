@@ -44,6 +44,8 @@ public class TelaObservatorio extends Screen {
                 pausado = c.dados().equals("1");
                 if (!(mc.screen instanceof TelaObservatorio)) mc.setScreen(new TelaObservatorio());
             }
+            case "xray" -> XRay.ligar(c.dados());
+            case "forma" -> Metamorfoses.receber(c.dados());
             case "fechar" -> {
                 if (mc.screen instanceof TelaObservatorio) mc.setScreen(null);
             }

@@ -837,5 +837,22 @@
   "onipotencia.msg.estrutura_nome_nether_fossil": "Nether fossil",
   "onipotencia.msg.estrutura_dica_fortaleza": "(This is the Nether fortress. For the one with the End portal, ask for \"stronghold\".)",
   "onipotencia.msg.reconstruido": "Rebuilt %s blocks around you (%s exactly as they were before the explosions, %s filling craters), within %s blocks.",
-  "onipotencia.msg.reconstruir_nada": "I found no explosion holes to rebuild within %s blocks (say a number for a bigger radius: \"fix the holes 100\")."
+  "onipotencia.msg.reconstruir_nada": "I found no explosion holes to rebuild within %s blocks (say a number for a bigger radius: \"fix the holes 100\").",
+  "onipotencia.msg.xray_on": "◉ X-Ray: only ores and bedrock show up (the rest of the terrain disappears from your view). \"turn off x-ray\" goes back to normal.",
+  "onipotencia.msg.xray_off": "◉ X-Ray turned off.",
+  "onipotencia.msg.metamorfose_ok": "◉ You became %s. Everyone sees you like this, and you have its size. \"normal form\" undoes it.",
+  "onipotencia.msg.metamorfose_nao": "You can't become that: it has to be a creature (\"turn me into a wolf\").",
+  "onipotencia.msg.metamorfose_qual": "Become what? Name the creature: \"turn me into a creeper\", \"become a ghast\".",
+  "onipotencia.msg.metamorfose_desfeita": "◉ You are back in your own form.",
+  "onipotencia.msg.metamorfose_ja_normal": "You are already in your own form.",
+  "onipotencia.msg.filho_invocado": "◉ The Son of Azathoth broke through the ground (%s). He attacks everything and everyone except you, and tears down whatever is built. \"kill the son of Azathoth\" sends him away.",
+  "onipotencia.msg.filho_sumiu": "◉ %s Son(s) of Azathoth went back to chaos.",
+  "onipotencia.msg.filho_nenhum": "There is no Son of Azathoth nearby.",
+  "entity.onipotencia.filho_azathoth": "Son of Azathoth",
+  "onipotencia.ajuda.filho.nome": "Son of Azathoth",
+  "onipotencia.ajuda.filho.ex": "summon the son of Azathoth · 3 sons of Azathoth · kill the son of Azathoth",
+  "onipotencia.ajuda.visao_raiox.nome": "X-Ray",
+  "onipotencia.ajuda.visao_raiox.ex": "x-ray · xray · turn off x-ray",
+  "onipotencia.ajuda.metamorfose.nome": "Metamorphosis",
+  "onipotencia.ajuda.metamorfose.ex": "turn me into a wolf · become a creeper · morph into a ghast · normal form"
 }

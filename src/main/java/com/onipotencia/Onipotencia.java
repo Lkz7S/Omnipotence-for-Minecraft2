@@ -37,7 +37,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.17";
+    public static final String VERSAO = "1.18";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -82,6 +82,8 @@ public class Onipotencia {
         NeoForge.EVENT_BUS.register(Unico.class);
         NeoForge.EVENT_BUS.register(Raios.class);
         NeoForge.EVENT_BUS.register(Reconstrucao.class);
+        NeoForge.EVENT_BUS.register(RaioX.class);
+        NeoForge.EVENT_BUS.register(Metamorfose.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();

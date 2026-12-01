@@ -348,6 +348,9 @@ public final class Azathoth {
             d[k + 7] = s.ay;
             d[k + 8] = s.az;
             d[k + 9] = s.despertar;
+            d[k + 10] = s.vx;
+            d[k + 11] = s.vy;
+            d[k + 12] = s.vz;
         }
         return new AzathothPayload(d);
     }
@@ -400,6 +403,7 @@ public final class Azathoth {
         if (e.isRemoved() || e.isSpectator()) return true;
         if (Fim.intocavel(e)) return true; // o Onipotente e os corpos dele
         if (e instanceof com.onipotencia.entity.AzathothCoracao) return true; // o coração dele mesmo
+        if (e instanceof com.onipotencia.entity.FilhoAzathoth) return true; // nem o filho dele
         if (e.getFirstPassenger() != null && Hiperespaco.onipotente(e.getFirstPassenger())) return true;
         return false;
     }

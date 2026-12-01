@@ -837,5 +837,22 @@
   "onipotencia.msg.estrutura_nome_nether_fossil": "Fósil del Nether",
   "onipotencia.msg.estrutura_dica_fortaleza": "(Es la fortaleza del Nether. Para la del portal del End, pide \"stronghold\" o \"fortaleza del End\".)",
   "onipotencia.msg.reconstruido": "Reconstruí %s bloques a tu alrededor (%s exactamente como eran antes de las explosiones, %s tapando cráteres), en un radio de %s bloques.",
-  "onipotencia.msg.reconstruir_nada": "No encontré agujeros de explosión para reconstruir en un radio de %s bloques (di un número para un radio mayor: \"arregla los agujeros 100\")."
+  "onipotencia.msg.reconstruir_nada": "No encontré agujeros de explosión para reconstruir en un radio de %s bloques (di un número para un radio mayor: \"arregla los agujeros 100\").",
+  "onipotencia.msg.xray_on": "◉ Rayos X: solo aparecen los minerales y la bedrock (el resto del terreno desaparece de tu vista). \"apagar rayos x\" vuelve a la normalidad.",
+  "onipotencia.msg.xray_off": "◉ Rayos X apagados.",
+  "onipotencia.msg.metamorfose_ok": "◉ Te convertiste en %s. Todos te ven así, y tienes su tamaño. \"forma normal\" lo deshace.",
+  "onipotencia.msg.metamorfose_nao": "No puedes convertirte en eso: tiene que ser una criatura (\"conviérteme en un lobo\").",
+  "onipotencia.msg.metamorfose_qual": "¿Convertirte en qué? Di la criatura: \"conviérteme en un creeper\".",
+  "onipotencia.msg.metamorfose_desfeita": "◉ Volviste a tu forma.",
+  "onipotencia.msg.metamorfose_ja_normal": "Ya estás en tu forma.",
+  "onipotencia.msg.filho_invocado": "◉ El Hijo de Azathoth rompió el suelo (%s). Ataca todo y a todos, menos a ti, y derriba lo que esté construido. \"matar al hijo de Azathoth\" lo despide.",
+  "onipotencia.msg.filho_sumiu": "◉ %s Hijo(s) de Azathoth volvieron al caos.",
+  "onipotencia.msg.filho_nenhum": "No hay ningún Hijo de Azathoth cerca.",
+  "entity.onipotencia.filho_azathoth": "Hijo de Azathoth",
+  "onipotencia.ajuda.filho.nome": "Hijo de Azathoth",
+  "onipotencia.ajuda.filho.ex": "invocar al hijo de Azathoth · 3 hijos de Azathoth · matar al hijo de Azathoth",
+  "onipotencia.ajuda.visao_raiox.nome": "Rayos X",
+  "onipotencia.ajuda.visao_raiox.ex": "rayos x · xray · apagar rayos x",
+  "onipotencia.ajuda.metamorfose.nome": "Metamorfosis",
+  "onipotencia.ajuda.metamorfose.ex": "conviérteme en un lobo · transfórmame en creeper · forma normal"
 }

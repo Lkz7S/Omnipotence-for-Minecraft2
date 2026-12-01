@@ -526,16 +526,20 @@ public final class FormaAzathoth {
             Vec3 desce = new Vec3(0, -0.75, 0).subtract(c.cima.scale(0.5)).subtract(c.indo.scale(c.arrasto * (fio ? 1.5 : 1.1)))
                     .add(rad.scale((fio ? 0.6 : 0.5) + 0.5 * h4));
             hd = desce.lengthSqr() < 1.0E-9 ? new Vec3(0, -1, 0) : desce.normalize();
-            Vec3 d0 = rad.scale(0.85).add(hd.scale(0.35)).normalize();
-            p1 = p0.add(d0.scale(L * 0.32));
-            p2 = p0.add(d0.scale(L * 0.12)).add(hd.scale(L * 0.92));
             Vec3 a = hd.cross(rad);
             e1 = a.lengthSqr() < 1.0E-9 ? perpendicular(hd) : a.normalize();
             e2 = hd.cross(e1).normalize();
             fase = h5 * Math.PI * 2;
             sentido = h6 < 0.5 ? 1 : -1;
-            w1 = fio ? 0.8 : 0.55;
-            w2 = fio ? 0.6 : 0.42;
+            w1 = fio ? 1.7 : 1.25;
+            w2 = fio ? 1.3 : 0.95;
+            // o tentáculo inteiro balança devagar, como um pêndulo (cada um no seu ritmo), e se recolhe um pouco e solta
+            double bal1 = Math.sin(c.t * (0.45 + 0.2 * h3) + fase), bal2 = Math.cos(c.t * (0.37 + 0.15 * h4) + fase * 1.3);
+            Vec3 balanco = e1.scale(bal1 * L * 0.2).add(e2.scale(bal2 * L * 0.16));
+            double recolhe = 1.0 - 0.08 * (0.5 + 0.5 * Math.sin(c.t * 0.6 + fase * 2.1));
+            Vec3 d0 = rad.scale(0.85).add(hd.scale(0.35)).normalize();
+            p1 = p0.add(d0.scale(L * 0.32)).add(balanco.scale(0.35));
+            p2 = p0.add(d0.scale(L * 0.12)).add(hd.scale(L * 0.92 * recolhe)).add(balanco);
             ondas = L * (fio ? 0.15 : 0.12) * (1.0 + 0.6 * c.fome);
             enrolar = fio ? 6.5 : 4.5;
             t = c.t;
@@ -554,7 +558,7 @@ public final class FormaAzathoth {
             z += e1.z * o1 + e2.z * o2;
             if (s > 0.72) {
                 // a ponta enrola
-                double q = (s - 0.72) / 0.28, ang = q * enrolar * sentido + Math.sin(t * 0.5 + fase) * 0.5;
+                double q = (s - 0.72) / 0.28, ang = q * enrolar * sentido * (0.75 + 0.35 * Math.sin(t * 0.9 + fase)) + Math.sin(t * 1.3 + fase) * 0.9;
                 double rr = L * 0.085 * q, c1 = (Math.cos(ang) - 1) * rr, c2 = Math.sin(ang) * rr, sobe = -L * 0.08 * q * q;
                 x += e1.x * c1 + e2.x * c2 + hd.x * sobe;
                 y += e1.y * c1 + e2.y * c2 + hd.y * sobe;
@@ -565,7 +569,8 @@ public final class FormaAzathoth {
 
         double grossura(double s) {
             // grosso na raiz, afinando depressa e depois devagar até a ponta (como um tentáculo de verdade)
-            return Math.max(0.12, g0 * (0.1 + 0.9 * Math.pow(1.0 - s, 1.4)));
+            // e uma onda de engrossar desce por ele (peristaltismo: parece que engole)
+            return Math.max(0.12, g0 * (0.1 + 0.9 * Math.pow(1.0 - s, 1.4)) * (1.0 + 0.13 * Math.sin(s * 14 - t * 2.6 + fase)));
         }
     }
 }

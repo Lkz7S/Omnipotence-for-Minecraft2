@@ -837,5 +837,22 @@
   "onipotencia.msg.estrutura_nome_nether_fossil": "Fóssil do Nether",
   "onipotencia.msg.estrutura_dica_fortaleza": "(É a fortaleza do Nether. Para a do portal do End, peça \"stronghold\" ou \"fortaleza do End\".)",
   "onipotencia.msg.reconstruido": "Reconstruí %s blocos em volta de você (%s do jeito exato que eram antes das explosões, %s tapando crateras), num raio de %s blocos.",
-  "onipotencia.msg.reconstruir_nada": "Não achei buracos de explosão para reconstruir num raio de %s blocos (diga um número para um raio maior: \"reconstrua os buracos 100\")."
+  "onipotencia.msg.reconstruir_nada": "Não achei buracos de explosão para reconstruir num raio de %s blocos (diga um número para um raio maior: \"reconstrua os buracos 100\").",
+  "onipotencia.msg.xray_on": "◉ Raio X: só os minérios e a bedrock aparecem (o resto do terreno some da sua vista). \"desligar raio x\" volta ao normal.",
+  "onipotencia.msg.xray_off": "◉ Raio X desligado.",
+  "onipotencia.msg.metamorfose_ok": "◉ Você virou %s. Todos te veem assim, e você tem o tamanho dela. \"forma normal\" desfaz.",
+  "onipotencia.msg.metamorfose_nao": "Não dá para virar isso: tem que ser uma criatura (\"me transforme em um lobo\").",
+  "onipotencia.msg.metamorfose_qual": "Virar o quê? Diga a criatura: \"me transforme em um creeper\", \"virar um ghast\".",
+  "onipotencia.msg.metamorfose_desfeita": "◉ Você voltou à sua forma.",
+  "onipotencia.msg.metamorfose_ja_normal": "Você já está na sua forma.",
+  "onipotencia.msg.filho_invocado": "◉ O Filho de Azathoth rompeu o chão (%s). Ele ataca tudo e todos, menos você, e derruba o que for construído. \"matar o filho de Azathoth\" o manda embora.",
+  "onipotencia.msg.filho_sumiu": "◉ %s Filho(s) de Azathoth voltaram ao caos.",
+  "onipotencia.msg.filho_nenhum": "Não há nenhum Filho de Azathoth por perto.",
+  "entity.onipotencia.filho_azathoth": "Filho de Azathoth",
+  "onipotencia.ajuda.filho.nome": "Filho de Azathoth",
+  "onipotencia.ajuda.filho.ex": "invocar o filho de Azathoth · 3 filhos de Azathoth · matar o filho de Azathoth",
+  "onipotencia.ajuda.visao_raiox.nome": "Raio X",
+  "onipotencia.ajuda.visao_raiox.ex": "raio x · xray · desligar raio x",
+  "onipotencia.ajuda.metamorfose.nome": "Metamorfose",
+  "onipotencia.ajuda.metamorfose.ex": "me transforme em um lobo · virar um creeper · metamorfose em ghast · forma normal"
 }

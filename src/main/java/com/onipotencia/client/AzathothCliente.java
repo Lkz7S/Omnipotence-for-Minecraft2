@@ -47,14 +47,17 @@ public final class AzathothCliente {
     private AzathothCliente() {}
 
     private record Ser(double x, double y, double z, float raio, int semente, long nascimento, double ax, double ay, double az,
-                       long despertar) {}
+                       long despertar, double vx, double vy, double vz, long recebido) {}
 
     /** Um tentáculo que saiu atrás de comida: o ponto, o raio da mordida e o tique em que chega. */
     private record Golpe(double x, double y, double z, double raio, long chega) {}
 
     private static final List<Ser> SERES = new ArrayList<>();
     private static final List<Golpe> GOLPES = new ArrayList<>();
-    /** Onde cada um aparece (suavizado): semente -> {x, y, z antes; x, y, z agora; eixo x, y, z; fome (caçando, 0 a 1)}. */
+    /**
+     * Onde cada um aparece (suavizado): semente -> {x, y, z antes; x, y, z agora; eixo x, y, z agora; fome (caçando, 0 a 1);
+     * velocidade suavizada x, y, z; eixo x, y, z antes}.
+     */
     private static final java.util.Map<Integer, double[]> MOSTRADO = new java.util.HashMap<>();
     /** O clarão branco da onda passando por você (0 a 1). */
     private static float clarao = 0, claraoAntes = 0;
@@ -119,9 +122,10 @@ public final class AzathothCliente {
         SERES.clear();
         double[] d = p.dados();
         int n = AzathothPayload.CAMPOS;
+        long agora = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
         for (int i = 0; i + n - 1 < d.length; i += n) {
             SERES.add(new Ser(d[i], d[i + 1], d[i + 2], (float) d[i + 3], (int) d[i + 4], (long) d[i + 5], d[i + 6], d[i + 7], d[i + 8],
-                    (long) d[i + 9]));
+                    (long) d[i + 9], d[i + 10], d[i + 11], d[i + 12], agora));
         }
         Level antes = mundo;
         mundo = Minecraft.getInstance().level;
@@ -157,10 +161,11 @@ public final class AzathothCliente {
         return new Vec3(Mth.lerp(pt, m[0], m[3]), Mth.lerp(pt, m[1], m[4]), Mth.lerp(pt, m[2], m[5]));
     }
 
-    /** O eixo mostrado (suavizado): para onde ele olha e vai. */
-    private static double[] eixo(Ser s) {
+    /** O eixo mostrado (suavizado, e entre um tique e outro): para onde ele olha e vai. */
+    private static double[] eixo(Ser s, float pt) {
         double[] m = MOSTRADO.get(s.semente());
-        return m == null ? new double[]{s.ax(), s.ay(), s.az()} : new double[]{m[6], m[7], m[8]};
+        if (m == null) return new double[]{s.ax(), s.ay(), s.az()};
+        return new double[]{Mth.lerp(pt, m[13], m[6]), Mth.lerp(pt, m[14], m[7]), Mth.lerp(pt, m[15], m[8])};
     }
 
     /** Para a câmera de quem virou Azathoth: o centro (suavizado) e o raio dele agora. null = não há. */
@@ -176,12 +181,13 @@ public final class AzathothCliente {
     /** O corpo dele neste quadro (o mesmo do servidor, com a velocidade e a fome vistas aqui). */
     private static FormaAzathoth.Corpo corpo(Ser s, double r, double tiques) {
         double[] m = MOSTRADO.get(s.semente());
-        double[] ex = eixo(s);
+        double[] ex = eixo(s, (float) (tiques - Math.floor(tiques)));
         double vx = 0, vy = 0, vz = 0, fome = 0;
         if (m != null) {
-            vx = m[3] - m[0];
-            vy = m[4] - m[1];
-            vz = m[5] - m[2];
+            // a velocidade suavizada (a de um tique para o outro dava trancos: o corpo e os tentáculos tremiam)
+            vx = m[10];
+            vy = m[11];
+            vz = m[12];
             fome = m[9];
         }
         return FormaAzathoth.corpo(tiques / 20.0, s.semente(), r, ex[0], ex[1], ex[2], vx, vy, vz, fome, acordado(s, tiques));
@@ -240,10 +246,14 @@ public final class AzathothCliente {
         double tempo = mc.level.getGameTime();
         // a posição mostrada anda suave até a do servidor (ele anda quando o Onipotente o controla)
         for (Ser s : SERES) {
-            double[] m = MOSTRADO.computeIfAbsent(s.semente(), k -> new double[]{s.x(), s.y(), s.z(), s.x(), s.y(), s.z(), s.ax(), s.ay(), s.az(), 0});
+            double[] m = MOSTRADO.computeIfAbsent(s.semente(), k -> new double[]{s.x(), s.y(), s.z(), s.x(), s.y(), s.z(), s.ax(), s.ay(),
+                    s.az(), 0, s.vx(), s.vy(), s.vz(), s.ax(), s.ay(), s.az()});
             m[0] = m[3];
             m[1] = m[4];
             m[2] = m[5];
+            m[13] = m[6];
+            m[14] = m[7];
+            m[15] = m[8];
             // ele vira suave
             m[6] += (s.ax() - m[6]) * 0.25;
             m[7] += (s.ay() - m[7]) * 0.25;
@@ -254,15 +264,22 @@ public final class AzathothCliente {
                 m[7] /= el;
                 m[8] /= el;
             }
-            double dx = s.x() - m[3], dy = s.y() - m[4], dz = s.z() - m[5];
+            // anda com a velocidade do servidor (igual a cada tique: sem trancos) e corrige devagar a diferença para onde o
+            // servidor diz que ele está agora (a posição do pacote mais o que ele andou desde então)
+            m[10] += (s.vx() - m[10]) * 0.2;
+            m[11] += (s.vy() - m[11]) * 0.2;
+            m[12] += (s.vz() - m[12]) * 0.2;
+            double desde = Mth.clamp(tempo - s.recebido(), 0, 40);
+            double px = s.x() + s.vx() * desde, py = s.y() + s.vy() * desde, pz = s.z() + s.vz() * desde;
+            double dx = px - m[3], dy = py - m[4], dz = pz - m[5];
             if (dx * dx + dy * dy + dz * dz > (double) s.raio() * s.raio() * 4) {
-                m[0] = m[3] = s.x();
-                m[1] = m[4] = s.y();
-                m[2] = m[5] = s.z();
+                m[0] = m[3] = px;
+                m[1] = m[4] = py;
+                m[2] = m[5] = pz;
             } else {
-                m[3] += dx * 0.45;
-                m[4] += dy * 0.45;
-                m[5] += dz * 0.45;
+                m[3] += m[10] + (dx - m[10]) * 0.12;
+                m[4] += m[11] + (dy - m[11]) * 0.12;
+                m[5] += m[12] + (dz - m[12]) * 0.12;
             }
         }
         GOLPES.removeIf(g -> tempo > g.chega() + 45 || tempo < g.chega() - 200);

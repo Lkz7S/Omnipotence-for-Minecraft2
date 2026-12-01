@@ -77,8 +77,19 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build("azathoth"));
 
+    /** O Filho de Azathoth (maior que uma casa; ataca tudo, menos o Onipotente). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.onipotencia.entity.FilhoAzathoth>> FILHO =
+            ENTIDADES.register("filho_azathoth", () -> EntityType.Builder.<com.onipotencia.entity.FilhoAzathoth>of(
+                            com.onipotencia.entity.FilhoAzathoth::new, MobCategory.MONSTER)
+                    .sized(com.onipotencia.entity.FilhoAzathoth.LARGURA, com.onipotencia.entity.FilhoAzathoth.ALTURA)
+                    .eyeHeight(11.5F)
+                    .fireImmune()
+                    .clientTrackingRange(12)
+                    .build("filho_azathoth"));
+
     public static void atributos(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), Corpo.atributos().build());
+        event.put(FILHO.get(), com.onipotencia.entity.FilhoAzathoth.atributos().build());
     }
 
     private ModEntities() {}

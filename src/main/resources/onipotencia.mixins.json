@@ -26,6 +26,7 @@
     "cliente.EntityRenderDispatcherMixin",
     "cliente.ClientLevelMixin",
     "cliente.CameraMixin",
-    "cliente.GameRendererMixin"
+    "cliente.GameRendererMixin",
+    "cliente.LevelRendererMixin"
   ]
 }

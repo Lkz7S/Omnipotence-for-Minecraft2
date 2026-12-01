@@ -150,7 +150,7 @@ A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e tom
 | **11ª** | **Fora do mundo**: uma sala branca sem fim com a **maquete** do mundo de onde você saiu. | Sempre de fora, longe, atrás de você. | "sair do mundo" (abaixo) |
 
 - **Um corpo 3D é incompatível com as dimensões de cima (de propósito):** criaturas da 3ª levadas para lá ("mande esse zumbi para a quinta dimensão") sofrem **cisalhamento dimensional** até morrer ou voltar. As criaturas que nascem num mundo de cima já são feitas para ele. "eleve o zumbi para a 5ª dimensão" dá ao corpo mais dimensões.
-- Na 1ª e na 2ª, cada bloco do plano é uma **célula inteira** (da altura de uma criatura): quebrar ou pôr muda a célula toda. Bordas invisíveis seguram o universo.
+- Na 1ª e na 2ª, cada bloco do plano é uma **célula inteira** (da altura de uma criatura): quebrar ou pôr muda a célula toda. **O chão é visível** (você não anda mais pelo nada): na 1ª, uma faixa de quartzo debaixo da linha, com uma luz a cada 16 blocos; na 2ª, grama, areia debaixo dos lagos e pedra debaixo das rochas. O chão não quebra nem explode. Nos mundos criados antes, o chão aparece sozinho em volta de você. O teto e as paredes do tubo da linha continuam invisíveis.
 - "voltar para a 3D" (ou "sair da quinta dimensão") leva você de volta ao mundo de onde saiu: perto de onde estava, ou no lugar correspondente se você andou muito.
 - "camadas" lista as camadas salvas (fatias de W/V, profundidades); "desativar/ativar/apagar a camada w 2".
 - A tela distorce: torce ao girar (6D), dobra ao mergulhar (7D), fica fria noutra fatia (4D/5D), mostra várias imagens na superposição (9D), puxa para o vermelho com as leis passando (10D), fica clara com a grade de um arquivo (11D) e cinza quando a existência está pausada.
@@ -211,6 +211,15 @@ Entre com "entrar na décima dimensão": as leis valem para tudo o que está no 
 - **Sem perceber, ele devora:** o que o corpo, as patas e o buraco negro atravessam some, as pontas dos tentáculos abrem sulcos no chão por onde ele passa, e o que entra nele deixa de existir. **O Onipotente nunca é devorado** (nem os corpos dele).
 - "dispensar Azathoth" o manda de volta ao caos. Um por mundo (invocar de novo troca o antigo).
 
+- **Ele anda sem tremer:** o servidor manda a velocidade junto com a posição, e o cliente o move igual a cada tique entre um pacote e outro (antes ele andava aos trancos, e o corpo e os tentáculos sacudiam). Os tentáculos de baixo balançam o tempo todo, cada um no seu ritmo, com ondas descendo por eles e as pontas enrolando e desenrolando.
+
+#### 🦑 O Filho de Azathoth
+"invocar o filho de Azathoth" (ou "3 filhos de Azathoth") faz ele romper o chão na sua frente, com uma barra de chefe. **Maior que uma casa** (6×13 blocos): um tronco magro e escuro de costelas à mostra, com brasas acesas na espinha; quatro braços ossudos (os de cima erguidos, um de punho fechado; os de baixo abertos, de dedos compridos); a cabeça comprida com a boca em fenda acesa, uma coroa de tentáculos pequenos e um tentáculo que sobe e se enrola lá em cima; tentáculos grandes em arco nas costas; e embaixo, no lugar das pernas, **oito tentáculos enormes e anelados** que se arrastam, erguem a ponta em gancho e pisam um de cada vez. O fogo do chão acende a parte de baixo dele.
+- **Ataca tudo e todos, menos o Onipotente** (nem os corpos dele, nem Azathoth). Jogadores primeiro.
+- **Passa por cima das construções:** quebra o que não é chão (madeira, tijolo, vidro, lã, plantas...), mas **nunca a terra, a pedra, a areia, os minérios** nem o que está debaixo dos pés dele.
+- **Poderes:** de perto, o **golpe de tentáculo** (um tentáculo das costas sobe e esmaga o alvo, abrindo o que está em volta); de longe, **raios** (ergue os dois braços de cima, as mãos acendem e caem três raios), **explosão** (empurra as mãos de baixo; explode no alvo, quebrando as construções e não o chão), **rugido** (joga a cabeça para trás e uma onda derruba e escurece a vista de tudo em volta), **agarrar** (um tentáculo de baixo estica até o alvo e o arrasta) e **espinhos** (bate as mãos no chão e o chão se abre debaixo do alvo).
+- 1200 de vida e armadura pesada; os próprios raios e explosões não o ferem. "matar o filho de Azathoth" o manda de volta ao caos.
+
 #### Virar Azathoth (a sua forma verdadeira)
 **Tecla Z** (ou "controlar Azathoth"): a tela pisca preta e você abre os olhos como ele. O seu corpo vai para o coração dele, e a câmera é a dele. **Z** de novo (ou "soltar Azathoth") te devolve a forma humana, do lado de fora dele.
 - **F5** troca a vista: do buraco negro (a sua cabeça, olhando por cima do próprio corpo, das patas e dos tentáculos), de trás, ou de frente (vendo o peito e o olho dele). A câmera não se afasta mais que a sua distância de renderização (longe disso o jogo não desenha o chão); quanto maior a distância de renderização, mais você vê.
@@ -231,6 +240,12 @@ O Fim foi escrito do zero para este mod. Não é dano, é deixar de existir, em 
 - O que ele devora (sem querer, ou ao acaso) também passa pelo Fim.
 
 Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive()` sem chamar o do jogo ainda responde o que quiser para quem perguntar a ela; mesmo assim ela é tirada do mundo e não volta.
+
+### 🐺 Metamorfose
+"me transforme em um lobo", "virar um creeper", "metamorfose em ghast", "turn me into a warden", "conviérteme en un zombi": **você vira a criatura**. Todos os jogadores te veem como ela (andando, virando a cabeça, atacando, piscando de vermelho quando apanha), sem o seu nome em cima, e **você fica do tamanho dela** (a caixa de colisão e a altura dos olhos acompanham: um morcego é pequenininho, um ghast é enorme). Dá até para virar o Filho de Azathoth. Continua depois de sair do mundo e de morrer. "forma normal" / "voltar à forma humana" desfaz.
+
+### 🩻 Raio X
+"raio x" / "xray" / "x-ray": **só os minérios e a bedrock aparecem** (de qualquer mod, com a textura de verdade e acesos), através de tudo, num raio de 64 blocos; o resto do terreno some da sua vista. As criaturas continuam aparecendo. O que você minera some na hora. "desligar raio x" volta ao normal (e ele continua ligado se você sair e voltar).
 
 ### ✦ Transmutação e manipulação de entidades
 - **Blocos (qualquer um, inclusive de outros mods):** "transforme esse bloco em ouro" (o que você olha), "a água vira lava", "a grama vira obsidiana" (num raio de 16), "transforme toda a pedra num raio de 30 em ar", "transforme tudo num raio de 5 em vidro", "transforme o bloco na minha mão em diamante". Escadas e troncos mantêm a direção. Áreas grandes (até 256 de raio) vão aos poucos, sem travar.
@@ -282,7 +297,7 @@ Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive
 - **Apagar:** "apague a vila", "destrua o templo", "apague a esfera", "apague a casa", "apague todas as estruturas". Nas estruturas do jogo, sai tudo o que foi construído (o terreno natural fica, e as ruas viram grama); as formas criadas pelo Infinito somem por inteiro.
 
 ### 🔮 Encantamentos em qualquer número
-"encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
+"encantar com afiação 1000", "encantar com proteção infinita", "encantar 1e100" (todos). Dizer o nome do encantamento no meio da frase põe **só ele**: "encante minha espada com afiação", "coloque afiação na minha espada", "put sharpness on my sword", "encanta mi espada con filo". O jogo guarda até 255; acima disso o mod aplica o efeito de verdade: afiação/julgamento/ruína dos artrópodes/poder dão dano extra, as proteções dão imunidade ao tipo de dano, repulsão arremessa longe, aspecto flamejante queima por muito tempo, pilhagem e fortuna multiplicam os drops, espinhos devolvem o dano, eficiência quebra tudo na hora e inquebrável vira indestrutível. A descrição do item mostra o nível real.
 
 ### 🧱 Reconstruir buracos
 "reconstrua esses buracos" (ou "tape as crateras", "conserte o estrago das explosões", "fix the holes", "arregla los agujeros") conserta o que explosões destruíram em volta de você (raio de 40 blocos; "reconstrua os buracos 100" para mais):
@@ -461,6 +476,9 @@ src/main/java/com/onipotencia/
   item/CetroItem.java       os 6 poderes do Cetro (Raios.java: os 4 jeitos de mandar raios; client/RaiosCliente.java: o desenho)
   Azathoth.java             Azathoth (a presença); AzathothControle.java: vagar, virar ele, devorar ao acaso e acordar
   FormaAzathoth.java        o corpo dele em números (espinha, patas, tentáculos, buraco negro), igual no servidor e no cliente
+  entity/FilhoAzathoth.java o Filho de Azathoth (FilhoDeAzathoth.java: invocar e matar; client/DesenhoFilho.java: o desenho)
+  RaioX.java                o raio X (client/XRay.java: ler e desenhar os minérios; mixin/cliente/LevelRendererMixin.java)
+  Metamorfose.java          virar uma criatura (client/Metamorfoses.java: o desenho)
   client/DesenhoAzathoth.java  o desenho do corpo (carapaça, patas, olho do peito, tentáculos, buraco negro, rochas)
   entity/AzathothCoracao.java  o coração dele (a caixa de colisão pequena)
   Fim.java                  o ataque absoluto (marca na alma, sair do mundo sem remove(), não voltar, eras)

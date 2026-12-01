@@ -513,6 +513,17 @@ public final class Desejos {
 
     static {
         // ---------------- Voo ----------------
+        // ---------------- Metamorfose (a criatura vem pelo cliente: "#forma id"; aqui, desfazer) ----------------
+        Intencao metamorfose = def("metamorfose", true, Metamorfose::comando);
+        t(metamorfose, PT, null, "metamorfose", "metamorfosear", "virar bicho", "virar criatura", "virar mob");
+        t(metamorfose, EN, null, "morph", "shapeshift", "metamorphosis", "turn into a mob");
+        t(metamorfose, ES, null, "metamorfosis", "convertirme en criatura");
+        t(metamorfose, PT, false, "forma normal", "forma humana", "voltar a forma normal", "voltar a forma humana", "desfazer metamorfose",
+                "desfazer a metamorfose", "destransformar", "voltar a ser humano", "voltar a ser gente", "forma original",
+                "voltar ao meu corpo");
+        t(metamorfose, EN, false, "normal form", "human form", "undo morph", "unmorph", "back to human", "original form",
+                "turn back to normal");
+        t(metamorfose, ES, false, "forma normal", "forma humana", "deshacer metamorfosis", "volver a ser humano", "forma original");
         Intencao voo = def("voo", true, Desejos::voo);
         t(voo, PT, null, "voar", "voo", "asa", "voando", "planar");
         t(voo, EN, null, "fly", "flying", "flight", "wings");
@@ -1108,6 +1119,16 @@ public final class Desejos {
 
         // Palavras que decidem sozinhas o que é o pedido (qualquer frase com elas vai direto para a intenção).
         // Frases com espaço ("buraco negro") valem como frase inteira.
+        // o filho de Azathoth antes do pai ("invocar o filho de Azathoth" não é o Azathoth)
+        prioridade(def("filho_azathoth", true, FilhoDeAzathoth::comando),
+                "filho de azathoth", "filho do azathoth", "filhos de azathoth", "filhos do azathoth", "cria de azathoth",
+                "cria do azathoth", "praga de azathoth", "praga do azathoth", "son of azathoth", "azathoth s son", "azathoths son",
+                "spawn of azathoth", "child of azathoth", "hijo de azathoth", "hijos de azathoth", "cria de azatoth",
+                "filho de azatoth", "filho do azatoth", "son of azatoth", "hijo de azatoth");
+        // raio X antes de "raio" (o raio que cai do céu)
+        prioridade(def("xray", true, RaioX::comando),
+                "xray", "x-ray", "raio-x", "raiox", "raio x", "raios x", "x ray", "rayos x", "rayo x", "rayos-x", "visao de raio x",
+                "vision de rayos x", "xray vision", "x-ray vision");
         prioridade(def("azathoth", true, Azathoth::comando),
                 "azathoth", "azatoth", "azathot", "azatot", "deus cego", "deus idiota", "blind idiot god", "dios ciego",
                 "sultao demonio", "daemon sultan", "sultan demonio", "caos nuclear", "nuclear chaos");
@@ -2461,7 +2482,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "planos", "hiperespaco", "axiomas", "observatorio", "azathoth", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "planos", "hiperespaco", "axiomas", "observatorio", "azathoth", "filho", "visao_raiox", "metamorfose", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2484,6 +2505,7 @@ public final class Desejos {
             case "#efeito" -> efeitoPorId(p, a);
             case "#tirarefeito" -> tirarEfeito(p, a);
             case "#encantar" -> encantarPorId(p, a);
+            case "#forma" -> Metamorfose.virar(p, a.length > 1 ? a[1] : null);
             case "#chuva" -> chuvaItem(p, a);
             case "#chuvamob" -> chuvaMob(p, a);
             case "#bloco" -> colocarBloco(p, a);
