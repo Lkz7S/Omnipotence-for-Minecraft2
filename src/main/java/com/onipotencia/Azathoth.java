@@ -80,6 +80,8 @@ public final class Azathoth {
         /** Para onde está indo agora, e quando escolhe outro lugar (não é salvo). */
         double alvoX, alvoZ;
         long trocaAlvo;
+        /** Quando ele estica os tentáculos sozinho de novo. */
+        long proximoGolpe;
         /** O coração dele (a entidade com a caixa de colisão pequena). */
         java.util.UUID coracao;
 

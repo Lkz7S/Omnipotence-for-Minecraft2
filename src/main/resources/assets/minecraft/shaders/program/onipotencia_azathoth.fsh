@@ -1,7 +1,8 @@
 #version 150
 
-// A presença de Azathoth na tela: a imagem ondula devagar (a realidade respirando), as cores se separam,
-// o espaço em volta dele incha e encolhe, a luz dele se soma à tela e as bordas escurecem num violeta que pulsa.
+// A presença de Azathoth na tela: a imagem ondula devagar (a realidade respirando), as cores se separam um pouco,
+// o espaço em volta dele incha e encolhe, e as bordas da tela escurecem e perdem a cor, pulsando.
+// (Sem tingir nada de roxo: as cores dele são as dele.)
 
 uniform sampler2D DiffuseSampler;
 uniform vec2 OutSize;
@@ -38,17 +39,16 @@ void main() {
     }
     vec2 base = clamp(uv + desloc, vec2(0.001), vec2(0.999));
 
-    vec2 separa = meio * 0.012 * intensidade + desloc * 0.5;
+    vec2 separa = meio * 0.006 * intensidade + desloc * 0.5;
     float cr = texture(DiffuseSampler, clamp(base + separa, vec2(0.001), vec2(0.999))).r;
     float cg = texture(DiffuseSampler, base).g;
     float cb = texture(DiffuseSampler, clamp(base - separa, vec2(0.001), vec2(0.999))).b;
     vec3 cor = vec3(cr, cg, cb);
 
-    float luz = NaTela * exp(-max(r - raio * 0.8, 0.0) / (raio * 0.9)) * 0.22 * (0.7 + 0.3 * respira);
-    cor += vec3(0.85, 0.35, 1.0) * luz;
-
     float borda = smoothstep(0.35, 0.95, length(meio * vec2(aspecto, 1.0)));
-    cor = mix(cor, cor * vec3(0.45, 0.25, 0.55), borda * Forca * (0.5 + 0.5 * respira));
+    float cinza = dot(cor, vec3(0.299, 0.587, 0.114));
+    vec3 apagada = mix(cor, vec3(cinza), 0.6) * 0.45;
+    cor = mix(cor, apagada, borda * Forca * (0.5 + 0.5 * respira));
 
     fragColor = vec4(cor, 1.0);
 }

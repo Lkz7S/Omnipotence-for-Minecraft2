@@ -269,15 +269,34 @@ public final class AzathothControle {
     static void viver(ServerLevel nivel, Azathoth.Ser s, double r, long tempo) {
         mover(nivel, s, r, tempo);
         coracao(nivel, s, tempo);
-        if (s.despertar >= 0) despertando(nivel, s, r, tempo);
+        if (s.despertar >= 0) {
+            despertando(nivel, s, r, tempo);
+            return;
+        }
+        // sozinho, ele mesmo estica os tentáculos atrás de comida de tempos em tempos (sem ninguém mandar)
+        if (s.vagar && !controlado(nivel) && tempo >= s.proximoGolpe) {
+            s.proximoGolpe = tempo + 100 + nivel.random.nextInt(140);
+            if (lancarGolpes(nivel, s, 3, 4) > 0) {
+                nivel.playSound(null, s.x, s.y, s.z, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, (float) Math.min(64.0, r / 8.0), 0.45F);
+            }
+        }
     }
 
-    /** O coração (a caixa de colisão pequena): se não existe e o chunk do centro está ativo, nasce um. */
+    private static boolean controlado(ServerLevel nivel) {
+        for (Vontade v : CONTROLES.values()) if (v.mundo == nivel.dimension()) return true;
+        return false;
+    }
+
+    /** O coração (a caixa de colisão): segue o centro a cada tique; se não existe e o chunk do centro está carregado, nasce um. */
     private static void coracao(ServerLevel nivel, Azathoth.Ser s, long tempo) {
-        if (tempo % 10 != 0) return;
         Entity atual = s.coracao == null ? null : nivel.getEntity(s.coracao);
-        if (atual != null && !atual.isRemoved()) return;
-        if (!nivel.isPositionEntityTicking(BlockPos.containing(s.x, s.y, s.z))) return;
+        if (atual != null && !atual.isRemoved()) {
+            double y = s.y - com.onipotencia.entity.AzathothCoracao.ALTURA / 2.0;
+            if (atual.distanceToSqr(s.x, y, s.z) > 0.01) atual.setPos(s.x, y, s.z);
+            return;
+        }
+        if (tempo % 10 != 0) return;
+        if (!nivel.hasChunk(Mth.floor(s.x) >> 4, Mth.floor(s.z) >> 4)) return;
         com.onipotencia.entity.AzathothCoracao novo = ModEntities.AZATHOTH.get().create(nivel);
         if (novo == null) return;
         novo.moveTo(s.x, s.y - com.onipotencia.entity.AzathothCoracao.ALTURA / 2.0, s.z);
@@ -333,15 +352,22 @@ public final class AzathothControle {
             double dx = s.alvoX - s.x, dz = s.alvoZ - s.z;
             if (tempo >= s.trocaAlvo || dx * dx + dz * dz < (r * 0.3) * (r * 0.3)) {
                 double territorio = Math.max(1200.0, r * 3.0);
-                double ang = rnd.nextDouble() * Math.PI * 2, d = territorio * Math.sqrt(rnd.nextDouble());
-                s.alvoX = s.casaX + Math.cos(ang) * d;
-                s.alvoZ = s.casaZ + Math.sin(ang) * d;
-                s.trocaAlvo = tempo + 600 + rnd.nextInt(900);
+                Entity presa = rnd.nextInt(10) < 6 ? presa(nivel, s, territorio * 1.5) : null;
+                if (presa != null) {
+                    // vai atrás de onde tem vida (bichos, aldeões, jogadores... menos o Onipotente)
+                    s.alvoX = presa.getX();
+                    s.alvoZ = presa.getZ();
+                } else {
+                    double ang = rnd.nextDouble() * Math.PI * 2, d = territorio * Math.sqrt(rnd.nextDouble());
+                    s.alvoX = s.casaX + Math.cos(ang) * d;
+                    s.alvoZ = s.casaZ + Math.sin(ang) * d;
+                }
+                s.trocaAlvo = tempo + 400 + rnd.nextInt(600);
                 dx = s.alvoX - s.x;
                 dz = s.alvoZ - s.z;
             }
             double l = Math.sqrt(dx * dx + dz * dz);
-            double vel = 0.2 + r * 0.0007;
+            double vel = 0.35 + r * 0.0016;
             if (l > 1) {
                 ax = dx / l * vel;
                 az = dz / l * vel;
@@ -353,7 +379,7 @@ public final class AzathothControle {
             int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
             if (nivel.hasChunk(bx >> 4, bz >> 4)) {
                 double chao = Math.max(nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz), nivel.getSeaLevel());
-                double alvoY = chao + r * 0.5;
+                double alvoY = chao + r * 0.6;
                 ay = Mth.clamp((alvoY - s.y) * 0.01, -vel, vel);
             }
         }
@@ -379,6 +405,17 @@ public final class AzathothControle {
         s.y = Mth.clamp(s.y + s.vy, nivel.getMinBuildHeight() - r, nivel.getMaxBuildHeight() + r * 4);
         s.z += s.vz;
         Azathoth.dados(nivel).setDirty();
+    }
+
+    /** Um ser vivo ao acaso perto do território (não o Onipotente): para onde ele vai quando caça. */
+    private static Entity presa(ServerLevel nivel, Azathoth.Ser s, double alcance) {
+        List<Entity> vivos = new ArrayList<>();
+        for (Entity e : Fim.todas(nivel)) {
+            if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.marcado(e)) continue;
+            double dx = e.getX() - s.casaX, dz = e.getZ() - s.casaZ;
+            if (dx * dx + dz * dz < alcance * alcance) vivos.add(e);
+        }
+        return vivos.isEmpty() ? null : vivos.get(nivel.random.nextInt(vivos.size()));
     }
 
     // =====================================================================
@@ -427,8 +464,17 @@ public final class AzathothControle {
             if (agora < v.recarga) return;
             v.recarga = agora + 16;
         }
+        int n = lancarGolpes(nivel, s, 5, 7);
+        if (n == 0) return;
+        p.playNotifySound(SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 0.6F, 0.5F);
+        if (porDesejo) Desejos.ok(p, "azathoth_devorando", n);
+    }
+
+    /** Tentáculos saem atrás de comida: até "seresMax" seres por perto e "chaoMax" pontos do chão. Devolve quantos saíram. */
+    static int lancarGolpes(ServerLevel nivel, Azathoth.Ser s, int seresMax, int chaoMax) {
+        long agora = nivel.getGameTime();
         double r = s.raioAgora(agora);
-        if (r < 1) return;
+        if (r < 1) return 0;
         double mordida = Mth.clamp(r * 0.03, 5.0, 40.0);
         RandomSource rnd = nivel.random;
         Vec3 c = new Vec3(s.x, s.y, s.z);
@@ -442,14 +488,14 @@ public final class AzathothControle {
             if (e.position().distanceToSqr(c) < alcance * alcance) seres.add(e);
         }
         Collections.shuffle(seres, new java.util.Random(rnd.nextLong()));
-        for (int i = 0; i < Math.min(5, seres.size()); i++) {
+        for (int i = 0; i < Math.min(seresMax, seres.size()); i++) {
             Entity e = seres.get(i);
             novos.add(new Golpe(nivel.dimension(), e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ(), Math.max(3.0, mordida * 0.4),
                     agora + VIAGEM + rnd.nextInt(6), e));
         }
         // e o chão em volta
         int chao = 0;
-        for (int tentativa = 0; tentativa < 40 && chao < 7; tentativa++) {
+        for (int tentativa = 0; tentativa < 40 && chao < chaoMax; tentativa++) {
             double ang = rnd.nextDouble() * Math.PI * 2, dist = r * (1.15 + 2.2 * rnd.nextDouble());
             int x = Mth.floor(s.x + Math.cos(ang) * dist), z = Mth.floor(s.z + Math.sin(ang) * dist);
             if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
@@ -458,7 +504,7 @@ public final class AzathothControle {
             novos.add(new Golpe(nivel.dimension(), x + 0.5, y + 0.5, z + 0.5, mordida, agora + VIAGEM + rnd.nextInt(8), null));
             chao++;
         }
-        if (novos.isEmpty()) return;
+        if (novos.isEmpty()) return 0;
         GOLPES.addAll(novos);
 
         double[] d = new double[novos.size() * AzathothGolpesPayload.CAMPOS];
@@ -473,8 +519,7 @@ public final class AzathothControle {
         }
         AzathothGolpesPayload pc = new AzathothGolpesPayload(d);
         for (ServerPlayer q : nivel.players()) PacketDistributor.sendToPlayer(q, pc);
-        p.playNotifySound(SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 0.6F, 0.5F);
-        if (porDesejo) Desejos.ok(p, "azathoth_devorando", novos.size());
+        return novos.size();
     }
 
     /** Os tentáculos que chegaram mordem; o chão em volta de cada mordida some aos poucos (sem travar o servidor). */

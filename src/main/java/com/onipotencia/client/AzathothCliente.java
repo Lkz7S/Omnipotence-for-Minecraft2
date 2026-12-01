@@ -114,10 +114,10 @@ public final class AzathothCliente {
         double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(c);
         String[] nomes = {"bolhas", "boca", "caos", "vórtice", "fera"};
         int forma = FormaAzathoth.principal(FormaAzathoth.pesos((tiques - s.nascimento()) / 20.0, s.semente()));
-        float alcance = Math.max(alcanceReal, mc.gameRenderer.getDepthFar());
-        String ok = alcance >= longe * 0.99F ? "ok" : "CURTA";
-        event.getLeft().add(String.format(java.util.Locale.ROOT, "Azathoth: %.0f blocos · %s · câmera %.0f/%.0f %s%s",
-                d, nomes[forma], alcance, (double) longe, ok, s.despertar() >= 0 ? " · ACORDANDO" : ""));
+        float alcance = alcanceReal > 0 ? alcanceReal : mc.gameRenderer.getDepthFar();
+        String como = alcance >= alcanceNecessarioReal * 0.98F ? "câmera do jogo" : "passe de longe";
+        event.getLeft().add(String.format(java.util.Locale.ROOT, "Azathoth: %.0f blocos · %s · câmera %.0f/%.0f (%s)%s",
+                d, nomes[forma], alcance, (double) alcanceNecessarioReal, como, s.despertar() >= 0 ? " · ACORDANDO" : ""));
     }
 
     public static void receber(AzathothPayload p) {
@@ -361,6 +361,10 @@ public final class AzathothCliente {
             tela(event);
             return;
         }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            passeLonge(event);
+            return;
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
         if (SERES.isEmpty() || mc.level == null || mc.level != mundo || event.getPoseStack() == null) return;
@@ -371,13 +375,105 @@ public final class AzathothCliente {
         double tempo = tiques / 20.0;
         PoseStack ps = event.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
-        double maxD = Math.max(mc.gameRenderer.getDepthFar(), alcanceReal) * 0.97;
-        for (Ser s : SERES) desenhar(s, ps, buf, camera, cam, tempo, tiques, maxD, event.getFrustum());
+        // passe de perto: no lugar e tamanho de verdade, com o terreno na frente dele quando está na frente
+        for (Ser s : SERES) desenhar(s, ps, buf, camera, cam, tempo, tiques, event.getFrustum());
+        caixas(ps, buf, cam, pt);
         buf.endBatch();
     }
 
+    /**
+     * Passe de longe (antes do terreno, logo depois do céu): ele inteiro, no lugar de verdade, com uma projeção que enxerga
+     * até onde ele vai, sem depender de nenhum mixin. A profundidade é apagada depois, então o terreno se desenha por cima
+     * dele, como se ele fosse parte do céu (o que está além da distância de renderização está atrás de todo o terreno).
+     * As partes perto de você são desenhadas de novo no passe de perto, com o terreno na frente quando está na frente.
+     */
+    private static void passeLonge(RenderLevelStageEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (SERES.isEmpty() || mc.level == null || mc.level != mundo || ControleCliente.cego()) return;
+        Matrix4f proj = event.getProjectionMatrix();
+        if (Math.abs(proj.m23() + 1.0F) > 1.0E-3F) return; // sem perspectiva (1ª e 2ª dimensões)
+        float A = proj.m22(), B = proj.m32();
+        float n = B / (A - 1.0F), fv = B / (A + 1.0F);
+        if (!(n > 0) || !(fv > n)) return;
+        alcanceReal = fv;
+        Camera camera = event.getCamera();
+        Vec3 cam = camera.getPosition();
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double tiques = mc.level.getGameTime() + pt;
+        double tempo = tiques / 20.0;
+        org.joml.Vector3f olhar = camera.getLookVector();
+        double tanX = 1.0 / Math.max(1.0E-4, Math.abs(proj.m00())), tanY = 1.0 / Math.max(1.0E-4, Math.abs(proj.m11()));
+        double meiaDiagonal = Math.atan(Math.sqrt(tanX * tanX + tanY * tanY));
+        float precisa = 0;
+        boolean visivel = false;
+        for (Ser s : SERES) {
+            double r = s.raio() * crescimento(s, tiques);
+            if (r < 1) continue;
+            Vec3 rel = centro(s, pt).subtract(cam);
+            double d = rel.length();
+            double ext = r * (GOLPES.isEmpty() ? 2.7 : 3.9);
+            double frente = onda(s, tiques, r);
+            precisa = (float) Math.max(precisa, d + Math.max(ext, Math.min(frente, 20000)));
+            if (d <= ext || frente > 0) {
+                visivel = true;
+                continue;
+            }
+            double cos = (rel.x * olhar.x() + rel.y * olhar.y() + rel.z * olhar.z()) / d;
+            double ang = Math.acos(Mth.clamp(cos, -1.0, 1.0)), angRaio = Math.asin(Math.min(1.0, ext / d));
+            if (ang - angRaio < meiaDiagonal + 0.15) visivel = true;
+        }
+        alcanceNecessarioReal = precisa;
+        if (!visivel || precisa <= fv * 0.98F) return; // a câmera do jogo já alcança ele inteiro: o passe de perto basta
+        float F = Math.min(precisa * 1.05F, 60000.0F);
+        float A2 = (F + n) / (n - F), B2 = 2.0F * F * n / (n - F);
+        Matrix4f ajuste = new Matrix4f();
+        ajuste.m22(B2 / B);
+        ajuste.m32(B2 * A / B - A2);
+        Matrix4f longeProj = new Matrix4f(ajuste).mul(proj);
+        Matrix4f projAntes = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+        com.mojang.blaze3d.vertex.VertexSorting ordemAntes = com.mojang.blaze3d.systems.RenderSystem.getVertexSorting();
+        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(longeProj, com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
+        org.joml.Matrix4fStack mv = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        mv.pushMatrix();
+        mv.identity();
+        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        try {
+            PoseStack ps = new PoseStack();
+            ps.mulPose(event.getModelViewMatrix());
+            MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+            for (Ser s : SERES) desenhar(s, ps, buf, camera, cam, tempo, tiques, null);
+            caixas(ps, buf, cam, pt);
+            buf.endBatch();
+        } finally {
+            mv.popMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(projAntes, ordemAntes);
+        }
+        // a profundidade dele é de outra projeção: some, e o terreno (mais perto que tudo isso) se desenha por cima
+        com.mojang.blaze3d.systems.RenderSystem.clear(256, Minecraft.ON_OSX);
+        passesLonge++;
+    }
+
+    /** Quantos quadros precisaram do passe de longe (o F3 mostra). */
+    private static int passesLonge = 0;
+    private static volatile float alcanceNecessarioReal = 0;
+
+    /** F3+B: a caixa de colisão do coração dele (a entidade de verdade só chega até a sua distância de visão). */
+    private static void caixas(PoseStack ps, MultiBufferSource.BufferSource buf, Vec3 cam, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.getEntityRenderDispatcher().shouldRenderHitBoxes()) return;
+        VertexConsumer linhas = buf.getBuffer(net.minecraft.client.renderer.RenderType.lines());
+        float l = com.onipotencia.entity.AzathothCoracao.LARGURA / 2.0F, h = com.onipotencia.entity.AzathothCoracao.ALTURA / 2.0F;
+        for (Ser s : SERES) {
+            Vec3 c = centro(s, pt).subtract(cam);
+            net.minecraft.client.renderer.LevelRenderer.renderLineBox(ps, linhas, new AABB(c.x - l, c.y - h, c.z - l, c.x + l, c.y + h, c.z + l),
+                    1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        buf.endBatch(net.minecraft.client.renderer.RenderType.lines());
+    }
+
     private static void desenhar(Ser s, PoseStack ps, MultiBufferSource.BufferSource buf, Camera camera, Vec3 cam, double tempo,
-                                 double tiques, double maxD, Frustum frustum) {
+                                 double tiques, Frustum frustum) {
         double cres = crescimento(s, tiques);
         if (cres <= 0.001) return;
         double r = s.raio() * cres;
@@ -385,9 +481,8 @@ public final class AzathothCliente {
         Vec3 rel = centro.subtract(cam);
         double d = rel.length();
         double alcance = r * (GOLPES.isEmpty() ? 2.7 : 3.8);
-        // a câmera enxerga longe o bastante para ele (mixin): ele fica no lugar e no tamanho de verdade;
-        // só muito, muito longe ele é trazido para perto e encolhido na mesma proporção
-        double esc = Math.min(1.0, maxD / (d + alcance));
+        // sempre no lugar e no tamanho de verdade (nunca encolhido perto da câmera: era isso que o fazia "andar junto")
+        double esc = 1.0;
         Vec3 centroVisto = cam.add(rel.scale(esc));
         // a onda do despertar pode vir de trás de você: com ela, a caixa visível é a dela
         double frenteDaOnda = onda(s, tiques, r);
@@ -417,9 +512,10 @@ public final class AzathothCliente {
             corpo(m, solido, r, lat, f);
             bolhas(m, solido, r, f, camLocal, aparente);
         }
-        tentaculos(m, solido, r, f, Math.max(10, lat / 2));
+        tentaculos(m, solido, r, f, Math.max(10, lat / 2), camLocal);
+        if (!dentro) gavinhas(m, solido, r, f, camLocal, aparente);
         garras(m, solido, r, f);
-        golpes(m, solido, r, f, centro, tiques, 0);
+        golpes(m, solido, r, f, centro, tiques, 0, camLocal);
         if (!dentro) {
             olhos(m, solido, r, f, acorda, camLocal);
             dentes(m, solido, r, f);
@@ -440,7 +536,7 @@ public final class AzathothCliente {
         VertexConsumer brilho = buf.getBuffer(TiposDesenho.BRILHO);
         if (!dentro) borda(m, brilho, r, Math.max(10, lat / 2), f, camLocal);
         pontasAcesas(m, brilho, r, f);
-        golpes(m, brilho, r, f, centro, tiques, 1);
+        golpes(m, brilho, r, f, centro, tiques, 1, camLocal);
         if (!dentro) {
             olhoDoVortice(m, brilho, r, f, camLocal, 1);
             nucleoDaFera(m, brilho, r, f, esq, cima);
@@ -652,41 +748,109 @@ public final class AzathothCliente {
 
     // ---------------- Tentáculos ----------------
 
-    private static void tentaculos(Matrix4f m, VertexConsumer vc, double r, Forma f, int seg) {
-        int volta = 8;
+    private static void tentaculos(Matrix4f m, VertexConsumer vc, double r, Forma f, int seg, Vec3 cam) {
         double t = f.t();
         double[] p = f.p();
-        int escuro = f.tinta(0x2E2A26, 0x4A1C16, 0x140A2A, 0x2A1A0A, 0x200608),
-                listra = f.tinta(0xD8D0C2, 0x7A3424, 0x283C5A, 0x6A4A20, 0x501418),
-                ponta = f.tinta(0xEEE6D6, 0xFF9040, 0x50E0FF, 0xFFD080, 0xFF3A20);
+        // carne escura (com um pouco de luz em cima e contorno escuro: parecem tubos de verdade, não fitas)
+        int escuro = f.tinta(0x4A423C, 0x4A1C16, 0x140A2A, 0x2A1A0A, 0x200608),
+                listra = f.tinta(0x6E625A, 0x7A3424, 0x283C5A, 0x6A4A20, 0x501418),
+                ponta = f.tinta(0x8A7C72, 0xFF9040, 0x50E0FF, 0xFFD080, 0xFF3A20);
+        double acende = 1 - p[0];
         for (int i = 0; i < FormaAzathoth.TENTACULOS; i++) {
             Vec3[] pt = new Vec3[seg + 1];
-            for (int k = 0; k <= seg; k++) pt[k] = f.tentaculo(i, (double) k / seg, r);
-            Vec3[][] anel = new Vec3[seg + 1][volta + 1];
+            double[] gr = new double[seg + 1];
             int[] cor = new int[seg + 1];
             for (int k = 0; k <= seg; k++) {
-                Vec3 tg = pt[Math.min(seg, k + 1)].subtract(pt[Math.max(0, k - 1)]);
-                tg = tg.lengthSqr() < 1.0E-9 ? new Vec3(0, 1, 0) : tg.normalize();
-                Vec3 ref = Math.abs(tg.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-                Vec3 a = tg.cross(ref).normalize(), b = tg.cross(a);
-                double s = (double) k / seg;
-                double g = FormaAzathoth.grossura(i, s, r, p);
-                for (int q = 0; q <= volta; q++) {
-                    double ang = 2 * Math.PI * q / volta;
-                    anel[k][q] = pt[k].add(a.scale(Math.cos(ang) * g)).add(b.scale(Math.sin(ang) * g));
-                }
-                double aceso = s > 0.75 ? (s - 0.75) / 0.25 * (0.7 + 0.3 * Math.sin(t * 2.0 + i)) : 0;
-                double faixa = 0.5 + 0.5 * Math.sin(s * 40 - t * 3 + i);
-                cor[k] = misturar(misturar(escuro, listra, faixa), ponta, aceso);
+                double sk = (double) k / seg;
+                pt[k] = f.tentaculo(i, sk, r);
+                gr[k] = FormaAzathoth.grossura(i, sk, r, p);
+                double aceso = sk > 0.75 ? (sk - 0.75) / 0.25 * (0.7 + 0.3 * Math.sin(t * 2.0 + i)) * acende : 0;
+                double faixa = 0.5 + 0.5 * Math.sin(sk * 40 - t * 3 + i);
+                cor[k] = misturar(misturar(escuro, listra, faixa * (0.35 + 0.65 * acende)), ponta, Math.max(aceso, sk > 0.85 ? (sk - 0.85) * 3 * p[0] : 0));
             }
-            for (int k = 0; k < seg; k++) {
-                for (int q = 0; q < volta; q++) {
-                    v(m, vc, anel[k][q], cor[k], 255);
-                    v(m, vc, anel[k + 1][q], cor[k + 1], 255);
-                    v(m, vc, anel[k + 1][q + 1], cor[k + 1], 255);
-                    v(m, vc, anel[k][q + 1], cor[k], 255);
-                }
+            tuboSombreado(m, vc, pt, gr, cor, 8, cam);
+        }
+    }
+
+    /** Um tubo pelos pontos, com luz de cima e o contorno escurecendo (volume de verdade). */
+    private static void tuboSombreado(Matrix4f m, VertexConsumer vc, Vec3[] pt, double[] grossura, int[] cor, int volta, Vec3 cam) {
+        int seg = pt.length - 1;
+        double lx = 0.35, ly = 0.85, lz = 0.25, ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+        lx /= ll;
+        ly /= ll;
+        lz /= ll;
+        Vec3[][] anel = new Vec3[seg + 1][volta + 1];
+        int[][] cores = new int[seg + 1][volta + 1];
+        for (int k = 0; k <= seg; k++) {
+            Vec3 tg = pt[Math.min(seg, k + 1)].subtract(pt[Math.max(0, k - 1)]);
+            tg = tg.lengthSqr() < 1.0E-9 ? new Vec3(0, 1, 0) : tg.normalize();
+            Vec3 ref = Math.abs(tg.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 a = tg.cross(ref).normalize(), b = tg.cross(a);
+            Vec3 ver = cam.subtract(pt[k]);
+            double vl = ver.length();
+            ver = vl < 1.0E-6 ? new Vec3(0, 1, 0) : ver.scale(1.0 / vl);
+            for (int q = 0; q <= volta; q++) {
+                double ang = 2 * Math.PI * q / volta;
+                Vec3 n = a.scale(Math.cos(ang)).add(b.scale(Math.sin(ang)));
+                anel[k][q] = pt[k].add(n.scale(grossura[k]));
+                double luz = Math.max(0, n.x * lx + n.y * ly + n.z * lz);
+                double borda = Math.abs(n.dot(ver));
+                cores[k][q] = escurecer(cor[k], (0.35 + 0.65 * luz) * (0.35 + 0.65 * Math.sqrt(borda)) * 1.25);
             }
+        }
+        for (int k = 0; k < seg; k++) {
+            for (int q = 0; q < volta; q++) {
+                v(m, vc, anel[k][q], cores[k][q], 255);
+                v(m, vc, anel[k + 1][q], cores[k + 1][q], 255);
+                v(m, vc, anel[k + 1][q + 1], cores[k + 1][q + 1], 255);
+                v(m, vc, anel[k][q + 1], cores[k][q + 1], 255);
+            }
+        }
+    }
+
+    /**
+     * As gavinhas do aglomerado: dezenas de tentáculos finos saindo das bolhas, ondulando, com a ponta enrolada em gancho
+     * (espiral), como num desenho a nanquim.
+     */
+    private static void gavinhas(Matrix4f m, VertexConsumer vc, double r, Forma f, Vec3 cam, double aparente) {
+        double pa = f.p()[0];
+        if (pa < 0.05) return;
+        double t = f.t();
+        int sem = f.sem();
+        int quantas = aparente < 0.2 ? 36 : 80;
+        int seg = aparente < 0.2 ? 9 : 16;
+        int escuro = 0x3A3430, claro = 0x766A60;
+        for (int i = 0; i < quantas; i++) {
+            double h1 = FormaAzathoth.h(sem, i, 61), h2 = FormaAzathoth.h(sem, i, 62), h3 = FormaAzathoth.h(sem, i, 63),
+                    h4 = FormaAzathoth.h(sem, i, 64);
+            double y = (1.0 - 2.0 * (i + 0.5) / quantas) * 0.85;
+            double anel = Math.sqrt(Math.max(0, 1 - y * y));
+            double fi = i * 2.399963 + h1 * 2.0;
+            Vec3 d = new Vec3(Math.cos(fi) * anel, y, Math.sin(fi) * anel);
+            Vec3 base = d.scale(r * f.raio(d.x, d.y, d.z) * 0.98);
+            double L = r * (0.2 + 0.5 * h2) * pa;
+            Vec3 ref = Math.abs(d.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 u = d.cross(ref).normalize(), w = d.cross(u);
+            double fase = h3 * 6.283, lado = h4 < 0.5 ? 1 : -1;
+            Vec3[] pt = new Vec3[seg + 1];
+            double[] gr = new double[seg + 1];
+            int[] cor = new int[seg + 1];
+            for (int k = 0; k <= seg; k++) {
+                double sk = (double) k / seg;
+                Vec3 p = base.add(d.scale(L * sk))
+                        .add(u.scale(Math.sin(sk * 4 + t * 0.6 + fase) * L * 0.12 * sk))
+                        .add(w.scale(Math.cos(sk * 3.3 - t * 0.5 + fase) * L * 0.12 * sk));
+                if (sk > 0.55) {
+                    // a ponta enrola num gancho
+                    double q = (sk - 0.55) / 0.45, ang = q * 5.5 * lado + Math.sin(t * 0.4 + fase) * 0.4;
+                    double rr = L * 0.17 * q;
+                    p = p.add(u.scale((Math.cos(ang) - 1) * rr)).add(w.scale(Math.sin(ang) * rr)).subtract(d.scale(L * 0.25 * q * q));
+                }
+                pt[k] = p;
+                gr[k] = Math.max(0.12, r * 0.012 * pa * (1.0 - 0.8 * sk));
+                cor[k] = misturar(escuro, claro, 0.5 + 0.5 * Math.sin(sk * 22 + i));
+            }
+            tuboSombreado(m, vc, pt, gr, cor, 5, cam);
         }
     }
 
@@ -797,11 +961,11 @@ public final class AzathothCliente {
 
     // ---------------- Os tentáculos que saem atrás de comida (devorar ao acaso) ----------------
 
-    private static void golpes(Matrix4f m, VertexConsumer vc, double r, Forma f, Vec3 centro, double tiques, int passe) {
+    private static void golpes(Matrix4f m, VertexConsumer vc, double r, Forma f, Vec3 centro, double tiques, int passe, Vec3 cam) {
         if (GOLPES.isEmpty()) return;
-        int escuro = f.tinta(0x2E2A26, 0x4A1C16, 0x140A2A, 0x2A1A0A, 0x200608),
-                listra = f.tinta(0xD8D0C2, 0x7A3424, 0x283C5A, 0x6A4A20, 0x501418),
-                ponta = f.tinta(0xEEE6D6, 0xFF9040, 0x50E0FF, 0xFFD080, 0xFF3A20);
+        int escuro = f.tinta(0x4A423C, 0x4A1C16, 0x140A2A, 0x2A1A0A, 0x200608),
+                listra = f.tinta(0x6E625A, 0x7A3424, 0x283C5A, 0x6A4A20, 0x501418),
+                ponta = f.tinta(0x8A7C72, 0xFF9040, 0x50E0FF, 0xFFD080, 0xFF3A20);
         double t = f.t();
         int seg = 28;
         for (int i = 0; i < GOLPES.size(); i++) {
@@ -848,7 +1012,7 @@ public final class AzathothCliente {
                 double faixa = 0.5 + 0.5 * Math.sin(sk * 30 - t * 5 + i);
                 cor[k] = misturar(misturar(escuro, listra, faixa), ponta, sk > 0.8 ? (sk - 0.8) / 0.2 : 0);
             }
-            tubo(m, vc, pt, gr, cor, 8);
+            tuboSombreado(m, vc, pt, gr, cor, 8, cam);
         }
     }
 
@@ -962,52 +1126,69 @@ public final class AzathothCliente {
 
     // ---------------- Forma A: o aglomerado de bolhas ----------------
 
-    private static final int BOLHAS = 120;
+    private static final int BOLHAS = 170;
 
     /**
-     * Centenas de bolhas de todos os tamanhos cobrindo a massa (poucas grandes, muitas pequenas), cada uma respirando.
-     * Luz de cima e bordas escuras (cara de desenho a nanquim). Algumas são olhos; outras, bocas com dentinhos.
+     * Bolhas de todos os tamanhos cobrindo a massa (poucas enormes, muitas pequenas), saltando para fora dela, cada uma
+     * respirando; as grandes têm bolhinhas grudadas. Luz de cima e bordas escuras (cara de desenho a nanquim).
+     * Uma em cada três é um olho (que pisca e olha para um lado); uma em cada cinco é uma boca com duas fileiras de dentes.
      */
     private static void bolhas(Matrix4f m, VertexConsumer vc, double r, Forma f, Vec3 cam, double aparente) {
         double pa = f.p()[0];
         if (pa < 0.03) return;
         double t = f.t();
         int sem = f.sem();
-        int quantas = aparente < 0.15 ? 70 : BOLHAS;
-        int lat = aparente < 0.15 ? 5 : (aparente < 0.5 ? 6 : 8);
+        boolean perto = aparente > 0.35;
+        int quantas = aparente < 0.12 ? 90 : BOLHAS;
+        int lat = aparente < 0.12 ? 4 : (perto ? 7 : 5);
         double lx = 0.35, ly = 0.85, lz = 0.25, ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
         lx /= ll;
         ly /= ll;
         lz /= ll;
+        int[] tons = {0xE4DED4, 0xCFC8BC, 0xB8B0A4, 0xA0988E, 0xD8D0C0};
         for (int i = 0; i < quantas; i++) {
             double h1 = FormaAzathoth.h(sem, i, 51), h2 = FormaAzathoth.h(sem, i, 52), h3 = FormaAzathoth.h(sem, i, 53);
             double y = 1.0 - 2.0 * (i + 0.5) / quantas;
             double anel = Math.sqrt(Math.max(0, 1 - y * y));
             double fi = i * 2.399963 + h1 * 0.6 + t * 0.006 * (h2 - 0.5);
             Vec3 d = new Vec3(Math.cos(fi) * anel, y, Math.sin(fi) * anel);
-            double tam = r * (0.05 + 0.17 * h3 * h3 * h3) * pa * (1 + 0.07 * Math.sin(t * 0.6 + i * 1.7));
+            double grande = h3 > 0.94 ? 0.2 : 0.025 + 0.12 * h3 * h3 * h3;
+            double tam = r * grande * pa * (1 + 0.07 * Math.sin(t * 0.6 + i * 1.7));
             if (tam < 0.3) continue;
-            Vec3 c = d.scale(r * f.raio(d.x, d.y, d.z) * (0.9 + 0.08 * h2));
-            esferaSombreada(m, vc, c, tam, lat, cam, lx, ly, lz, 0xE2DACE);
+            // salta para fora da massa: o centro fica só um pouco para dentro da superfície
+            Vec3 c = d.scale(r * f.raio(d.x, d.y, d.z) - tam * 0.35);
+            int tom = tons[(int) (h2 * tons.length) % tons.length];
+            esferaSombreada(m, vc, c, tam, lat, cam, lx, ly, lz, tom);
             Vec3 ref = Math.abs(d.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
             Vec3 u = d.cross(ref).normalize(), w = d.cross(u);
+            // bolhinhas grudadas nas grandes
+            if (perto && tam > r * 0.06) {
+                for (int k = 0; k < 4; k++) {
+                    double a1 = k * 1.5708 + h1 * 6.283, inc = 0.6 + 0.3 * FormaAzathoth.h(sem, i * 7 + k, 54);
+                    Vec3 dd = d.scale(Math.cos(inc)).add(u.scale(Math.sin(inc) * Math.cos(a1))).add(w.scale(Math.sin(inc) * Math.sin(a1)));
+                    double tt = tam * (0.25 + 0.2 * FormaAzathoth.h(sem, i * 7 + k, 55));
+                    esferaSombreada(m, vc, c.add(dd.scale(tam * 0.95)), tt, 5, cam, lx, ly, lz, tons[(k + i) % tons.length]);
+                }
+            }
             Vec3 frente = c.add(d.scale(tam * 1.002));
-            if (i % 4 == 0) {
-                // um olho: esclera clara, íris escura, pupila preta (olham para lados diferentes)
-                double abre = Mth.clamp(Math.sin(t * (0.12 + 0.2 * h1) + h2 * 6.283) * 2.0 + 0.6, 0.15, 1.0);
-                elipse(m, vc, frente, u, w, tam * 0.62, tam * 0.62 * abre, 0xF2EEE4, 0xC8C2B6);
-                Vec3 anda = u.scale(Math.sin(t * 0.25 + i) * 0.18 * tam).add(w.scale(Math.cos(t * 0.21 + i) * 0.12 * tam * abre));
-                elipse(m, vc, frente.add(d.scale(tam * 0.01)).add(anda), u, w, tam * 0.28, tam * 0.28 * abre, 0x4A443E, 0x2A2622);
-                elipse(m, vc, frente.add(d.scale(tam * 0.02)).add(anda), u, w, tam * 0.12, tam * 0.12 * abre, 0x050505, 0x050505);
-            } else if (i % 7 == 0) {
-                // uma boca: uma fenda preta com dentinhos
-                double abre = 0.25 + 0.2 * Math.sin(t * 0.8 + i);
-                elipse(m, vc, frente, u, w, tam * 0.6, tam * 0.6 * abre, 0x080404, 0x1A0C0A);
-                for (int k = 0; k < 6; k++) {
-                    double a = (k + 0.5) / 6.0 * Math.PI;
-                    Vec3 base = frente.add(u.scale(Math.cos(a) * tam * 0.5));
-                    dente(m, vc, base.add(w.scale(tam * 0.6 * abre * 0.8)), w.scale(-1), tam * 0.16, tam * 0.05);
-                    dente(m, vc, base.subtract(w.scale(tam * 0.6 * abre * 0.8)), w, tam * 0.16, tam * 0.05);
+            if (i % 3 == 0) {
+                // um olho: esclera clara, íris escura, pupila preta (cada um olhando para um lado)
+                double abre = Mth.clamp(Math.sin(t * (0.12 + 0.2 * h1) + h2 * 6.283) * 2.0 + 0.6, 0.12, 1.0);
+                elipse(m, vc, frente, u, w, tam * 0.66, tam * 0.66 * abre, 0xF4F0E6, 0xC0B8AC);
+                Vec3 anda = u.scale(Math.sin(t * 0.25 + i) * 0.2 * tam).add(w.scale(Math.cos(t * 0.21 + i) * 0.14 * tam * abre));
+                elipse(m, vc, frente.add(d.scale(tam * 0.01)).add(anda), u, w, tam * 0.3, tam * 0.3 * abre, 0x3E3833, 0x221E1A);
+                elipse(m, vc, frente.add(d.scale(tam * 0.02)).add(anda), u, w, tam * 0.13, tam * 0.13 * abre, 0x030303, 0x030303);
+            } else if (i % 5 == 0) {
+                // uma boca: uma fenda preta com duas fileiras de dentinhos
+                double abre = 0.3 + 0.2 * Math.sin(t * 0.8 + i);
+                elipse(m, vc, frente, u, w, tam * 0.7, tam * 0.7 * abre, 0x060303, 0x1A0C0A);
+                int dentes = perto ? 9 : 5;
+                for (int k = 0; k < dentes; k++) {
+                    double a1 = (k + 0.5) / dentes * Math.PI;
+                    Vec3 base = frente.add(u.scale(Math.cos(a1) * tam * 0.6));
+                    double alt = tam * 0.7 * abre * 0.85 * Math.sin(a1);
+                    dente(m, vc, base.add(w.scale(alt)), w.scale(-1), tam * 0.2, tam * 0.05);
+                    dente(m, vc, base.subtract(w.scale(alt)), w, tam * 0.2, tam * 0.05);
                 }
             }
         }
@@ -1357,7 +1538,7 @@ public final class AzathothCliente {
         if (alvo != null) {
             Vec3 rel = centro(alvo, 1.0F).subtract(cam);
             double r = alvo.raio() * crescimento(alvo, mc.level.getGameTime());
-            double esc = Math.min(1.0, mc.gameRenderer.getDepthFar() * 0.97 / (rel.length() + r * 2.7));
+            double esc = 1.0; // a posição de verdade (x e y na tela valem mesmo além do alcance da câmera)
             Matrix4f proj = event.getProjectionMatrix(), vista = event.getModelViewMatrix();
             Vector4f c = projetar(proj, vista, rel.scale(esc));
             if (c.w > 0.05F) {
