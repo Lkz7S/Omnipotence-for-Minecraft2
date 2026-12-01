@@ -41,13 +41,13 @@ import java.util.UUID;
 /**
  * Azathoth vivo: vagando sozinho, e o Onipotente virando ele (a forma verdadeira dele).
  *
- * - Sozinho (sem ninguém no controle), ele vaga devagar pelo território em volta de onde foi invocado, baixo, raspando
- *   no chão, com a boca virada para onde vai: devora tudo pelo caminho (menos o Onipotente). "Azathoth, pare" o deixa
+ * - Sozinho (sem ninguém no controle), ele vaga pelo território em volta de onde foi invocado, com a ponta dos
+ *   tentáculos raspando no chão e o peito virado para onde vai: devora tudo pelo caminho (menos o Onipotente). "Azathoth, pare" o deixa
  *   parado; "Azathoth, vague" o solta de novo (com o território em volta de você).
  * - O coração dele é uma entidade de verdade, com uma caixa de colisão pequena (entity/AzathothCoracao).
  * - Controlar (tecla Z, ou "controlar Azathoth"): você vira ele. O seu corpo vai para o coração dele, e a câmera é a dele
- *   (F5: de dentro, de trás, de frente). WASD, espaço e shift o movem para onde você olha (Ctrl: mais rápido), e a boca
- *   dele aponta para onde você olha. B fecha os olhos (tela preta: ele é cego). Soltar (Z) devolve a sua forma humana,
+ *   (F5: da cabeça, de trás, de frente). WASD, espaço e shift o movem para onde você olha (Ctrl: mais rápido), e o corpo
+ *   se inclina para onde você olha. B fecha os olhos (tela preta: ele é cego). Soltar (Z) devolve a sua forma humana,
  *   do lado dele.
  * - Devorar ao acaso (clique esquerdo, ou "Azathoth, devore"): tentáculos saem para pontos do chão e seres ao acaso em
  *   volta dele e comem tudo o que alcançam (o que é comido deixa de existir).
@@ -180,7 +180,7 @@ public final class AzathothControle {
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 tras = new Vec3(-olhar.x, 0, -olhar.z);
         tras = tras.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : tras.normalize();
-        double fora = r * 1.35 + 8;
+        double fora = r * 0.9 + 10;
         double y = Mth.clamp(s.y, nivel.getMinBuildHeight() + 2, nivel.getMaxBuildHeight() + 64);
         p.teleportTo(s.x + tras.x * fora, y, s.z + tras.z * fora);
     }
@@ -315,7 +315,7 @@ public final class AzathothControle {
             break;
         }
         double ax = 0, ay = 0, az = 0;
-        // para onde a boca quer apontar, e com que pressa ela vira
+        // para onde ele quer olhar, e com que pressa ele vira
         double ex = s.ax, ey = s.ay, ez = s.az, giro = 0.02, acel = 0.03;
         if (s.despertar >= 0) {
             // acordando: ele para
@@ -339,7 +339,7 @@ public final class AzathothControle {
             ax = (l * cos - f * sen) * vel;
             az = (f * cos + l * sen) * vel;
             ay = v.subir * vel;
-            // a boca aponta para onde você olha
+            // o corpo se inclina para onde você olha
             Vec3 olhar = quem.getViewVector(1.0F);
             ex = olhar.x;
             ey = olhar.y;
@@ -372,14 +372,14 @@ public final class AzathothControle {
                 ax = dx / l * vel;
                 az = dz / l * vel;
                 ex = dx / l;
-                ey = -0.45;
+                ey = -0.15;
                 ez = dz / l;
             }
-            // baixo: a parte de baixo dele raspa no chão (e vai comendo)
+            // as pontas dos tentáculos raspam no chão (e vão comendo)
             int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
             if (nivel.hasChunk(bx >> 4, bz >> 4)) {
                 double chao = Math.max(nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz), nivel.getSeaLevel());
-                double alvoY = chao + r * 0.6;
+                double alvoY = chao + r * Azathoth.PAIRA;
                 ay = Mth.clamp((alvoY - s.y) * 0.01, -vel, vel);
             }
         }
@@ -387,7 +387,7 @@ public final class AzathothControle {
         s.vx += (ax - s.vx) * acel;
         s.vy += (ay - s.vy) * acel;
         s.vz += (az - s.vz) * acel;
-        // a boca vira devagar
+        // ele vira devagar
         double el = Math.sqrt(ex * ex + ey * ey + ez * ez);
         if (el > 1.0E-6) {
             s.ax += (ex / el - s.ax) * giro;
@@ -482,7 +482,7 @@ public final class AzathothControle {
 
         // seres ao alcance (ele não escolhe: pega o que estiver por perto)
         List<Entity> seres = new ArrayList<>();
-        double alcance = r * 4.5;
+        double alcance = r * 2.6;
         for (Entity e : Fim.todas(nivel)) {
             if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.marcado(e)) continue;
             if (e.position().distanceToSqr(c) < alcance * alcance) seres.add(e);
@@ -496,7 +496,7 @@ public final class AzathothControle {
         // e o chão em volta
         int chao = 0;
         for (int tentativa = 0; tentativa < 40 && chao < chaoMax; tentativa++) {
-            double ang = rnd.nextDouble() * Math.PI * 2, dist = r * (1.15 + 2.2 * rnd.nextDouble());
+            double ang = rnd.nextDouble() * Math.PI * 2, dist = r * (0.5 + 1.6 * rnd.nextDouble());
             int x = Mth.floor(s.x + Math.cos(ang) * dist), z = Mth.floor(s.z + Math.sin(ang) * dist);
             if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
             int y = nivel.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;

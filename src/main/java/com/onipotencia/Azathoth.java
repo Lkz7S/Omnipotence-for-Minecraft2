@@ -45,12 +45,14 @@ import java.util.Map;
 /**
  * Azathoth, o deus cego no centro do caos, dormindo no céu.
  *
- * Não é uma criatura comum: é uma presença do mundo (sem caixa de colisão; nada o acerta, nem /kill).
+ * Não é uma criatura comum: é uma presença do mundo (o coração dele é uma entidade que nada acerta, nem /kill).
+ * O corpo (FormaAzathoth) é o mesmo no servidor e no cliente: a cabeça é um buraco negro, preso a um corpo de carapaça
+ * com oito patas articuladas (as da frente em arco por cima dele), a boca-olho no peito e dezenas de tentáculos pendurados.
  * O desenho é todo calculado no cliente (client/AzathothCliente). Aqui, no servidor, o que a presença faz:
  * - Loucura e medo: as criaturas fogem dele e esquecem quem atacavam; os jogadores perto ficam tontos,
  *   a vista escurece em ondas e ouvem coisas.
- * - Sem perceber, ele devora: o terreno dentro da massa vai sumindo (de cima para baixo, como se afundasse nele),
- *   as pontas dos tentáculos comem o que tocam, e o que entra nele deixa de existir.
+ * - Sem perceber, ele devora: o que o corpo, as patas e o buraco negro atravessam some, as pontas dos tentáculos
+ *   (que pendem até o chão) abrem sulcos por onde ele passa, e o buraco negro puxa o que está perto.
  * - O Onipotente nunca é devorado nem enlouquece (nem os corpos/clones dele).
  * - O que ele devora deixa de existir de verdade (o Fim: atravessa a imortalidade e a Transcendência).
  * - O Onipotente pode controlá-lo, devorar ao acaso e acordá-lo (AzathothControle).
@@ -58,14 +60,19 @@ import java.util.Map;
 public final class Azathoth {
     private Azathoth() {}
 
-    public static final double DIAMETRO_PADRAO = 1000;
+    /** O tamanho dele (do alto do buraco negro até a ponta dos tentáculos), em blocos. */
+    public static final double DIAMETRO_PADRAO = 500;
+    /** Quantos raios dá a altura toda (o raio é a escala do corpo: o pedido de "500 blocos" é a altura). */
+    public static final double ALTURA = 1.75;
+    /** A altura do coração acima do chão quando ele vaga sozinho (em raios): as pontas dos tentáculos mais compridos raspam no chão. */
+    public static final double PAIRA = 1.0;
 
     public static final class Ser {
         public double x, y, z;
         public float raio;
         public int semente;
         public long nascimento;
-        /** Para onde a boca aponta (forma B): para quem o invocou, no momento em que foi invocado. */
+        /** Para onde ele olha e vai (o peito, com a boca, vira para cá; a vertical inclina o corpo). */
         public double ax = 0, ay = -0.3, az = 0.95;
         /** O tique em que ele começou a acordar (-1 = dormindo). Não é salvo: se o mundo fechar no meio, ele volta a dormir. */
         public long despertar = -1;
@@ -103,6 +110,7 @@ public final class Azathoth {
             t.putDouble("casaX", casaX);
             t.putDouble("casaZ", casaZ);
             t.putBoolean("vagar", vagar);
+            t.putInt("v", 2);
             return t;
         }
 
@@ -112,6 +120,8 @@ public final class Azathoth {
             s.y = t.getDouble("y");
             s.z = t.getDouble("z");
             s.raio = Math.max(10.0F, t.getFloat("raio"));
+            // antes da 1.17 o tamanho padrão era 1000 (agora é 500 de altura: o corpo novo)
+            if (t.getInt("v") < 2 && Math.abs(s.raio - 500.0F) < 0.01F) s.raio = (float) (DIAMETRO_PADRAO / ALTURA);
             s.semente = t.getInt("semente");
             s.nascimento = t.getLong("nascimento");
             if (t.contains("ax")) {
@@ -139,9 +149,10 @@ public final class Azathoth {
             az /= l;
         }
 
-        /** As formas de agora {A, B, C, D, E}. */
-        double[] pesos(long tempo) {
-            return FormaAzathoth.pesos((tempo - nascimento) / 20.0, semente);
+        /** O corpo dele agora (como o servidor o vê: sem a fome, que é só do desenho). */
+        FormaAzathoth.Corpo corpo(long tempo, double r) {
+            double acorda = despertar < 0 ? 0 : Mth.clamp((tempo - despertar) / (FormaAzathoth.ABRIR * 0.75), 0.0, 1.0);
+            return FormaAzathoth.corpo(tempo / 20.0, semente, r, ax, ay, az, vx, vy, vz, 0, acorda);
         }
 
         /** O raio de agora (ele vai surgindo do nada nos primeiros 10 segundos). */
@@ -278,7 +289,7 @@ public final class Azathoth {
         List<Double> v = d.valores();
         if (!v.isEmpty()) diametro = v.get(0);
         diametro = Mth.clamp(diametro, 50.0, 20000.0);
-        float raio = (float) (diametro / 2.0);
+        float raio = (float) (diametro / ALTURA);
 
         // um só por mundo: invocar de novo troca o antigo
         AzathothControle.aoSumir(nivel);
@@ -286,22 +297,22 @@ public final class Azathoth {
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 dir = new Vec3(olhar.x, 0, olhar.z);
         dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
-        // perto: a frente dele fica a ~150 blocos, raspando no chão (dá para ver ele comendo o terreno na sua frente)
-        double dist = raio * 0.95 + 150;
+        // perto: na sua frente, as patas da frente a uns 150 blocos de você (dá para vê-lo inteiro sem virar a cabeça)
+        double dist = raio * 0.85 + 100;
         Ser s = new Ser();
         s.x = p.getX() + dir.x * dist;
         s.z = p.getZ() + dir.z * dist;
         int bx = Mth.floor(s.x), bz = Mth.floor(s.z);
         double chao = nivel.hasChunk(bx >> 4, bz >> 4) ? nivel.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) : p.getY();
-        s.y = Math.max(Math.max(chao, p.getY() - 20), nivel.getSeaLevel()) + raio * 0.5;
+        s.y = Math.max(Math.max(chao, p.getY() - 20), nivel.getSeaLevel()) + raio * PAIRA;
         s.casaX = p.getX();
         s.casaZ = p.getZ();
         s.raio = raio;
         s.semente = nivel.random.nextInt();
         s.nascimento = nivel.getGameTime();
-        // a boca (quando ele virar a boca) aponta para quem o chamou
+        // o peito (com a boca) vira para quem o chamou
         s.ax = p.getX() - s.x;
-        s.ay = p.getEyeY() - s.y;
+        s.ay = 0;
         s.az = p.getZ() - s.z;
         s.normalizarEixo();
         dd.seres.add(s);
@@ -378,9 +389,10 @@ public final class Azathoth {
         double r = s.raioAgora(tempo);
         if (r < 1) return;
         AzathothControle.viver(nivel, s, r, tempo);
-        devorarTerreno(nivel, s, r);
-        devorarComTentaculos(nivel, s, r, tempo);
-        if (tick % 2 == 0) presenca(nivel, s, r, tempo, tick % 20 == 0);
+        FormaAzathoth.Corpo c = s.corpo(tempo, r);
+        devorarTerreno(nivel, s, c);
+        devorarComTentaculos(nivel, s, c, r);
+        if (tick % 2 == 0) presenca(nivel, s, c, r, tick % 20 == 0);
     }
 
     /** Quem ele nunca devora nem enlouquece. */
@@ -392,46 +404,35 @@ public final class Azathoth {
         return false;
     }
 
-    /** Um ponto está dentro da forma de agora dele? (folga: 1 = a superfície) */
-    static boolean dentro(Ser s, double r, double[] pesos, double t, double x, double y, double z, double folga) {
-        double dx = x - s.x, dy = y - s.y, dz = z - s.z;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d < r * 0.6) return true;
-        if (d > r * 1.75 * folga) return false;
-        double f = FormaAzathoth.forma(dx / d, dy / d, dz / d, t, s.semente, s.ax, s.ay, s.az, pesos);
-        return d <= r * f * folga;
-    }
-
-    /** O terreno dentro da massa vai sumindo, de cima para baixo (como se afundasse nele). A massa tem a forma de agora. */
-    private static void devorarTerreno(ServerLevel nivel, Ser s, double r) {
+    /**
+     * O que o corpo atravessa some: pontos ao acaso dentro do buraco negro, do corpo e das patas; cada ponto que cai na
+     * terra come um bloquinho de 3x3x3 em volta (sem travar o servidor: no máximo ~1500 blocos por tique).
+     */
+    private static void devorarTerreno(ServerLevel nivel, Ser s, FormaAzathoth.Corpo c) {
         RandomSource rnd = nivel.random;
-        double alcance = r * 1.75;
+        double alcance = c.alcance();
         int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
         if (s.y - alcance > max || s.y + alcance < min) return;
-        long tempo = nivel.getGameTime();
-        double[] pesos = s.pesos(tempo);
-        double t = tempo / 20.0;
-        for (int i = 0; i < 260; i++) {
-            double ang = rnd.nextDouble() * Math.PI * 2, rr = alcance * Math.sqrt(rnd.nextDouble());
-            int x = Mth.floor(s.x + Math.cos(ang) * rr), z = Mth.floor(s.z + Math.sin(ang) * rr);
-            if (!nivel.hasChunk(x >> 4, z >> 4)) continue;
-            int y = Math.min(max, nivel.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
-            for (int k = 0; k < 3 && y - k >= min; k++) {
-                if (!dentro(s, r, pesos, t, x + 0.5, y - k + 0.5, z + 0.5, 1.02)) break;
-                devorarBloco(nivel, new BlockPos(x, y - k, z));
+        int orcamento = 1500;
+        for (int i = 0; i < 220 && orcamento > 0; i++) {
+            Vec3 p = c.pontoDentro(rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble()).add(s.x, s.y, s.z);
+            BlockPos b = BlockPos.containing(p);
+            if (b.getY() < min || b.getY() > max || !nivel.hasChunkAt(b) || nivel.getBlockState(b).isAir()) continue;
+            for (BlockPos q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 1, 1))) {
+                if (q.getY() < min || q.getY() > max || !nivel.hasChunkAt(q)) continue;
+                devorarBloco(nivel, q);
+                orcamento--;
             }
         }
     }
 
-    /** As pontas dos tentáculos comem o que tocam. */
-    private static void devorarComTentaculos(ServerLevel nivel, Ser s, double r, long tempo) {
+    /** As pontas dos tentáculos comem o que tocam (pendurados até o chão, eles abrem sulcos por onde ele passa). */
+    private static void devorarComTentaculos(ServerLevel nivel, Ser s, FormaAzathoth.Corpo c, double r) {
         RandomSource rnd = nivel.random;
-        double t = tempo / 20.0;
-        double[] pesos = s.pesos(tempo);
         double raioPonta = Math.max(3.0, r * 0.014);
         int min = nivel.getMinBuildHeight(), max = nivel.getMaxBuildHeight() - 1;
         for (int i = 0; i < FormaAzathoth.TENTACULOS; i++) {
-            Vec3 p = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r, s.ax, s.ay, s.az, pesos).add(s.x, s.y, s.z);
+            Vec3 p = c.tentaculo(i, 1.0).add(s.x, s.y, s.z);
             if (p.y + raioPonta < min || p.y - raioPonta > max) continue;
             if (!nivel.hasChunk(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4)) continue;
             for (int k = 0; k < 24; k++) {
@@ -455,23 +456,26 @@ public final class Azathoth {
         }
     }
 
-    /** O que está perto: o que entra nele some, o que está na beira é puxado devagar, e quem está longe foge ou enlouquece. */
-    private static void presenca(ServerLevel nivel, Ser s, double r, long tempo, boolean medoAgora) {
+    /**
+     * O que está perto: o que o corpo, as patas, o buraco negro ou a ponta de um tentáculo tocam some; o buraco negro puxa
+     * o que está perto dele (dá para fugir, se for rápido); quem está longe foge ou enlouquece.
+     */
+    private static void presenca(ServerLevel nivel, Ser s, FormaAzathoth.Corpo corpo, double r, boolean medoAgora) {
         List<Entity> todas = new ArrayList<>();
         for (Entity e : nivel.getAllEntities()) todas.add(e);
         Vec3 c = new Vec3(s.x, s.y, s.z);
-        double t = tempo / 20.0;
-        double[] pesos = s.pesos(tempo);
+        Vec3 buraco = corpo.cabeca.add(c);
         Vec3[] pontas = new Vec3[FormaAzathoth.TENTACULOS];
-        for (int i = 0; i < pontas.length; i++) pontas[i] = FormaAzathoth.tentaculo(i, 1.0, t, s.semente, r, s.ax, s.ay, s.az, pesos).add(c);
+        for (int i = 0; i < pontas.length; i++) pontas[i] = corpo.tentaculo(i, 1.0).add(c);
         double raioPonta = Math.max(3.0, r * 0.014) * 1.6;
+        double puxa = r * 0.55;
         DamageSource fonte = null;
         for (Entity e : todas) {
             if (poupado(e)) continue;
             Vec3 pe = e.getBoundingBox().getCenter();
             double d = pe.distanceTo(c);
-            boolean tocou = d < r * 1.75 && dentro(s, r, pesos, t, pe.x, pe.y, pe.z, 0.97);
-            if (!tocou && d < r * 2.6) {
+            boolean tocou = d < corpo.alcance() && corpo.dentro(pe.x - c.x, pe.y - c.y, pe.z - c.z, 0.97);
+            if (!tocou && d < r * 2.2) {
                 for (Vec3 ponta : pontas) {
                     if (ponta.distanceToSqr(pe) < raioPonta * raioPonta) {
                         tocou = true;
@@ -484,10 +488,12 @@ public final class Azathoth {
                 devorar(nivel, e, fonte);
                 continue;
             }
-            if (d < r * 1.35) {
-                // a beira: puxado devagar (dá para fugir)
-                Vec3 para = c.subtract(pe).normalize();
-                e.setDeltaMovement(e.getDeltaMovement().add(para.scale(0.035)));
+            double db = pe.distanceTo(buraco);
+            if (db < puxa && db > 1.0E-3) {
+                // a gravidade do buraco negro: mais forte quanto mais perto
+                double f = 1.0 - db / puxa;
+                Vec3 para = buraco.subtract(pe).scale(1.0 / db);
+                e.setDeltaMovement(e.getDeltaMovement().add(para.scale(0.02 + 0.09 * f * f)));
                 e.hurtMarked = true;
             }
             if (medoAgora && d < r * 3.0) assustar(nivel, e, c, d, r);

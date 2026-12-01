@@ -117,7 +117,7 @@ public final class Cameras {
 
     /**
      * Quem virou Azathoth vê com os olhos dele (F5 troca):
-     * primeira pessoa = do coração dele; atrás = de trás e de cima dele; frente = de frente, vendo a cara dele.
+     * primeira pessoa = do buraco negro (a cabeça dele); atrás = de trás e de cima dele; frente = de frente, vendo o peito.
      * A câmera não se afasta mais que o alcance da visão (longe disso o jogo não desenha o chão em volta dele).
      */
     private static Pose azathoth(Entity foco, float parcial) {
@@ -126,7 +126,12 @@ public final class Cameras {
         if (c == null) return null;
         float yaw = foco.getViewYRot(parcial), pitch = foco.getViewXRot(parcial);
         CameraType tipo = mc.options.getCameraType();
-        if (tipo == CameraType.FIRST_PERSON) return new Pose(c[0], c[1], c[2], yaw, pitch, 0.0F, false);
+        if (tipo == CameraType.FIRST_PERSON) {
+            // ele não tem cabeça: vê do buraco negro, olhando por cima do próprio corpo
+            double[] cab = AzathothCliente.cabeca(parcial);
+            if (cab != null) return new Pose(cab[0], cab[1], cab[2], yaw, pitch, 0.0F, false);
+            return new Pose(c[0], c[1], c[2], yaw, pitch, 0.0F, false);
+        }
         double visao = mc.options.getEffectiveRenderDistance() * 16.0;
         double dist = Mth.clamp(visao * 0.7, 24.0, c[3] * 2.4 + 24.0);
         Vec3 olhar = Vec3.directionFromRotation(pitch, yaw);

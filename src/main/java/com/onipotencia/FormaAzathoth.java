@@ -3,33 +3,39 @@ package com.onipotencia;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A forma de Azathoth em números, igual no servidor e no cliente (os dois usam o mesmo relógio do mundo).
+ * O corpo de Azathoth em números, igual no servidor e no cliente (os dois usam o mesmo relógio do mundo).
  *
- * Ele não para de mudar de forma. Surge sempre na forma A e, a cada ~40 segundos, vira outra, sorteada
- * (a ordem nunca é a mesma; servidor e cliente sorteiam igual, pela semente dele):
- *  A  o aglomerado: uma massa larga e achatada feita de centenas de bolhas de todos os tamanhos, umas com olhos, outras
- *     com bocas, e tentáculos finos e enrolados saindo de todo lado (é a forma em que ele mais fica);
- *  B  a boca: um anel de carne cheio de dobras em volta de uma boca imensa com fileiras de dentes,
- *     os tentáculos saindo da borda e se enrolando nas pontas;
- *  C  o caos: a massa se rasga em espinhos e lobos, os tentáculos esticados ao máximo;
- *  D  o vórtice: ele achata num disco que gira, com braços de nebulosa em espiral e, no meio, uma boca funda em espiral,
- *     com anéis de dentes descendo até um olho aceso;
- *  E  a fera: o corpo se alonga, com membros que terminam em garras, um núcleo vermelho aceso no peito,
- *     dezenas de tentáculos arrastando para trás e um buraco negro atrás dele.
+ * A forma verdadeira do Onipotente. Ele não tem cabeça: a cabeça é um buraco negro, com o disco de acreção girando em
+ * volta. Preso a ele pelo pescoço pende um corpo comprido de carapaça escura, em placas com espinhos, inclinado para
+ * onde ele vai. Oito patas compridas e articuladas, cor de osso, saem do tórax como as de uma aranha, e nenhuma toca o
+ * buraco negro: o primeiro par faz um arco por cima dele, as garras viradas para fora; o segundo sobe para os lados; os
+ * dois de baixo ficam abertos, remando devagar (e se esticam para a frente quando ele caça). No peito, a boca-olho vermelha, acesa por dentro, com
+ * fileiras de dentes. Da metade de baixo saem dezenas de tentáculos e fios, que pendem e se arrastam atrás dele.
  *
- * O servidor só usa as pontas dos tentáculos (é onde eles devoram); o cliente usa tudo para desenhar.
+ * Tudo em blocos, relativo ao coração (o ponto onde ele está, atrás da boca do peito). O tamanho todo, do alto do
+ * buraco negro até a ponta dos tentáculos, é ~1,75 raio (Azathoth.ALTURA).
+ *
+ * O servidor usa a espinha, as patas, o buraco negro e as pontas dos tentáculos (é com eles que ele devora);
+ * o cliente usa tudo para desenhar (client/DesenhoAzathoth).
  */
 public final class FormaAzathoth {
     private FormaAzathoth() {}
 
-    public static final int TENTACULOS = 40;
-    /** Quantas formas existem: A névoa, B boca, C caos, D vórtice, E fera. */
-    public static final int FORMAS = 5;
-    public static final int NEVOA = 0, BOCA = 1, CAOS = 2, VORTICE = 3, FERA = 4;
-    /** Na forma da fera, os primeiros tentáculos são membros (com garras). */
+    /** Patas (4 de cada lado). */
     public static final int MEMBROS = 8;
-    /** Quanto tempo ele fica numa forma (segundos), quanto dura a troca, e quanto fica na primeira (a névoa). */
-    public static final double FASE = 38.0, TROCA = 10.0, PRIMEIRA = 30.0;
+    /** Tentáculos grossos (o servidor usa as pontas). */
+    public static final int TENTACULOS = 34;
+    /** Fios finos (só desenho). */
+    public static final int FIOS = 24;
+    /** Pontos ao longo da espinha. */
+    public static final int ESPINHA = 40;
+
+    /** Proporções, em raios: o centro do buraco negro acima do coração, o raio da sombra, a ponta do pescoço e a boca. */
+    public static final double CABECA = 0.50, HORIZONTE = 0.085, TOPO = 0.42, PEITO = 0.45;
+    /** O raio de fora do disco de acreção (em raios do horizonte). */
+    public static final double DISCO = 3.6;
+    /** O quanto a espinha desce do pescoço à cauda (a boca fica na altura do coração). */
+    private static final double QUEDA = TOPO / PEITO;
 
     /** O despertar: quantos tiques os olhos levam para abrir, e quanto dura a onda que atravessa o mundo. */
     public static final int ABRIR = 80, ONDA = 100;
@@ -110,381 +116,456 @@ public final class FormaAzathoth {
         return (k >>> 11) * 0x1.0p-53;
     }
 
-    private static double ox(int s) {
-        return (s & 1023) * 0.731;
-    }
-
-    private static double oy(int s) {
-        return ((s >> 10) & 1023) * 0.517;
-    }
-
-    private static double oz(int s) {
-        return ((s >> 20) & 1023) * 0.613;
-    }
-
     private static double liso(double x) {
         x = x < 0 ? 0 : (x > 1 ? 1 : x);
         return x * x * (3 - 2 * x);
     }
 
-    // ---------------- O ciclo das formas ----------------
+    private static double limitar(double v, double min, double max) {
+        return v < min ? min : (v > max ? max : v);
+    }
 
-    /** A forma da fase k (a primeira, k = -1, é a névoa). Sorteada pela semente: servidor e cliente chegam na mesma. */
-    public static int formaDaFase(int semente, long k) {
-        if (k < 0) return NEVOA;
-        // anda as últimas fases para nunca repetir a forma anterior (as cadeias se encontram em poucos passos)
-        long j = Math.max(-1, k - 8);
-        int f = j < 0 ? NEVOA : sorteio(semente, j);
-        for (j = j + 1; j <= k; j++) {
-            int g = sorteio(semente, j);
-            f = g != f ? g : (g + 1 + (int) (h(semente, (int) j, 77) * (FORMAS - 1))) % FORMAS;
+    private static Vec3 entre(Vec3 a, Vec3 b, double f) {
+        return new Vec3(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+    }
+
+    /** Um vetor qualquer perpendicular a d (unitário). */
+    public static Vec3 perpendicular(Vec3 d) {
+        Vec3 ref = Math.abs(d.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        return d.cross(ref).normalize();
+    }
+
+    // ---------------- A grossura do corpo ----------------
+
+    private static final double[] GS = {0.0, 0.06, 0.14, 0.24, 0.34, 0.45, 0.55, 0.65, 0.75, 0.85, 0.93, 1.0};
+    private static final double[] GV = {0.040, 0.050, 0.092, 0.135, 0.158, 0.163, 0.168, 0.160, 0.136, 0.102, 0.064, 0.022};
+
+    /**
+     * Grossura do corpo (em raios) em s: 0 = a ponta do pescoço (entrando no buraco negro), 1 = a ponta da cauda.
+     * Pescoço fino, tórax largo (onde saem as patas e fica a boca), abdômen afinando até a cauda.
+     */
+    public static double grossuraBase(double s) {
+        if (s <= 0) return GV[0];
+        for (int i = 1; i < GS.length; i++) {
+            if (s <= GS[i]) return GV[i - 1] + (GV[i] - GV[i - 1]) * liso((s - GS[i - 1]) / (GS[i] - GS[i - 1]));
         }
-        return f;
+        return GV[GV.length - 1];
     }
 
-    /** O aglomerado de bolhas sai mais (30%); as outras quatro dividem o resto. */
-    private static int sorteio(int semente, long k) {
-        double u = h(semente, (int) k, 71);
-        if (u < 0.3) return NEVOA;
-        return 1 + Math.min(FORMAS - 2, (int) ((u - 0.3) / 0.7 * (FORMAS - 1)));
+    /** Quantas placas a carapaça tem, do tórax até a cauda. */
+    public static final int PLACAS = 14;
+
+    /**
+     * As placas da carapaça: cada uma alarga até a borda de baixo e cai na seguinte, como as de um inseto ou de uma
+     * lagosta (o pescoço tem anéis finos). Multiplica a grossura.
+     */
+    public static double placa(double s) {
+        if (s < 0.1) return 1.0 + 0.05 * Math.sin(s * 150);
+        double q = (s - 0.1) / 0.9 * PLACAS;
+        q -= Math.floor(q);
+        return 0.9 + 0.15 * Math.pow(q, 0.7);
     }
 
-    /** Quanto de cada forma {A, B, C, D, E} ele tem, "idade" segundos depois de surgir (sempre soma 1). */
-    public static double[] pesos(double idade, int semente) {
-        double[] p = new double[FORMAS];
-        if (idade < PRIMEIRA) {
-            p[NEVOA] = 1;
-            return p;
+    /** Onde fica (0 a 1) a posição s dentro da placa dela (0 = o começo, 1 = a borda saliente). */
+    public static double naPlaca(double s) {
+        if (s < 0.1) return 0.5;
+        double q = (s - 0.1) / 0.9 * PLACAS;
+        return q - Math.floor(q);
+    }
+
+    // ---------------- O corpo num instante ----------------
+
+    /**
+     * Monta o corpo inteiro neste instante.
+     *
+     * @param t         segundos do relógio do mundo
+     * @param raio      o raio dele agora (o tamanho todo é ~2 raios)
+     * @param ax        para onde ele olha/vai (não precisa ser unitário); a vertical inclina o corpo
+     * @param vx        velocidade (blocos por tique): os tentáculos e a cauda se arrastam para trás
+     * @param fome      0 a 1: caçando (os tentáculos saíram atrás de comida)
+     * @param acorda    0 a 1: acordando
+     */
+    public static Corpo corpo(double t, int semente, double raio, double ax, double ay, double az, double vx, double vy, double vz,
+                              double fome, double acorda) {
+        return new Corpo(t, semente, raio, ax, ay, az, vx, vy, vz, fome, acorda);
+    }
+
+    public static final class Corpo {
+        public final double raio, t, acorda, fome, arrasto;
+        public final int semente;
+        /** O alto do corpo (da cauda para o buraco negro), a frente (para onde o peito olha) e o lado. */
+        public final Vec3 cima, frente, lado;
+        /** Para onde ele está indo (unitário; zero = parado). */
+        public final Vec3 indo;
+        /** O centro do buraco negro e o raio da sombra. */
+        public final Vec3 cabeca;
+        public final double horizonte;
+        /** A normal do disco de acreção (um pouco inclinado para a frente). */
+        public final Vec3 disco;
+        /** A espinha, do pescoço (0) à cauda (ESPINHA): pontos, grossura (blocos), direção, e a seção (frente e lado). */
+        public final Vec3[] espinha = new Vec3[ESPINHA + 1], tangente = new Vec3[ESPINHA + 1], secF = new Vec3[ESPINHA + 1],
+                secL = new Vec3[ESPINHA + 1];
+        public final double[] grossura = new double[ESPINHA + 1];
+        /** As patas: raiz (no corpo), ombro, cotovelo, pulso e a ponta da garra. */
+        public final Vec3[][] membro = new Vec3[MEMBROS][5];
+        public final double[][] grossMembro = new double[MEMBROS][5];
+        /** A boca-olho no peito: o centro, para onde ela olha, o raio e o quanto está aberta (0 a 1). */
+        public final Vec3 boca, bocaN;
+        public final double raioBoca, abertura;
+
+        private Pendente[] tentaculos, fios;
+
+        Corpo(double t, int semente, double raio, double ax, double ay, double az, double vx, double vy, double vz, double fome, double acorda) {
+            this.t = t;
+            this.semente = semente;
+            this.raio = raio;
+            this.fome = limitar(fome, 0, 1);
+            this.acorda = limitar(acorda, 0, 1);
+            double R = raio;
+
+            // ---- o quadro: a frente (no chão) e a inclinação do corpo ----
+            double hl = Math.sqrt(ax * ax + az * az);
+            double hx = hl < 1.0E-4 ? 0 : ax / hl, hz = hl < 1.0E-4 ? 1 : az / hl;
+            double al = Math.sqrt(ax * ax + ay * ay + az * az);
+            double sobe = al < 1.0E-6 ? 0 : limitar(ay / al, -1, 1);
+            // olhando para baixo ele mergulha (o buraco negro na frente); para cima, fica de pé
+            double inc = limitar(0.62 - 0.5 * sobe, 0.15, 1.1);
+            inc += 0.05 * Math.sin(t * 0.29 + h(semente, 0, 9) * 6.283); // balança devagar, respirando
+            inc += (0.06 - inc) * this.acorda; // acordando, ele se ergue
+            double ci = Math.cos(inc), si = Math.sin(inc);
+            cima = new Vec3(hx * si, ci, hz * si);
+            frente = new Vec3(hx * ci, -si, hz * ci);
+            lado = cima.cross(frente).normalize();
+
+            double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            indo = vl < 1.0E-4 ? new Vec3(0, 0, 0) : new Vec3(vx / vl, vy / vl, vz / vl);
+            arrasto = limitar(vl / (0.5 + R * 0.004), 0, 1);
+
+            // ---- a espinha ----
+            double f1 = h(semente, 0, 21) * 6.283, f2 = h(semente, 0, 22) * 6.283;
+            for (int k = 0; k <= ESPINHA; k++) {
+                double s = (double) k / ESPINHA;
+                double y = R * (TOPO - QUEDA * s);
+                // um S suave: o meio um pouco para trás, a cauda se curvando para a frente
+                double curva = R * (0.10 * s * s - 0.035 * Math.sin(Math.PI * s));
+                double amp = Math.pow(s, 1.3);
+                // uma onda lenta desce pelo corpo (ele está vivo)
+                double ondaL = R * 0.045 * amp * Math.sin(t * 0.45 - s * 5.0 + f1);
+                double ondaF = R * 0.03 * amp * Math.sin(t * 0.33 - s * 4.0 + f2);
+                double atras = -R * 0.12 * arrasto * s * s;
+                espinha[k] = cima.scale(y).add(frente.scale(curva + ondaF)).add(lado.scale(ondaL)).add(indo.scale(atras));
+                grossura[k] = R * grossuraBase(s) * (1.0 + 0.035 * Math.sin(t * 0.8 - s * 6.0));
+            }
+            for (int k = 0; k <= ESPINHA; k++) {
+                Vec3 tg = espinha[Math.min(ESPINHA, k + 1)].subtract(espinha[Math.max(0, k - 1)]);
+                tg = tg.lengthSqr() < 1.0E-12 ? cima.scale(-1) : tg.normalize();
+                tangente[k] = tg;
+                Vec3 f = frente.subtract(tg.scale(frente.dot(tg)));
+                f = f.lengthSqr() < 1.0E-9 ? perpendicular(tg) : f.normalize();
+                secF[k] = f;
+                secL[k] = f.cross(tg).normalize();
+            }
+
+            // ---- o buraco negro (a cabeça) ----
+            horizonte = R * HORIZONTE * (1.0 + 0.5 * this.acorda);
+            cabeca = cima.scale(R * CABECA).add(frente.scale(R * 0.02));
+            disco = cima.scale(0.75).add(frente.scale(0.66)).normalize();
+
+            // ---- as patas ----
+            // Saem do tórax como as de uma aranha, e nenhuma toca o buraco negro (ele engoliria a pata). O primeiro par se
+            // ergue e faz um arco por cima dele, um de cada lado, com as garras viradas para fora e para baixo (como no
+            // quadro); o segundo sobe para os lados; os dois de baixo ficam abertos, remando devagar, e se esticam para a
+            // frente quando ele caça. Acordando, todas se abrem.
+            double[] sOmbro = {0.12, 0.18, 0.27, 0.35};
+            double rDisco = horizonte * DISCO;
+            for (int i = 0; i < MEMBROS; i++) {
+                int par = i / 2;
+                double ld = (i % 2 == 0) ? 1 : -1;
+                int k = (int) Math.round(sOmbro[par] * ESPINHA);
+                Vec3 raiz = espinha[k].add(secL[k].scale(ld * 0.8).add(secF[k].scale(-0.25)).normalize().scale(grossura[k] * 0.9));
+                double lc = R * 0.08, l1 = R * (par == 0 ? 0.30 : 0.32), l2 = R * (par == 0 ? 0.28 : 0.30), lg = R * 0.12;
+                double fase = h(semente, i, 3) * 6.283;
+                double rema = Math.sin(t * 0.33 + fase), rema2 = Math.cos(t * 0.33 + fase);
+                Vec3 coxa, pulsoAlvo, gancho, polo;
+                if (par == 0) {
+                    coxa = lado.scale(ld * 0.75).add(cima.scale(0.6)).add(frente.scale(-0.1)).normalize();
+                    // erguidas em V dos lados do buraco negro, acima dele e longe do disco, as garras curvadas para a frente
+                    pulsoAlvo = cabeca.add(cima.scale(horizonte * (2.3 + 0.25 * rema))).add(frente.scale(horizonte * (0.9 + 0.3 * rema2)))
+                            .add(lado.scale(ld * horizonte * (3.1 + 0.2 * rema)));
+                    gancho = frente.scale(0.75).add(cima.scale(-0.55)).add(lado.scale(-ld * 0.15)).normalize();
+                    polo = lado.scale(ld * 0.9).add(cima.scale(-0.2)).add(frente.scale(-0.4));
+                } else if (par == 1) {
+                    coxa = lado.scale(ld * 0.85).add(cima.scale(0.45)).add(frente.scale(-0.15)).normalize();
+                    Vec3 d = lado.scale(ld * 0.85).add(cima.scale(0.5 + 0.08 * rema)).add(frente.scale(0.12 + 0.12 * rema2)).normalize();
+                    pulsoAlvo = raiz.add(coxa.scale(lc)).add(d.scale((l1 + l2) * 0.84));
+                    gancho = d.scale(0.4).add(cima.scale(-0.75)).add(lado.scale(ld * 0.3)).normalize();
+                    polo = cima.scale(0.85).add(frente.scale(-0.3));
+                } else {
+                    coxa = lado.scale(ld * 0.9).add(cima.scale(-0.15)).add(frente.scale(0.05)).normalize();
+                    Vec3 r1 = frente.scale(0.35 * rema).add(cima.scale(0.2 * rema2));
+                    Vec3 solta = lado.scale(ld * 0.8).add(cima.scale(par == 2 ? -0.35 : -0.6)).add(frente.scale(par == 2 ? 0.35 : 0.1)).add(r1)
+                            .normalize();
+                    Vec3 caca = frente.scale(0.9).add(lado.scale(ld * 0.45)).add(cima.scale(0.05)).normalize();
+                    Vec3 d = entre(solta, caca, this.fome).normalize();
+                    pulsoAlvo = raiz.add(coxa.scale(lc)).add(d.scale((l1 + l2) * (0.8 + 0.12 * this.fome)));
+                    gancho = d.scale(0.5).add(cima.scale(-0.6)).add(frente.scale(0.2)).normalize();
+                    polo = lado.scale(ld * 0.8).add(cima.scale(0.6));
+                }
+                Vec3 ombro = raiz.add(coxa.scale(lc));
+                if (this.acorda > 0) {
+                    // acordando, ele abre todas as patas, como quem se estica depois de um sono de eras
+                    Vec3 abre = lado.scale(ld).add(cima.scale(0.7 - 0.35 * par)).add(frente.scale(-0.1)).normalize();
+                    Vec3 longe = ombro.add(abre.scale((l1 + l2) * 0.95));
+                    pulsoAlvo = entre(pulsoAlvo, longe, this.acorda);
+                    gancho = entre(gancho, abre.add(cima.scale(-0.3)).normalize(), this.acorda).normalize();
+                }
+                Vec3[] cp = ik(ombro, pulsoAlvo, l1, l2, polo);
+                Vec3 pulso = cp[1];
+                Vec3 ponta = pulso.add(gancho.scale(lg));
+                // nunca dentro do buraco negro nem do disco: se chegar perto, a garra se afasta
+                Vec3 db = ponta.subtract(cabeca);
+                double dbl = db.length(), minimo = Math.max(horizonte * 2.2, rDisco * 0.9 * Math.sqrt(1 - Math.pow(db.normalize().dot(disco), 2)));
+                if (dbl < minimo && dbl > 1.0E-6) ponta = cabeca.add(db.scale(minimo / dbl));
+                membro[i][0] = raiz;
+                membro[i][1] = ombro;
+                membro[i][2] = cp[0];
+                membro[i][3] = pulso;
+                membro[i][4] = ponta;
+                grossMembro[i][0] = R * 0.030;
+                grossMembro[i][1] = R * 0.022;
+                grossMembro[i][2] = R * 0.016;
+                grossMembro[i][3] = R * 0.010;
+                grossMembro[i][4] = R * 0.002;
+            }
+
+            // ---- a boca-olho no peito ----
+            int kb = (int) Math.round(PEITO * ESPINHA);
+            bocaN = secF[kb];
+            boca = espinha[kb].add(bocaN.scale(grossura[kb] * 0.8));
+            raioBoca = R * 0.088 * (1.0 + 0.2 * this.fome + 0.4 * this.acorda);
+            abertura = limitar(0.35 + 0.08 * Math.sin(t * 0.6) + 0.45 * this.fome + 0.5 * this.acorda, 0, 1);
         }
-        long k = (long) Math.floor((idade - PRIMEIRA) / FASE);
-        double u = idade - PRIMEIRA - k * FASE;
-        int agora = formaDaFase(semente, k);
-        if (u >= TROCA) {
-            p[agora] = 1;
-            return p;
+
+        // ---------------- pontos do corpo (interpolados) ----------------
+
+        /** O ponto da espinha em s (0 a 1), suave (Catmull-Rom). */
+        public Vec3 eixo(double s) {
+            double u = limitar(s, 0, 1) * ESPINHA;
+            int k = Math.min((int) u, ESPINHA - 1);
+            double f = u - k;
+            Vec3 p0 = espinha[Math.max(0, k - 1)], p1 = espinha[k], p2 = espinha[k + 1], p3 = espinha[Math.min(ESPINHA, k + 2)];
+            double f2 = f * f, f3 = f2 * f;
+            double a = -0.5 * f3 + f2 - 0.5 * f, b = 1.5 * f3 - 2.5 * f2 + 1, c = -1.5 * f3 + 2 * f2 + 0.5 * f, d = 0.5 * f3 - 0.5 * f2;
+            return new Vec3(p0.x * a + p1.x * b + p2.x * c + p3.x * d, p0.y * a + p1.y * b + p2.y * c + p3.y * d,
+                    p0.z * a + p1.z * b + p2.z * c + p3.z * d);
         }
-        int antes = formaDaFase(semente, k - 1);
-        double f = liso(u / TROCA);
-        p[antes] += 1 - f;
-        p[agora] += f;
-        return p;
-    }
 
-    /** A forma que mais aparece agora (0 a 4). */
-    public static int principal(double[] p) {
-        int m = 0;
-        for (int i = 1; i < p.length; i++) if (p[i] > p[m]) m = i;
-        return m;
-    }
-
-    /** O quanto a boca está aberta (ângulo, em radianos, a partir do eixo da boca); ela respira devagar. */
-    public static double abertura(double t) {
-        return 0.62 + 0.05 * Math.sin(t * 0.35);
-    }
-
-    // ---------------- Forma A: a massa de névoa ----------------
-
-    /** Quanto a superfície está para fora (1 = o raio) na direção (nx, ny, nz): bolhas lentas e borbulhas rápidas. */
-    public static double deformacao(double nx, double ny, double nz, double t, int s) {
-        double grande = fbm(nx * 1.4 + ox(s) + t * 0.045, ny * 1.4 + oy(s) - t * 0.035, nz * 1.4 + oz(s) + t * 0.03, 3);
-        double bolhas = perlin(nx * 4.3 + oz(s) - t * 0.16, ny * 4.3 + ox(s) + t * 0.12, nz * 4.3 + oy(s) + t * 0.09);
-        return 1.0 + 0.24 * grande + 0.07 * bolhas;
-    }
-
-    /** As veias de luz (o caos aparecendo por dentro): 1 em cima da veia, 0 longe dela. */
-    public static double veia(double nx, double ny, double nz, double t, int s) {
-        double v = perlin(nx * 5.5 + oy(s) + t * 0.07, ny * 5.5 + oz(s) - t * 0.05, nz * 5.5 + ox(s) + t * 0.06);
-        double a = Math.abs(v);
-        return a >= 0.07 ? 0.0 : 1.0 - a / 0.07;
-    }
-
-    /** A névoa viva em volta (0 = nada, 1 = densa). */
-    public static double nevoa(double nx, double ny, double nz, double t, int s, int camada) {
-        double k = camada * 7.3;
-        double v = fbm(nx * 2.2 + k + ox(s) - t * 0.06, ny * 2.2 + oy(s) + t * 0.05, nz * 2.2 - k + oz(s), 2);
-        double a = (v + 0.12) * 2.2;
-        return a < 0 ? 0 : (a > 1 ? 1 : a);
-    }
-
-    // ---------------- Forma B: a boca ----------------
-
-    /** Ângulo (radianos) entre a direção e o eixo da boca. */
-    public static double anguloDaBoca(double nx, double ny, double nz, double ax, double ay, double az) {
-        double c = nx * ax + ny * ay + nz * az;
-        return Math.acos(c < -1 ? -1 : (c > 1 ? 1 : c));
-    }
-
-    public static double boca(double nx, double ny, double nz, double t, int s, double ax, double ay, double az) {
-        double ang = anguloDaBoca(nx, ny, nz, ax, ay, az);
-        double ab = abertura(t);
-        double carne = 1.0 + 0.11 * fbm(nx * 1.9 + oz(s) + t * 0.03, ny * 1.9 + ox(s), nz * 1.9 + oy(s) - t * 0.02, 2);
-        double fundo = ang < ab ? 0.26 + 0.74 * Math.pow(ang / ab, 2.4) : 1.0;
-        double d = (ang - ab * 1.08) / 0.17;
-        double labio = 0.15 * Math.exp(-d * d);
-        double dobras = 0.03 * Math.sin(ang * 28 + 4 * perlin(nx * 3 + t * 0.1, ny * 3, nz * 3))
-                + 0.025 * perlin(nx * 10 + ox(s), ny * 10 - t * 0.05, nz * 10 + oy(s));
-        return carne * fundo + labio + dobras * (ang < ab * 1.7 ? 1.0 : 0.5);
-    }
-
-    // ---------------- Forma C: o caos ----------------
-
-    public static double caos(double nx, double ny, double nz, double t, int s) {
-        double crista = 1 - Math.abs(perlin(nx * 2.6 + oy(s) + t * 0.08, ny * 2.6 + oz(s) - t * 0.06, nz * 2.6 + ox(s)));
-        crista = crista * crista * crista * crista;
-        double espinhos = perlin(nx * 7 - t * 0.3 + ox(s), ny * 7 + oy(s), nz * 7 + t * 0.2 + oz(s));
-        return 0.9 + 0.42 * crista + 0.06 * espinhos;
-    }
-
-    // ---------------- Uma base em volta do eixo da boca ----------------
-
-    /** Dois vetores perpendiculares ao eixo (u e w), sempre os mesmos para o mesmo eixo: {ux, uy, uz, wx, wy, wz}. */
-    public static double[] base(double ax, double ay, double az) {
-        double rx = Math.abs(ay) > 0.9 ? 1 : 0, ry = Math.abs(ay) > 0.9 ? 0 : 1;
-        // u = a x ref
-        double ux = ay * 0 - az * ry, uy = az * rx - ax * 0, uz = ax * ry - ay * rx;
-        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-        if (ul < 1.0E-9) {
-            ux = 1;
-            uy = 0;
-            uz = 0;
-            ul = 1;
+        /** A grossura (blocos, sem as placas) em s. */
+        public double grossuraEm(double s) {
+            double u = limitar(s, 0, 1) * ESPINHA;
+            int k = Math.min((int) u, ESPINHA - 1);
+            double f = u - k;
+            return grossura[k] + (grossura[k + 1] - grossura[k]) * f;
         }
-        ux /= ul;
-        uy /= ul;
-        uz /= ul;
-        double wx = ay * uz - az * uy, wy = az * ux - ax * uz, wz = ax * uy - ay * ux;
-        return new double[]{ux, uy, uz, wx, wy, wz};
-    }
 
-    /** A "coluna" da fera: o "para cima" do mundo, deitado no plano perpendicular ao eixo. */
-    public static double[] coluna(double ax, double ay, double az) {
-        double ex = -ax * ay, ey = 1 - ay * ay, ez = -az * ay;
-        double l = Math.sqrt(ex * ex + ey * ey + ez * ez);
-        if (l < 1.0E-6) {
-            double[] b = base(ax, ay, az);
-            return new double[]{b[0], b[1], b[2]};
+        /** A seção do corpo em s: {frente, lado, direção da espinha}. */
+        public Vec3[] secao(double s) {
+            double u = limitar(s, 0, 1) * ESPINHA;
+            int k = Math.min((int) u, ESPINHA - 1);
+            double f = u - k;
+            Vec3 tg = entre(tangente[k], tangente[k + 1], f).normalize();
+            Vec3 sf = entre(secF[k], secF[k + 1], f);
+            sf = sf.subtract(tg.scale(sf.dot(tg)));
+            sf = sf.lengthSqr() < 1.0E-9 ? perpendicular(tg) : sf.normalize();
+            return new Vec3[]{sf, sf.cross(tg).normalize(), tg};
         }
-        return new double[]{ex / l, ey / l, ez / l};
+
+        /** A direção para fora do corpo no ângulo "ang" da seção (0 = o lado, π/2 = a frente, -π/2 = as costas). */
+        public static Vec3 radial(Vec3[] sec, double ang) {
+            return sec[1].scale(Math.cos(ang)).add(sec[0].scale(Math.sin(ang)));
+        }
+
+        /** A seção é um pouco achatada (mais larga do que funda). */
+        public static double elipse(double ang) {
+            double c = Math.cos(ang), sn = Math.sin(ang) / 0.82;
+            return 1.0 / Math.sqrt(c * c + sn * sn);
+        }
+
+        // ---------------- tentáculos e fios ----------------
+
+        private Pendente pendente(int i, boolean fio) {
+            Pendente[] l = fio ? fios : tentaculos;
+            if (l == null) {
+                l = new Pendente[fio ? FIOS : TENTACULOS];
+                if (fio) fios = l;
+                else tentaculos = l;
+            }
+            if (l[i] == null) l[i] = new Pendente(this, i, fio);
+            return l[i];
+        }
+
+        /** Um ponto do tentáculo grosso i (s: 0 no corpo, 1 na ponta). */
+        public Vec3 tentaculo(int i, double s) {
+            return pendente(i, false).ponto(s);
+        }
+
+        public double grossTentaculo(int i, double s) {
+            return pendente(i, false).grossura(s);
+        }
+
+        /** Um ponto do fio fino i. */
+        public Vec3 fio(int i, double s) {
+            return pendente(i, true).ponto(s);
+        }
+
+        public double grossFio(int i, double s) {
+            return pendente(i, true).grossura(s);
+        }
+
+        /** Onde o tentáculo (ou fio) nasce no corpo (s da espinha). */
+        public double nasce(int i, boolean fio) {
+            return pendente(i, fio).sa;
+        }
+
+        // ---------------- para o servidor: o que ele toca ----------------
+
+        /** Até onde (blocos, a partir do coração) vai o corpo com as patas e os tentáculos. */
+        public double alcance() {
+            return raio * 1.45;
+        }
+
+        /**
+         * Um ponto (relativo ao coração) está dentro dele? O buraco negro (e a beira de dentro do disco), o corpo e as patas.
+         * folga: 1 = a superfície.
+         */
+        public boolean dentro(double x, double y, double z, double folga) {
+            double bx = x - cabeca.x, by = y - cabeca.y, bz = z - cabeca.z, rb = horizonte * 1.6 * folga;
+            if (bx * bx + by * by + bz * bz < rb * rb) return true;
+            if (x * x + y * y + z * z > raio * raio * 1.3) return false;
+            for (int k = 0; k < ESPINHA; k++) {
+                double g = Math.max(grossura[k], grossura[k + 1]) * folga;
+                if (dist2(x, y, z, espinha[k], espinha[k + 1]) < g * g) return true;
+            }
+            for (int i = 0; i < MEMBROS; i++) {
+                for (int j = 0; j < 4; j++) {
+                    double g = Math.max(1.2, grossMembro[i][j] * 1.3) * folga;
+                    if (dist2(x, y, z, membro[i][j], membro[i][j + 1]) < g * g) return true;
+                }
+            }
+            return false;
+        }
+
+        /** Um ponto ao acaso dentro do corpo, das patas ou do buraco negro (u1 a u4 de 0 a 1). Relativo ao coração. */
+        public Vec3 pontoDentro(double u1, double u2, double u3, double u4) {
+            if (u4 < 0.12) {
+                // no buraco negro
+                double th = Math.acos(1 - 2 * u1), fi = u2 * Math.PI * 2, rr = horizonte * 1.5 * Math.cbrt(u3);
+                return cabeca.add(new Vec3(Math.sin(th) * Math.cos(fi), Math.cos(th), Math.sin(th) * Math.sin(fi)).scale(rr));
+            }
+            if (u4 < 0.3) {
+                // numa pata
+                int i = Math.min(MEMBROS - 1, (int) (u1 * MEMBROS));
+                int j = Math.min(3, (int) (u2 * 4));
+                double f = (u2 * 4) - j;
+                Vec3 p = entre(membro[i][j], membro[i][j + 1], f);
+                double g = Math.max(1.0, grossMembro[i][j]);
+                return p.add(new Vec3(u3 - 0.5, u1 * 7 % 1 - 0.5, u2 * 13 % 1 - 0.5).scale(g * 2));
+            }
+            double s = u1;
+            Vec3[] sec = secao(s);
+            double ang = u2 * Math.PI * 2;
+            return eixo(s).add(radial(sec, ang).scale(grossuraEm(s) * elipse(ang) * Math.sqrt(u3)));
+        }
     }
 
-    // ---------------- Forma A: o aglomerado de bolhas ----------------
-
-    /** A frente (horizontal, para onde a boca olha), o lado (horizontal) e o alto: {fx, fz, sx, sz}. */
-    public static double[] quadro(double ax, double ay, double az) {
-        double l = Math.sqrt(ax * ax + az * az);
-        double fx = l < 1.0E-4 ? 1 : ax / l, fz = l < 1.0E-4 ? 0 : az / l;
-        return new double[]{fx, fz, -fz, fx};
+    /** Distância ao quadrado do ponto ao segmento [a, b]. */
+    private static double dist2(double x, double y, double z, Vec3 a, Vec3 b) {
+        double abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+        double apx = x - a.x, apy = y - a.y, apz = z - a.z;
+        double l2 = abx * abx + aby * aby + abz * abz;
+        double f = l2 < 1.0E-12 ? 0 : limitar((apx * abx + apy * aby + apz * abz) / l2, 0, 1);
+        double dx = apx - abx * f, dy = apy - aby * f, dz = apz - abz * f;
+        return dx * dx + dy * dy + dz * dz;
     }
 
-    /** Larga (de lado), achatada (de cima a baixo), com as bolhas fazendo calombos. */
-    public static double aglomerado(double nx, double ny, double nz, double t, int s, double ax, double ay, double az) {
-        double[] q = quadro(ax, ay, az);
-        double cf = nx * q[0] + nz * q[1], cs = nx * q[2] + nz * q[3];
-        double r = 1.0 / Math.sqrt((cf / 0.95) * (cf / 0.95) + (cs / 1.55) * (cs / 1.55) + (ny / 0.72) * (ny / 0.72));
-        double calombo = 1 - Math.abs(perlin(nx * 3.2 + ox(s) + t * 0.04, ny * 3.2 + oy(s), nz * 3.2 + oz(s) - t * 0.03));
-        double miudo = 1 - Math.abs(perlin(nx * 8 + oz(s), ny * 8 - t * 0.05, nz * 8 + ox(s)));
-        return r * (0.94 + 0.1 * calombo * calombo + 0.04 * miudo * miudo);
-    }
-
-    // ---------------- Forma D: o vórtice ----------------
-
-    /** O quanto a boca do vórtice está aberta (ângulo a partir do eixo). */
-    public static double aberturaVortice(double t) {
-        return 0.8 + 0.04 * Math.sin(t * 0.3);
-    }
-
-    /** O ângulo em volta do eixo (0 a 2π), na base dele. */
-    public static double anguloEmVolta(double nx, double ny, double nz, double[] b) {
-        return Math.atan2(nx * b[3] + ny * b[4] + nz * b[5], nx * b[0] + ny * b[1] + nz * b[2]);
-    }
-
-    /** Os braços em espiral (0 = entre os braços, 1 = em cima de um braço). */
-    public static double braco(double nx, double ny, double nz, double t, double ax, double ay, double az, double[] b) {
-        double c = nx * ax + ny * ay + nz * az;
-        double sen = Math.sqrt(Math.max(0, 1 - c * c));
-        double fi = anguloEmVolta(nx, ny, nz, b);
-        double v = Math.cos(3 * fi - 5.5 * sen + t * 0.22);
-        return Math.pow(0.5 + 0.5 * v, 2.2);
-    }
-
-    public static double vortice(double nx, double ny, double nz, double t, int s, double ax, double ay, double az) {
-        double[] b = base(ax, ay, az);
-        double c = nx * ax + ny * ay + nz * az;
-        double sen = Math.sqrt(Math.max(0, 1 - c * c));
-        // achatado num disco grosso, perpendicular ao eixo
-        double disco = 1.0 / Math.sqrt((c / 0.42) * (c / 0.42) + (sen / 1.2) * (sen / 1.2));
-        double r = disco * (1.0 + 0.14 * braco(nx, ny, nz, t, ax, ay, az, b) * sen)
-                + 0.05 * perlin(nx * 3.5 + ox(s) + t * 0.05, ny * 3.5 + oy(s), nz * 3.5 + oz(s) - t * 0.04);
-        // a boca em espiral, funda, do lado do eixo
-        double ang = Math.acos(c < -1 ? -1 : (c > 1 ? 1 : c));
-        double ab = aberturaVortice(t);
-        if (ang < ab) r *= 0.12 + 0.88 * Math.pow(ang / ab, 1.7);
-        return r;
-    }
-
-    // ---------------- Forma E: a fera ----------------
-
-    public static double fera(double nx, double ny, double nz, double t, int s, double ax, double ay, double az) {
-        double[] e = coluna(ax, ay, az);
-        double lx = ay * e[2] - az * e[1], ly = az * e[0] - ax * e[2], lz = ax * e[1] - ay * e[0];
-        double ca = nx * ax + ny * ay + nz * az, ce = nx * e[0] + ny * e[1] + nz * e[2], cl = nx * lx + ny * ly + nz * lz;
-        // corpo alongado na coluna, estreito dos lados
-        double r = 1.0 / Math.sqrt((ca / 0.72) * (ca / 0.72) + (ce / 1.3) * (ce / 1.3) + (cl / 0.66) * (cl / 0.66));
-        // placas e espinhos nas costas
-        double costas = Math.max(0, -ca);
-        double espinho = Math.pow(Math.max(0, Math.sin(ce * 16 + perlin(nx * 4 + ox(s), ny * 4, nz * 4) * 2)), 8);
-        r += 0.22 * espinho * costas;
-        // costelas e carne
-        r += 0.05 * Math.sin(ce * 22 + t * 0.4) * (1 - Math.abs(ce)) + 0.06 * perlin(nx * 5 + oy(s) + t * 0.06, ny * 5, nz * 5 + oz(s));
-        // o núcleo no peito, fundo
-        double ang = Math.acos(ca < -1 ? -1 : (ca > 1 ? 1 : ca));
-        if (ang < 0.36) r *= 0.55 + 0.45 * (ang / 0.36) * (ang / 0.36);
-        return r;
-    }
-
-    // ---------------- A forma de agora (a mistura) ----------------
-
-    /** O raio (1 = o raio dele) na direção (nx, ny, nz) agora, misturando as formas pelos pesos. */
-    public static double forma(double nx, double ny, double nz, double t, int s, double ax, double ay, double az, double[] p) {
-        double r = 0;
-        if (p[NEVOA] > 0) r += p[NEVOA] * aglomerado(nx, ny, nz, t, s, ax, ay, az);
-        if (p[BOCA] > 0) r += p[BOCA] * boca(nx, ny, nz, t, s, ax, ay, az);
-        if (p[CAOS] > 0) r += p[CAOS] * caos(nx, ny, nz, t, s);
-        if (p[VORTICE] > 0) r += p[VORTICE] * vortice(nx, ny, nz, t, s, ax, ay, az);
-        if (p[FERA] > 0) r += p[FERA] * fera(nx, ny, nz, t, s, ax, ay, az);
-        return r;
-    }
-
-    // ---------------- Os tentáculos ----------------
-
-    /** Grossura do tentáculo i em s (0 = na massa, 1 = na ponta). Na fera, os membros são grossos e o resto, fino. */
-    public static double grossura(int i, double s, double raio, double[] p) {
-        // no aglomerado eles são finos
-        double normal = raio * 0.05 * (1.0 + 0.45 * p[BOCA] - 0.45 * p[NEVOA]) * (1.0 - 0.84 * s);
-        if (p[FERA] <= 0) return normal;
-        double fera = i < MEMBROS ? raio * 0.075 * (1.0 - 0.8 * s) : raio * 0.026 * (1.0 - 0.85 * s);
-        return normal + (fera - normal) * p[FERA];
+    /** Duas partes (l1, l2) de o até o alvo, com o cotovelo para o lado do polo: {cotovelo, pulso}. */
+    private static Vec3[] ik(Vec3 o, Vec3 alvo, double l1, double l2, Vec3 polo) {
+        Vec3 d = alvo.subtract(o);
+        double dist = d.length();
+        Vec3 dn = dist < 1.0E-6 ? polo.normalize() : d.scale(1.0 / dist);
+        dist = limitar(dist, Math.abs(l1 - l2) * 1.05 + 1.0E-3, (l1 + l2) * 0.995);
+        double cosA = limitar((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
+        double a = l1 * cosA, hh = l1 * Math.sqrt(Math.max(0, 1 - cosA * cosA));
+        Vec3 p = polo.subtract(dn.scale(polo.dot(dn)));
+        p = p.lengthSqr() < 1.0E-9 ? perpendicular(dn) : p.normalize();
+        return new Vec3[]{o.add(dn.scale(a)).add(p.scale(hh)), o.add(dn.scale(dist))};
     }
 
     /**
-     * Um ponto do tentáculo i, relativo ao centro de Azathoth (em blocos). Cada tentáculo nasce na massa (na forma da boca,
-     * da borda da boca para fora), se estende e volta devagar, e se curva sem parar; na forma da boca as pontas se enrolam.
+     * Um tentáculo (ou fio) pendurado: nasce no abdômen, sai para fora e cai (o peso, o corpo e o arrasto),
+     * ondulando devagar, a ponta enrolando.
      */
-    public static Vec3 tentaculo(int i, double s, double t, int semente, double raio, double ax, double ay, double az, double[] p) {
-        double y = 1.0 - 2.0 * (i + 0.5) / TENTACULOS;
-        double anel = Math.sqrt(Math.max(0, 1 - y * y));
-        double fi = i * 2.399963 + h(semente, i, 1) * 6.283 + t * 0.012;
-        double dx = Math.cos(fi) * anel, dy = y, dz = Math.sin(fi) * anel;
-        // na forma da boca, ninguém nasce lá dentro: os que cairiam na boca vão para a borda dela
-        if (p[1] > 0) {
-            double c = dx * ax + dy * ay + dz * az;
-            double borda = abertura(t) * 1.25, cb = Math.cos(borda), sb = Math.sin(borda);
-            if (c > cb) {
-                double px = dx - ax * c, py = dy - ay * c, pz = dz - az * c;
-                double pl = Math.sqrt(px * px + py * py + pz * pz);
-                if (pl < 1.0E-6) {
-                    px = Math.abs(ay) > 0.9 ? 1 : 0;
-                    py = Math.abs(ay) > 0.9 ? 0 : 1;
-                    pz = 0;
-                    pl = 1;
-                }
-                px /= pl;
-                py /= pl;
-                pz /= pl;
-                double bx = px * sb + ax * cb, by = py * sb + ay * cb, bz = pz * sb + az * cb;
-                dx += (bx - dx) * p[1];
-                dy += (by - dy) * p[1];
-                dz += (bz - dz) * p[1];
-                double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                dx /= dl;
-                dy /= dl;
-                dz /= dl;
-            }
+    private static final class Pendente {
+        final double sa, L, g0, fase, sentido, w1, w2, ondas, enrolar;
+        final Vec3 p0, p1, p2, e1, e2, hd;
+        final double t, fome;
+
+        Pendente(Corpo c, int i, boolean fio) {
+            int sal = fio ? 300 : 100, sem = c.semente;
+            double h1 = h(sem, i, sal + 1), h2 = h(sem, i, sal + 2), h3 = h(sem, i, sal + 3), h4 = h(sem, i, sal + 4),
+                    h5 = h(sem, i, sal + 5), h6 = h(sem, i, sal + 6), h7 = h(sem, i, sal + 7);
+            double R = c.raio;
+            // do abdômen para baixo (nada pendurado na frente da boca)
+            sa = fio ? 0.62 + 0.38 * h1 : 0.58 + 0.42 * Math.sqrt(h1);
+            Vec3[] sec = c.secao(sa);
+            double ang = h2 * Math.PI * 2;
+            Vec3 rad = Corpo.radial(sec, ang);
+            p0 = c.eixo(sa).add(rad.scale(c.grossuraEm(sa) * Corpo.elipse(ang) * 0.8));
+            L = R * (fio ? 0.30 + 0.36 * h3 : 0.30 + 0.38 * h3) * (0.8 + 0.4 * sa);
+            g0 = R * (fio ? 0.006 + 0.004 * h7 : 0.019 + 0.016 * h7);
+            Vec3 desce = new Vec3(0, -0.75, 0).subtract(c.cima.scale(0.5)).subtract(c.indo.scale(c.arrasto * (fio ? 1.5 : 1.1)))
+                    .add(rad.scale((fio ? 0.6 : 0.5) + 0.5 * h4));
+            hd = desce.lengthSqr() < 1.0E-9 ? new Vec3(0, -1, 0) : desce.normalize();
+            Vec3 d0 = rad.scale(0.85).add(hd.scale(0.35)).normalize();
+            p1 = p0.add(d0.scale(L * 0.32));
+            p2 = p0.add(d0.scale(L * 0.12)).add(hd.scale(L * 0.92));
+            Vec3 a = hd.cross(rad);
+            e1 = a.lengthSqr() < 1.0E-9 ? perpendicular(hd) : a.normalize();
+            e2 = hd.cross(e1).normalize();
+            fase = h5 * Math.PI * 2;
+            sentido = h6 < 0.5 ? 1 : -1;
+            w1 = fio ? 0.8 : 0.55;
+            w2 = fio ? 0.6 : 0.42;
+            ondas = L * (fio ? 0.15 : 0.12) * (1.0 + 0.6 * c.fome);
+            enrolar = fio ? 6.5 : 4.5;
+            t = c.t;
+            fome = c.fome;
         }
-        // no vórtice, deitam no disco; na fera, viram membros (para a frente) ou se arrastam para trás
-        double[] bs = null;
-        if (p[VORTICE] > 0 || p[FERA] > 0) {
-            bs = base(ax, ay, az);
-            double qx = dx, qy = dy, qz = dz;
-            if (p[VORTICE] > 0) {
-                double c = dx * ax + dy * ay + dz * az;
-                double px = dx - ax * c, py = dy - ay * c, pz = dz - az * c;
-                double pl = Math.sqrt(px * px + py * py + pz * pz);
-                if (pl < 1.0E-6) {
-                    px = bs[0];
-                    py = bs[1];
-                    pz = bs[2];
-                    pl = 1;
-                }
-                double k = p[VORTICE];
-                qx += (px / pl - qx) * k;
-                qy += (py / pl - qy) * k;
-                qz += (pz / pl - qz) * k;
+
+        Vec3 ponto(double s) {
+            double a = 1 - s;
+            double b0 = a * a, b1 = 2 * a * s, b2 = s * s;
+            double x = p0.x * b0 + p1.x * b1 + p2.x * b2, y = p0.y * b0 + p1.y * b1 + p2.y * b2, z = p0.z * b0 + p1.z * b1 + p2.z * b2;
+            double amp = ondas * Math.pow(s, 1.2);
+            // curvas em S que descem pelo tentáculo (ele está vivo)
+            double o1 = Math.sin(s * 5.2 - t * w1 + fase) * amp, o2 = Math.cos(s * 3.7 - t * w2 + fase * 1.7) * amp * 0.85;
+            x += e1.x * o1 + e2.x * o2;
+            y += e1.y * o1 + e2.y * o2;
+            z += e1.z * o1 + e2.z * o2;
+            if (s > 0.72) {
+                // a ponta enrola
+                double q = (s - 0.72) / 0.28, ang = q * enrolar * sentido + Math.sin(t * 0.5 + fase) * 0.5;
+                double rr = L * 0.085 * q, c1 = (Math.cos(ang) - 1) * rr, c2 = Math.sin(ang) * rr, sobe = -L * 0.08 * q * q;
+                x += e1.x * c1 + e2.x * c2 + hd.x * sobe;
+                y += e1.y * c1 + e2.y * c2 + hd.y * sobe;
+                z += e1.z * c1 + e2.z * c2 + hd.z * sobe;
             }
-            if (p[FERA] > 0) {
-                double fi2 = i < MEMBROS ? (i + 0.5) * Math.PI * 2 / MEMBROS : i * 2.399963 + h(semente, i, 5) * 6.283;
-                double cu = Math.cos(fi2), sw = Math.sin(fi2);
-                double fx, fy, fz;
-                if (i < MEMBROS) {
-                    // membros: para os lados e um pouco para a frente
-                    fx = bs[0] * cu + bs[3] * sw + ax * 0.45;
-                    fy = bs[1] * cu + bs[4] * sw + ay * 0.45;
-                    fz = bs[2] * cu + bs[5] * sw + az * 0.45;
-                } else {
-                    // os outros se arrastam para trás
-                    fx = -ax + (bs[0] * cu + bs[3] * sw) * 0.5;
-                    fy = -ay + (bs[1] * cu + bs[4] * sw) * 0.5;
-                    fz = -az + (bs[2] * cu + bs[5] * sw) * 0.5;
-                }
-                double fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
-                double k = p[FERA];
-                qx += (fx / fl - qx) * k;
-                qy += (fy / fl - qy) * k;
-                qz += (fz / fl - qz) * k;
-            }
-            double ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
-            if (ql > 1.0E-6) {
-                dx = qx / ql;
-                dy = qy / ql;
-                dz = qz / ql;
-            }
+            return new Vec3(x, y, z);
         }
-        // base perpendicular ao tentáculo
-        double rx = Math.abs(dy) > 0.9 ? 1 : 0, ry = Math.abs(dy) > 0.9 ? 0 : 1;
-        double ux = -dz * ry, uy = dz * rx, uz = dx * ry - dy * rx;
-        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-        ux /= ul;
-        uy /= ul;
-        uz /= ul;
-        double wx = dy * uz - dz * uy, wy = dz * ux - dx * uz, wz = dx * uy - dy * ux;
-        double fase = h(semente, i, 2) * 6.283;
-        double estende = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.17 + fase));
-        estende += (0.92 + 0.08 * Math.sin(t * 0.5 + fase) - estende) * Math.min(1.0, p[CAOS] + p[FERA]); // esticados
-        boolean membro = i < MEMBROS;
-        double comp = raio * (0.95 + 0.35 * p[BOCA] + 0.25 * p[CAOS] + 0.6 * p[VORTICE] + (membro ? 0.3 : 0.95) * p[FERA]) * estende;
-        double base = raio * forma(dx, dy, dz, t, semente, ax, ay, az, p) * 0.95;
-        // na boca as pontas se enrolam; no aglomerado se enrolam em ganchos
-        double enrola = (p[BOCA] + 1.3 * p[NEVOA]) * s * s * 4.0;
-        double rigido = membro ? 1.0 - 0.8 * p[FERA] : 1.0 + 0.6 * p[FERA];
-        double curva = comp * (0.3 * s + (0.22 * p[BOCA] + 0.3 * p[NEVOA]) * s * s * s) * rigido;
-        double a = Math.sin(s * 3.1 + t * 0.5 + fase + enrola), b = Math.cos(s * 2.3 - t * 0.37 + fase * 1.7 + enrola);
-        double dist = base + comp * s;
-        double x = dx * dist + (ux * a + wx * b) * curva, y2 = dy * dist + (uy * a + wy * b) * curva, z = dz * dist + (uz * a + wz * b) * curva;
-        if (bs != null && p[VORTICE] > 0) {
-            // no vórtice, todos giram juntos em volta do eixo (braços de uma galáxia)
-            double tx = ay * dz - az * dy, ty = az * dx - ax * dz, tz = ax * dy - ay * dx;
-            double giro = comp * 0.45 * s * s * p[VORTICE];
-            x += tx * giro;
-            y2 += ty * giro;
-            z += tz * giro;
+
+        double grossura(double s) {
+            // grosso na raiz, afinando depressa e depois devagar até a ponta (como um tentáculo de verdade)
+            return Math.max(0.12, g0 * (0.1 + 0.9 * Math.pow(1.0 - s, 1.4)));
         }
-        if (membro && p[FERA] > 0) {
-            // o cotovelo: depois do meio, o membro dobra para a frente (garras para a presa)
-            double cot = Math.max(0, s - 0.5) * 2 * comp * 0.35 * p[FERA];
-            x += ax * cot;
-            y2 += ay * cot;
-            z += az * cot;
-        }
-        return new Vec3(x, y2, z);
     }
 }
