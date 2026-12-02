@@ -141,10 +141,14 @@ public final class Existencia {
         level.playSound(null, e.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 0.3F);
     }
 
-    /** Apaga uma criatura: some sem morrer, sem dropar nada. */
-    public static void apagarEntidade(Entity e) {
+    /**
+     * Apaga uma criatura: some sem morrer, sem dropar nada, e não volta. Não usa discard() (os chefes de outros mods
+     * reescrevem para não sumir): vai pelo mesmo caminho do Fim. true = ela saiu do mundo.
+     */
+    public static boolean apagarEntidade(Entity bruto) {
+        Entity e = bruto instanceof net.neoforged.neoforge.entity.PartEntity<?> parte && parte.getParent() != null ? parte.getParent() : bruto;
         if (e.level() instanceof ServerLevel level) efeitoApagar(level, e);
-        e.discard();
+        return Fim.apagar(e);
     }
 
     /** Apaga uma espécie inteira: todas as que existem somem e nunca mais nascem. Retorna quantas sumiram. */
@@ -157,8 +161,7 @@ public final class Existencia {
         int n = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity e : level.getEntities(tipo, x -> true)) {
-                apagarEntidade(e);
-                n++;
+                if (apagarEntidade(e)) n++;
             }
         }
         return n;

@@ -867,5 +867,6 @@
   "onipotencia.mira.buraco.controles": "Clic izquierdo: crear · Rueda: tamaño · Shift+rueda: alcance · Clic derecho: cancelar",
   "onipotencia.mira.sem_alvo": "Apunta al suelo (lo que esté cargado)",
   "onipotencia.mira.dentro": "⚠ Estás dentro del alcance de la gravedad: te va a atraer",
-  "onipotencia.mira.cancelada": "Mira cancelada."
+  "onipotencia.mira.cancelada": "Mira cancelada.",
+  "onipotencia.msg.apagar_resistiu": "%s resistió y sigue aquí. Intenta de nuevo, o usa a Azathoth."
 }

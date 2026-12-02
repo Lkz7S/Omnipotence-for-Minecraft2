@@ -411,11 +411,21 @@ public final class AzathothControle {
     private static Entity presa(ServerLevel nivel, Azathoth.Ser s, double alcance) {
         List<Entity> vivos = new ArrayList<>();
         for (Entity e : Fim.todas(nivel)) {
-            if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.marcado(e)) continue;
+            if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.acabou(e)) continue;
             double dx = e.getX() - s.casaX, dz = e.getZ() - s.casaZ;
             if (dx * dx + dz * dz < alcance * alcance) vivos.add(e);
         }
-        return vivos.isEmpty() ? null : vivos.get(nivel.random.nextInt(vivos.size()));
+        if (vivos.isEmpty()) return null;
+        List<Entity> chefes = new ArrayList<>();
+        for (Entity e : vivos) if (chefe(e)) chefes.add(e);
+        List<Entity> de = chefes.isEmpty() ? vivos : chefes; // havendo um chefe por perto, ele vai atrás do chefe
+        return de.get(nivel.random.nextInt(de.size()));
+    }
+
+    /** Um chefe: a etiqueta de chefe (c:bosses, que os mods usam) ou muita vida. */
+    static boolean chefe(Entity e) {
+        if (e.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)) return true;
+        return e instanceof LivingEntity l && l.getMaxHealth() >= 150.0F;
     }
 
     // =====================================================================
@@ -484,10 +494,16 @@ public final class AzathothControle {
         List<Entity> seres = new ArrayList<>();
         double alcance = r * 2.6;
         for (Entity e : Fim.todas(nivel)) {
-            if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.marcado(e)) continue;
+            if (!(e instanceof LivingEntity) || Azathoth.poupado(e) || Fim.acabou(e)) continue;
             if (e.position().distanceToSqr(c) < alcance * alcance) seres.add(e);
         }
         Collections.shuffle(seres, new java.util.Random(rnd.nextLong()));
+        // ele sente o mais forte primeiro: os chefes (de qualquer mod) vêm antes, do mais forte para o mais fraco
+        seres.sort((a, b) -> {
+            boolean ca = chefe(a), cb = chefe(b);
+            if (ca != cb) return ca ? -1 : 1;
+            return ca ? Float.compare(((LivingEntity) b).getMaxHealth(), ((LivingEntity) a).getMaxHealth()) : 0;
+        });
         for (int i = 0; i < Math.min(seresMax, seres.size()); i++) {
             Entity e = seres.get(i);
             novos.add(new Golpe(nivel.dimension(), e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ(), Math.max(3.0, mordida * 0.4),
@@ -571,7 +587,7 @@ public final class AzathothControle {
             Azathoth.devorar(nivel, e, fonte);
         }
         // o ser que ele pegou não escapa correndo
-        if (g.alvo != null && g.alvo.level() == nivel && !Azathoth.poupado(g.alvo) && g.alvo.distanceToSqr(c) < 64 * 64) {
+        if (g.alvo != null && g.alvo.level() == nivel && !Azathoth.poupado(g.alvo) && g.alvo.distanceToSqr(c) < 512 * 512) {
             Azathoth.devorar(nivel, g.alvo, fonte);
         }
         nivel.sendParticles(ParticleTypes.SQUID_INK, g.x, g.y, g.z, 60, g.raio * 0.4, g.raio * 0.4, g.raio * 0.4, 0.05);
@@ -640,7 +656,7 @@ public final class AzathothControle {
         Vec3 c = new Vec3(s.x, s.y, s.z);
         DamageSource fonte = Aniquilacao.fonteSemAtacante(nivel, Aniquilacao.DESPERTAR);
         for (Entity e : Fim.todas(nivel)) {
-            if (!(e instanceof LivingEntity) || e instanceof ArmorStand || e.isRemoved() || Fim.marcado(e) || Fim.intocavel(e)) continue;
+            if (!(e instanceof LivingEntity) || e instanceof ArmorStand || Fim.acabou(e) || (e.isRemoved() && !Fim.noMundo(e)) || Fim.intocavel(e)) continue;
             // a onda passa por ele; no fim, quem sobrou em qualquer lugar deste mundo também
             if (!fim && e.position().distanceToSqr(c) > frente * frente) continue;
             Vec3 p = e.position();

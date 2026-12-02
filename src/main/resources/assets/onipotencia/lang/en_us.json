@@ -867,5 +867,6 @@
   "onipotencia.mira.buraco.controles": "Left-click: create · Wheel: size · Shift+wheel: reach · Right-click: cancel",
   "onipotencia.mira.sem_alvo": "Aim at the ground (what is loaded)",
   "onipotencia.mira.dentro": "⚠ You are inside the gravity reach: it will pull you in",
-  "onipotencia.mira.cancelada": "Aim cancelled."
+  "onipotencia.mira.cancelada": "Aim cancelled.",
+  "onipotencia.msg.apagar_resistiu": "%s resisted and is still here. Try again, or use Azathoth."
 }
