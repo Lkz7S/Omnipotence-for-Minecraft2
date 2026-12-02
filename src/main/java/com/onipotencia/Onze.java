@@ -244,7 +244,10 @@ public final class Onze {
         if (e == null || e instanceof Player) return;
         switch (acao) {
             case "apagar" -> {
-                if (!Blindagem.protegido(e) && !Transcendencia.naoMorre(Transcendencia.leis(e))) e.discard();
+                if (!Blindagem.protegido(e) && !Transcendencia.naoMorre(Transcendencia.leis(e))) {
+                    e.discard();
+                    if (Fim.noMundo(e)) Fim.apagar(e); // um chefe que não aceita sair: sai pelo caminho do Fim
+                }
             }
             case "duplicar" -> Transmutacao.copiar(e, (ServerLevel) e.level(), 1.0, 0.0);
             case "trazer" -> {

@@ -1823,8 +1823,8 @@ public final class Desejos {
                 return;
             }
             Component nome = alvo.getDisplayName();
-            Existencia.apagarEntidade(alvo);
-            ok(p, "entidade_apagada", nome);
+            if (Existencia.apagarEntidade(alvo)) ok(p, "entidade_apagada", nome);
+            else erro(p, "apagar_resistiu", nome);
             return;
         }
         if (querMob) {
@@ -2719,18 +2719,20 @@ public final class Desejos {
         Entity alvo = Alvos.umDoTipo(p, tipo.get(), 128.0);
         if (alvo == null) { erro(p, "nenhum_perto", tipo.get().getDescription()); return; }
         Component nome = alvo.getDisplayName();
-        Existencia.apagarEntidade(alvo);
-        ok(p, "entidade_apagada", nome);
+        if (Existencia.apagarEntidade(alvo)) ok(p, "entidade_apagada", nome);
+        else erro(p, "apagar_resistiu", nome);
     }
 
     private static void apagarPerto(ServerPlayer p, String[] a) {
         Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
         if (tipo.isEmpty() || tipo.get() == EntityType.PLAYER) { erro(p, "criatura_desconhecida"); return; }
         double raio = Math.max(1, Math.min(inteiro(a, 2, 32), 256));
-        List<Entity> perto = p.serverLevel().getEntities((Entity) null, p.getBoundingBox().inflate(raio), x -> x.getType() == tipo.get());
-        for (Entity e : perto) Existencia.apagarEntidade(e);
+        List<Entity> perto = p.serverLevel().getEntities((Entity) null, p.getBoundingBox().inflate(raio),
+                x -> x.getType() == tipo.get() && !(x instanceof net.neoforged.neoforge.entity.PartEntity<?>));
+        int n = 0;
+        for (Entity e : perto) if (Existencia.apagarEntidade(e)) n++;
         if (perto.isEmpty()) erro(p, "nenhum_perto", tipo.get().getDescription());
-        else ok(p, "apagados_perto", perto.size(), tipo.get().getDescription());
+        else ok(p, "apagados_perto", n, tipo.get().getDescription());
     }
 
     private static void apagarTipoBloco(ServerPlayer p, String[] a) {

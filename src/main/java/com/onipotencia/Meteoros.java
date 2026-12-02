@@ -1,5 +1,9 @@
 package com.onipotencia;
 
+import net.minecraft.util.Mth;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.server.level.TicketType;
 import com.onipotencia.entity.Meteoro;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -157,10 +161,33 @@ public final class Meteoros {
         Vec3 vel = alvo.subtract(inicio).normalize().scale(1.6);
         Meteoro m = ModEntities.METEORO.get().create(nivel);
         if (m == null) return;
+        manterCaminho(nivel, inicio, alvo);
         m.configurar(raio, area, destruicao, vel, p.getUUID());
         m.moveTo(inicio.x, inicio.y, inicio.z, 0, 0);
         nivel.addFreshEntity(m);
         nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.0F, 0.4F);
+    }
+
+    /** Mantém os chunks do caminho do meteoro ativos por 40 segundos (some sozinho depois). */
+    private static final TicketType<ChunkPos> CAMINHO = TicketType.create("onipotencia_meteoro",
+            java.util.Comparator.comparingLong(ChunkPos::toLong), 20 * 40);
+
+    /**
+     * O meteoro nasce longe e alto, e o jogo só faz andar o que está perto dos jogadores: se ele nascesse num chunk parado,
+     * ficava congelado no céu e caía depois, em outro lugar, quando alguém chegasse perto. Cada chunk por onde ele passa,
+     * do começo até o alvo, fica ativo enquanto ele cai.
+     */
+    private static void manterCaminho(ServerLevel nivel, Vec3 de, Vec3 ate) {
+        java.util.Set<Long> feitos = new java.util.HashSet<>();
+        double dist = Math.hypot(ate.x - de.x, ate.z - de.z);
+        int passos = Math.max(1, (int) Math.ceil(dist / 4.0));
+        for (int i = 0; i <= passos; i++) {
+            double t = (double) i / passos;
+            ChunkPos c = new ChunkPos(SectionPos.blockToSectionCoord(Mth.lerp(t, de.x, ate.x)),
+                    SectionPos.blockToSectionCoord(Mth.lerp(t, de.z, ate.z)));
+            if (!feitos.add(c.toLong())) continue;
+            nivel.getChunkSource().addRegionTicket(CAMINHO, c, 2, c);
+        }
     }
 
     // =====================================================================
