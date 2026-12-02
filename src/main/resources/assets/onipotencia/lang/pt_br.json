@@ -854,5 +854,18 @@
   "onipotencia.ajuda.visao_raiox.nome": "Raio X",
   "onipotencia.ajuda.visao_raiox.ex": "raio x · xray · desligar raio x",
   "onipotencia.ajuda.metamorfose.nome": "Metamorfose",
-  "onipotencia.ajuda.metamorfose.ex": "me transforme em um lobo · virar um creeper · metamorfose em ghast · forma normal"
+  "onipotencia.ajuda.metamorfose.ex": "me transforme em um lobo · virar um creeper · metamorfose em ghast · forma normal",
+  "onipotencia.msg.mira_meteoro": "☄ Mire onde o meteoro vai cair e clique. A roda do mouse muda o tamanho; Shift + roda, o raio de destruição; Ctrl + roda, o fogo. Clique direito cancela.",
+  "onipotencia.msg.mira_buraco": "⚫ Mire onde o buraco negro vai nascer e clique. A roda do mouse muda o tamanho; Shift + roda, o alcance da gravidade. Clique direito cancela.",
+  "onipotencia.msg.meteoro_lancado": "☄ Meteoro de %s blocos caindo! Cratera de %s blocos de raio, fogo até %s blocos.",
+  "onipotencia.msg.meteoro_destruicao_limite": "O raio de destruição vai até %s blocos (crateras maiores travariam o mundo).",
+  "onipotencia.mira.meteoro": "☄ Meteoro: tamanho %s · destruição %s · fogo %s",
+  "onipotencia.mira.meteoro.controles": "Clique esquerdo: lançar · Roda: tamanho · Shift+roda: destruição · Ctrl+roda: fogo · Clique direito: cancelar",
+  "onipotencia.mira.chuva": "☄ Chuva de meteoros: %s meteoros · tamanho %s · destruição %s",
+  "onipotencia.mira.chuva.controles": "Clique esquerdo: lançar · Roda: tamanho · Shift+roda: destruição · Ctrl+roda: quantos · Clique direito: cancelar",
+  "onipotencia.mira.buraco": "⚫ Buraco negro: raio %s · alcance da gravidade %s",
+  "onipotencia.mira.buraco.controles": "Clique esquerdo: criar · Roda: tamanho · Shift+roda: alcance · Clique direito: cancelar",
+  "onipotencia.mira.sem_alvo": "Mire no chão (o que estiver carregado)",
+  "onipotencia.mira.dentro": "⚠ Você está dentro do alcance da gravidade: ele vai te puxar",
+  "onipotencia.mira.cancelada": "Mira cancelada."
 }

@@ -98,6 +98,7 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.register(ControleCliente.class);
         NeoForge.EVENT_BUS.register(RaiosCliente.class);
         NeoForge.EVENT_BUS.register(XRay.class);
+        NeoForge.EVENT_BUS.register(MiraCliente.class);
         NeoForge.EVENT_BUS.register(Metamorfoses.class);
         NeoForge.EVENT_BUS.addListener(ClientSetup::aoSair);
         ClienteHiper.instalar();
@@ -109,6 +110,7 @@ public final class ClientSetup {
         ControleCliente.esquecer();
         RaiosCliente.esquecer();
         XRay.esquecer();
+        MiraCliente.esquecer();
         Metamorfoses.esquecer();
         if (Minecraft.getInstance().getSingleplayerServer() == null) {
             com.onipotencia.Leis.esquecer();

@@ -311,9 +311,11 @@ Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive
 - **Aura de raios:** "raios saindo do meu corpo" / "aura de raios": raios saem de você e acertam monstros e quem te atacar. "aura de raios em todos" acerta qualquer um por perto.
 
 ### ☄ Meteoros
-- "crie um meteoro gigante": uma rocha 3D em brasa, girando, com cauda de fogo, cai do céu onde você está olhando.
+- "crie um meteoro gigante": uma rocha 3D em brasa, girando, com cauda de fogo, cai do céu **onde você mirar**.
+- **A mira:** o desejo abre a mira. No chão aparecem o anel da cratera (o raio de destruição, vermelho), o anel do fogo (amarelo), o tamanho do meteoro (branco) e uma coluna de luz no centro. **Roda do mouse:** o tamanho (a destruição acompanha); **Shift + roda:** só o raio de destruição; **Ctrl + roda:** até onde vai o fogo (na chuva: quantos meteoros). **Clique esquerdo** lança, **clique direito** cancela. "meteoro agora" cai direto onde você olha, sem mira.
+- **Tamanho e destruição:** "meteoro tamanho 60" (até 200 blocos), "meteoro com raio de destruição 80" / "cratera 120" (até 200 blocos de raio). Os meteoros grandes caem de mais alto.
 - Ao bater: explosão, cratera (com magma, basalto e obsidiana), o núcleo do meteoro enterrado no fundo (pedra-negra, magma, ferro bruto e às vezes detrito ancestral), onda de choque e um **incêndio que se espalha em anel por 200 blocos**.
-- "meteoro 500" (área do fogo, até 1000), "meteoro tamanho 30", "meteoro de 30 blocos com área de 400", "chuva de meteoros 20".
+- "meteoro 500" (área do fogo, até 1000), "meteoro tamanho 30", "meteoro de 30 blocos com área de 400", "chuva de meteoros 20" (a chuva também é mirada: cai em volta do ponto).
 - A antiga chuva de TNT continua: "chuva de tnt" / "bombardeio".
 
 ### ⚫ Buraco negro
@@ -322,7 +324,9 @@ Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive
 - A maré gravitacional **arranca blocos de todo o alcance** e eles voam para dentro; perto do horizonte, tudo some direto. Criaturas são esticadas (espaguetificação) e a sua câmera distorce.
 - **Nada escapa:** dentro do alcance a gravidade arrasta mais rápido do que se consegue voar (até voando no criativo). Subsônico, supersônico, hipersônico, relativístico e **até a velocidade da luz ficam presos**: só foge quem for **mais rápido que a luz** (FTL para cima, veja *Velocidades*); da singularidade, só o imensurável. Isso vale até para você: fique invencível para não morrer lá dentro.
 - **Horizonte de eventos:** 66576776 de dano por tick. **Singularidade:** dano infinito constante.
-- "buraco negro 15" (horizonte, até 100), "buraco negro alcance 300", "aumentar o buraco negro", "apagar o buraco negro". Ele nasce longe o bastante para não te puxar na hora.
+- "buraco negro 15" (horizonte, até 100), "buraco negro alcance 300", "aumentar o buraco negro", "apagar o buraco negro".
+- **A mira:** o desejo abre a mira: a esfera do tamanho dele aparece onde você olha (fora do chão ou da parede em que você mirou; no céu, a uma distância boa), com o anel do alcance da gravidade (roxo). **Roda do mouse:** o tamanho; **Shift + roda:** o alcance. Se você estiver dentro do alcance, a tela avisa (ele vai te puxar). **Clique esquerdo** cria, **clique direito** cancela. "buraco negro agora" nasce direto na sua frente, longe o bastante para não te puxar e nunca enterrado.
+- A lente só entorta a imagem quando o buraco negro está à vista: escondido atrás de um morro (ou dentro do chão) ela some, e na borda da tela ela não estica mais a imagem.
 
 ### ☀ Estrela e supernova
 - "supernova": uma estrela enorme (64 blocos de raio) nasce no céu na sua frente, com a superfície fervendo e a coroa brilhando. Ela incha e avermelha (gigante vermelha), colapsa e **explode**: clarão na tela, tremor, uma bolha de luz se espalhando até 5× o tamanho da estrela, **2500 de dano** em quem ela pegar, tudo pegando fogo e o chão queimando em anel. No centro sobra um pulsar girando.

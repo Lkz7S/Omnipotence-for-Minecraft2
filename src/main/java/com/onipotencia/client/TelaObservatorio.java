@@ -45,6 +45,7 @@ public class TelaObservatorio extends Screen {
                 if (!(mc.screen instanceof TelaObservatorio)) mc.setScreen(new TelaObservatorio());
             }
             case "xray" -> XRay.ligar(c.dados());
+            case "mira" -> MiraCliente.iniciar(c.dados());
             case "forma" -> Metamorfoses.receber(c.dados());
             case "fechar" -> {
                 if (mc.screen instanceof TelaObservatorio) mc.setScreen(null);

@@ -33,8 +33,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Meteoros: "crie um meteoro gigante", "meteoro 500" (área do fogo), "meteoro tamanho 20", "chuva de meteoros 10".
- * O meteoro cai do céu na direção em que você olha; ao bater: cratera, núcleo de rocha derretida,
+ * Meteoros: "crie um meteoro gigante", "meteoro 500" (área do fogo), "meteoro tamanho 20", "meteoro com raio de destruição
+ * 80", "chuva de meteoros 10". O desejo abre a mira (você aponta, a roda do mouse muda o tamanho e a destruição, o clique
+ * lança); "meteoro agora" cai direto onde você olha. Ao bater: cratera do raio de destruição, núcleo de rocha derretida,
  * onda de choque e um incêndio que se espalha em anel até a área pedida (200 blocos se não disser).
  */
 public final class Meteoros {
@@ -62,12 +63,18 @@ public final class Meteoros {
         boolean chuva = d.tem(" chuva", " shower", " lluvia", " varios", " muitos", " many", " meteoros", " meteors",
                 " meteoritos", " asteroides", " asteroids");
         Double tamanho = Numeros.depois(d.texto(), "tamanho", "size", "tamano", "diametro", "grossura");
+        // o raio de destruição (a cratera): "meteoro com raio de destruição 80", "cratera 100", "destruction 60"
+        Double destruicao = Numeros.depois(d.texto(), "destruicao", "destruction", "destruccion", "cratera", "crater", "crateras",
+                "estrago", "impacto", "impact", "devastacao", "devastation");
         Double area = Numeros.depois(d.texto(), "area", "alcance", "raio", "radius", "fogo", "fire", "incendio", "explosao",
                 "explosion", "radio", "fuego");
+        // "raio de destruição 80": o 80 é da destruição, não do fogo
+        if (destruicao != null && destruicao.equals(area) && d.tem(" raio de destru", " raio da cratera", " radius of destru",
+                " radio de destru", " destruction radius")) area = null;
         Double quantidade = chuva ? Numeros.depois(d.texto(), "chuva", "shower", "lluvia", "quantidade", "amount") : null;
         // número solto: na chuva é a quantidade; no meteoro sozinho é a área do fogo
         for (Double v : d.valores()) {
-            if (v.equals(tamanho) || v.equals(area) || v.equals(quantidade)) continue;
+            if (v.equals(tamanho) || v.equals(area) || v.equals(quantidade) || v.equals(destruicao)) continue;
             if (chuva && quantidade == null) quantidade = v;
             else if (area == null) area = v;
             else if (tamanho == null) tamanho = v; // "meteoro de 30 blocos com área de 400"
@@ -78,30 +85,59 @@ public final class Meteoros {
         else if (d.tem(" gigante", " giant", " enorme", " huge", " grande", " big")) r = 10;
         else if (d.tem(" pequen", " small", " mini", " tiny")) r = 3;
         else r = chuva ? 3 : 7;
+        r = Math.max(0.5, Math.min(r, RAIO_MAXIMO));
         double a = Math.max(8, Math.min(area != null ? area : (chuva ? 40 : AREA_PADRAO), AREA_MAXIMA));
         if (a == AREA_MAXIMA && area != null && area > AREA_MAXIMA) {
             Desejos.responder(p, Desejos.msg("meteoro_area_limite", (int) AREA_MAXIMA).withStyle(ChatFormatting.GRAY));
         }
+        double destr = destruicao != null ? destruicao : destruicaoPadrao(r);
+        if (destr > DESTRUICAO_MAXIMA) {
+            Desejos.responder(p, Desejos.msg("meteoro_destruicao_limite", (int) DESTRUICAO_MAXIMA).withStyle(ChatFormatting.GRAY));
+        }
+        destr = Math.max(3, Math.min(destr, DESTRUICAO_MAXIMA));
+        int n = chuva ? (int) Math.max(1, Math.min(quantidade != null ? quantidade : 12, 60)) : 1;
 
-        Vec3 alvo = alvo(p);
+        // sem mira ("meteoro agora"): cai onde você está olhando, como antes; com mira: você escolhe o ponto e clica
+        if (d.tem(" sem mira", " agora", " direto", " now", " instant", " sin mira", " ahora", " ja ", " logo")) {
+            lancarMirado(p, alvo(p), r, destr, a, n);
+            return;
+        }
+        Mira.abrir(p, chuva ? Mira.CHUVA : Mira.METEORO, r * 2.0, destr, a, n);
+    }
+
+    /** O raio da cratera para um meteoro de raio r (quando não se pede outro). */
+    public static double destruicaoPadrao(double r) {
+        return Math.min(48, Math.max(3, r * 2.8));
+    }
+
+    public static final double RAIO_MAXIMO = 100, DESTRUICAO_MAXIMA = 200;
+
+    /** Lança no ponto escolhido (pela mira ou pelo olhar): um meteoro, ou uma chuva em volta do ponto. */
+    public static void lancarMirado(ServerPlayer p, Vec3 alvo, double r, double destruicao, double area, int quantidade) {
+        r = Math.max(0.5, Math.min(r, RAIO_MAXIMO));
+        destruicao = Math.max(3, Math.min(destruicao, DESTRUICAO_MAXIMA));
+        area = Math.max(8, Math.min(area, AREA_MAXIMA));
         ServerLevel nivel = p.serverLevel();
-        if (chuva) {
-            int n = (int) Math.max(1, Math.min(quantidade != null ? quantidade : 12, 60));
+        if (quantidade > 1) {
+            int n = Math.min(quantidade, 60);
             RandomSource sorte = p.getRandom();
+            double espalha = Math.max(24, destruicao * 2.5);
             for (int i = 0; i < n; i++) {
-                Vec3 ponto = alvo.add((sorte.nextDouble() - 0.5) * 120, 0, (sorte.nextDouble() - 0.5) * 120);
-                lancar(p, nivel, ponto, r * (0.6 + sorte.nextDouble() * 0.8), a, 140 + sorte.nextDouble() * 160);
+                double ang = sorte.nextDouble() * Math.PI * 2, dist = Math.sqrt(sorte.nextDouble()) * espalha;
+                Vec3 ponto = alvo.add(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+                double ri = r * (0.6 + sorte.nextDouble() * 0.8);
+                lancar(p, nivel, ponto, ri, area, destruicao * ri / r, 140 + sorte.nextDouble() * 160);
             }
             Desejos.ok(p, "chuva_meteoros", n);
         } else {
-            lancar(p, nivel, alvo, r, a, 160);
-            Desejos.ok(p, "meteoro_caindo", Desejos.formatar(r * 2), Desejos.formatar(a));
+            lancar(p, nivel, alvo, r, area, destruicao, Math.max(160, r * 5));
+            Desejos.ok(p, "meteoro_lancado", Desejos.formatar(r * 2), Desejos.formatar(destruicao), Desejos.formatar(area));
         }
     }
 
     /** Onde vai cair: o bloco que você olha (até 120 blocos, para o meteoro não cair em terra que não está carregada). */
     private static Vec3 alvo(ServerPlayer p) {
-        HitResult hit = p.pick(120.0, 0.0F, false);
+        HitResult hit = p.pick(256.0, 0.0F, false);
         if (hit.getType() != HitResult.Type.MISS) return hit.getLocation();
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 frente = new Vec3(olhar.x, 0, olhar.z);
@@ -111,7 +147,8 @@ public final class Meteoros {
         return new Vec3(x, y, z);
     }
 
-    private static void lancar(ServerPlayer p, ServerLevel nivel, Vec3 alvo, double raio, double area, double alturaQueda) {
+    private static void lancar(ServerPlayer p, ServerLevel nivel, Vec3 alvo, double raio, double area, double destruicao,
+                               double alturaQueda) {
         Vec3 olhar = p.getViewVector(1.0F);
         Vec3 frente = new Vec3(olhar.x, 0, olhar.z);
         frente = frente.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : frente.normalize();
@@ -120,7 +157,7 @@ public final class Meteoros {
         Vec3 vel = alvo.subtract(inicio).normalize().scale(1.6);
         Meteoro m = ModEntities.METEORO.get().create(nivel);
         if (m == null) return;
-        m.configurar(raio, area, vel, p.getUUID());
+        m.configurar(raio, area, destruicao, vel, p.getUUID());
         m.moveTo(inicio.x, inicio.y, inicio.z, 0, 0);
         nivel.addFreshEntity(m);
         nivel.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.0F, 0.4F);
@@ -135,7 +172,7 @@ public final class Meteoros {
         double area = meteoro.area();
         UUID dono = meteoro.dono();
         Player causador = dono == null ? null : nivel.getPlayerByUUID(dono);
-        double raioCratera = Math.min(48, Math.max(3, r * 2.8));
+        double raioCratera = meteoro.destruicao() > 0 ? Math.min(DESTRUICAO_MAXIMA, meteoro.destruicao()) : destruicaoPadrao(r);
 
         // som e luz
         nivel.playSound(null, ponto.x, ponto.y, ponto.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 24.0F, 0.45F);
@@ -211,7 +248,7 @@ public final class Meteoros {
         int ladoX = 2 * cr.r + 1;
         int alturaY = cr.v + cr.r + 1; // de -v (fundo) até +r (o que está em cima: árvores, casas)
         long total = (long) ladoX * ladoX * alturaY;
-        int orcamento = 30000;
+        int orcamento = 60000;
         while (cr.fase < 2 && orcamento-- > 0) {
             if (cr.cursor >= total) {
                 cr.fase++;

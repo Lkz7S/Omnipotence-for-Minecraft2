@@ -854,5 +854,18 @@
   "onipotencia.ajuda.visao_raiox.nome": "Rayos X",
   "onipotencia.ajuda.visao_raiox.ex": "rayos x · xray · apagar rayos x",
   "onipotencia.ajuda.metamorfose.nome": "Metamorfosis",
-  "onipotencia.ajuda.metamorfose.ex": "conviérteme en un lobo · transfórmame en creeper · forma normal"
+  "onipotencia.ajuda.metamorfose.ex": "conviérteme en un lobo · transfórmame en creeper · forma normal",
+  "onipotencia.msg.mira_meteoro": "☄ Apunta donde caerá el meteorito y haz clic. La rueda del ratón cambia el tamaño; Shift + rueda, el radio de destrucción; Ctrl + rueda, el fuego. Clic derecho cancela.",
+  "onipotencia.msg.mira_buraco": "⚫ Apunta donde nacerá el agujero negro y haz clic. La rueda del ratón cambia el tamaño; Shift + rueda, el alcance de la gravedad. Clic derecho cancela.",
+  "onipotencia.msg.meteoro_lancado": "☄ ¡Un meteorito de %s bloques está cayendo! Cráter de %s bloques de radio, fuego hasta %s bloques.",
+  "onipotencia.msg.meteoro_destruicao_limite": "El radio de destrucción llega hasta %s bloques (cráteres mayores congelarían el mundo).",
+  "onipotencia.mira.meteoro": "☄ Meteorito: tamaño %s · destrucción %s · fuego %s",
+  "onipotencia.mira.meteoro.controles": "Clic izquierdo: lanzar · Rueda: tamaño · Shift+rueda: destrucción · Ctrl+rueda: fuego · Clic derecho: cancelar",
+  "onipotencia.mira.chuva": "☄ Lluvia de meteoritos: %s meteoritos · tamaño %s · destrucción %s",
+  "onipotencia.mira.chuva.controles": "Clic izquierdo: lanzar · Rueda: tamaño · Shift+rueda: destrucción · Ctrl+rueda: cuántos · Clic derecho: cancelar",
+  "onipotencia.mira.buraco": "⚫ Agujero negro: radio %s · alcance de la gravedad %s",
+  "onipotencia.mira.buraco.controles": "Clic izquierdo: crear · Rueda: tamaño · Shift+rueda: alcance · Clic derecho: cancelar",
+  "onipotencia.mira.sem_alvo": "Apunta al suelo (lo que esté cargado)",
+  "onipotencia.mira.dentro": "⚠ Estás dentro del alcance de la gravedad: te va a atraer",
+  "onipotencia.mira.cancelada": "Mira cancelada."
 }

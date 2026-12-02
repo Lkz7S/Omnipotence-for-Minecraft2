@@ -29,6 +29,8 @@ public final class Lente {
     private static boolean quebrado = false;
     /** O efeito está ligado agora (o desenho do buraco negro usa para não duplicar a lente). */
     public static boolean ativa = false;
+    /** 0 a 1: o quanto o buraco negro está à vista (suavizado). */
+    private static float visto = 1.0F;
 
     private static void procurar() {
         if (procurou) return;
@@ -118,6 +120,18 @@ public final class Lente {
         }
         ativa = true;
 
+        // escondido atrás do chão ou dentro dele: a lente não pode entortar o terreno na frente (era o "buraco negro
+        // bugado" quando ele nascia enterrado)
+        boolean visivel = true;
+        double dCam = alvo.position().distanceTo(cam);
+        if (mc.player != null && dCam > alvo.raio() * 1.2) {
+            Vec3 ate = cam.add(alvo.position().subtract(cam).scale((dCam - alvo.raio() * 1.05) / dCam));
+            net.minecraft.world.phys.BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(cam, ate,
+                    net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+            visivel = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+        }
+        visto += ((visivel ? 1.0F : 0.0F) - visto) * 0.15F;
+
         Matrix4f proj = event.getProjectionMatrix();
         Matrix4f vista = event.getModelViewMatrix();
         Vec3 centro = alvo.position().subtract(cam);
@@ -138,7 +152,7 @@ public final class Lente {
                 raio = (float) Math.sqrt(dx * dx + dy * dy);
             }
             boolean naTela = cx > -0.6F && cx < 1.6F && cy > -0.6F && cy < 1.6F;
-            forca = naTela ? (float) Math.max(0.0, Math.min(1.0, 1.6 - melhor / 100.0)) : 0.0F;
+            forca = naTela ? (float) Math.max(0.0, Math.min(1.0, 1.6 - melhor / 100.0)) * visto : 0.0F;
         }
         pc.setUniform("CentroX", cx);
         pc.setUniform("CentroY", cy);

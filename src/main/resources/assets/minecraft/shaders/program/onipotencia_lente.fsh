@@ -33,7 +33,13 @@ vec2 lente(vec2 d, float r, float e, float aspecto, vec2 c) {
     float m = clamp(1.0 - (r - Raio) / (alcance - Raio), 0.0, 1.0);
     m = m * m * (3.0 - 2.0 * m);
     vec2 dFinal = mix(d, fonte, m);
-    return clamp(c + dFinal / vec2(aspecto, 1.0), vec2(0.001), vec2(0.999));
+    return c + dFinal / vec2(aspecto, 1.0);
+}
+
+// 1 dentro da tela, caindo a 0 na borda: o que viria de fora da tela não é esticado (antes a borda virava listras)
+float naTela(vec2 uv) {
+    vec2 b = min(uv, vec2(1.0) - uv);
+    return smoothstep(0.0, 0.03, min(b.x, b.y));
 }
 
 void main() {
@@ -52,10 +58,13 @@ void main() {
         return;
     }
     float e = Raio * (0.85 + 0.15 * Forca);
-    float cr = texture(DiffuseSampler, lente(d, r, e, aspecto, c)).r;
-    float cg = texture(DiffuseSampler, lente(d, r, e * 1.015, aspecto, c)).g;
-    float cb = texture(DiffuseSampler, lente(d, r, e * 1.03, aspecto, c)).b;
-    vec3 cor = vec3(cr, cg, cb);
+    vec2 ur = lente(d, r, e, aspecto, c);
+    vec2 ug = lente(d, r, e * 1.015, aspecto, c);
+    vec2 ub = lente(d, r, e * 1.03, aspecto, c);
+    float cr = texture(DiffuseSampler, clamp(ur, vec2(0.001), vec2(0.999))).r;
+    float cg = texture(DiffuseSampler, clamp(ug, vec2(0.001), vec2(0.999))).g;
+    float cb = texture(DiffuseSampler, clamp(ub, vec2(0.001), vec2(0.999))).b;
+    vec3 cor = mix(original.rgb, vec3(cr, cg, cb), naTela(ur) * naTela(ub));
     // ondulação fraquinha do espaço-tempo em volta
     float onda = sin(r * 40.0 / max(Raio, 0.001) - Tempo * 4.0) * 0.5 + 0.5;
     cor *= 1.0 - 0.06 * Forca * onda * smoothstep(Raio * 8.0, Raio * 2.0, r);

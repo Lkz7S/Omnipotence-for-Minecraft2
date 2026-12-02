@@ -33,6 +33,8 @@ public class Meteoro extends Entity {
             SynchedEntityData.defineId(Meteoro.class, EntityDataSerializers.VECTOR3);
 
     private double area = 200;
+    /** O raio da cratera (0 = o padrão para o tamanho). */
+    private double destruicao = 0;
     private UUID dono;
 
     public Meteoro(EntityType<? extends Meteoro> tipo, Level nivel) {
@@ -56,8 +58,9 @@ public class Meteoro extends Entity {
         return new Vec3(v.x, v.y, v.z);
     }
 
-    public void configurar(double raio, double area, Vec3 velocidade, UUID dono) {
-        this.entityData.set(RAIO, (float) Math.max(1.0, Math.min(raio, 40.0)));
+    public void configurar(double raio, double area, double destruicao, Vec3 velocidade, UUID dono) {
+        this.entityData.set(RAIO, (float) Math.max(0.5, Math.min(raio, 100.0)));
+        this.destruicao = destruicao;
         this.entityData.set(VEL, new Vector3f((float) velocidade.x, (float) velocidade.y, (float) velocidade.z));
         this.area = area;
         this.dono = dono;
@@ -65,6 +68,10 @@ public class Meteoro extends Entity {
 
     public double area() {
         return area;
+    }
+
+    public double destruicao() {
+        return destruicao;
     }
 
     public UUID dono() {
@@ -143,6 +150,7 @@ public class Meteoro extends Entity {
         if (tag.contains("Raio")) this.entityData.set(RAIO, tag.getFloat("Raio"));
         if (tag.contains("VX")) this.entityData.set(VEL, new Vector3f(tag.getFloat("VX"), tag.getFloat("VY"), tag.getFloat("VZ")));
         if (tag.contains("Area")) area = tag.getDouble("Area");
+        if (tag.contains("Destruicao")) destruicao = tag.getDouble("Destruicao");
         if (tag.hasUUID("Dono")) dono = tag.getUUID("Dono");
     }
 
@@ -154,6 +162,7 @@ public class Meteoro extends Entity {
         tag.putFloat("VY", v.y);
         tag.putFloat("VZ", v.z);
         tag.putDouble("Area", area);
+        tag.putDouble("Destruicao", destruicao);
         if (dono != null) tag.putUUID("Dono", dono);
     }
 

@@ -37,7 +37,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.18";
+    public static final String VERSAO = "1.19";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -95,7 +95,7 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("13");
+        PayloadRegistrar registrar = event.registrar("14");
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->
@@ -138,6 +138,10 @@ public class Onipotencia {
                 (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.ControleCliente.definir(payload.ativo())));
         registrar.playToClient(com.onipotencia.network.RaioPayload.TYPE, com.onipotencia.network.RaioPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.RaiosCliente.receber(payload)));
+        registrar.playToServer(com.onipotencia.network.MiraPayload.TYPE, com.onipotencia.network.MiraPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) Mira.disparar(sp, payload);
+                }));
         registrar.playToServer(com.onipotencia.network.AzathothAcaoPayload.TYPE, com.onipotencia.network.AzathothAcaoPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer sp) AzathothControle.acao(sp, payload);

@@ -854,5 +854,18 @@
   "onipotencia.ajuda.visao_raiox.nome": "X-Ray",
   "onipotencia.ajuda.visao_raiox.ex": "x-ray · xray · turn off x-ray",
   "onipotencia.ajuda.metamorfose.nome": "Metamorphosis",
-  "onipotencia.ajuda.metamorfose.ex": "turn me into a wolf · become a creeper · morph into a ghast · normal form"
+  "onipotencia.ajuda.metamorfose.ex": "turn me into a wolf · become a creeper · morph into a ghast · normal form",
+  "onipotencia.msg.mira_meteoro": "☄ Aim where the meteor will fall and click. The mouse wheel changes the size; Shift + wheel, the destruction radius; Ctrl + wheel, the fire. Right-click cancels.",
+  "onipotencia.msg.mira_buraco": "⚫ Aim where the black hole will be born and click. The mouse wheel changes the size; Shift + wheel, the gravity reach. Right-click cancels.",
+  "onipotencia.msg.meteoro_lancado": "☄ A %s-block meteor is falling! Crater radius %s blocks, fire up to %s blocks.",
+  "onipotencia.msg.meteoro_destruicao_limite": "The destruction radius goes up to %s blocks (bigger craters would freeze the world).",
+  "onipotencia.mira.meteoro": "☄ Meteor: size %s · destruction %s · fire %s",
+  "onipotencia.mira.meteoro.controles": "Left-click: launch · Wheel: size · Shift+wheel: destruction · Ctrl+wheel: fire · Right-click: cancel",
+  "onipotencia.mira.chuva": "☄ Meteor shower: %s meteors · size %s · destruction %s",
+  "onipotencia.mira.chuva.controles": "Left-click: launch · Wheel: size · Shift+wheel: destruction · Ctrl+wheel: how many · Right-click: cancel",
+  "onipotencia.mira.buraco": "⚫ Black hole: radius %s · gravity reach %s",
+  "onipotencia.mira.buraco.controles": "Left-click: create · Wheel: size · Shift+wheel: reach · Right-click: cancel",
+  "onipotencia.mira.sem_alvo": "Aim at the ground (what is loaded)",
+  "onipotencia.mira.dentro": "⚠ You are inside the gravity reach: it will pull you in",
+  "onipotencia.mira.cancelada": "Aim cancelled."
 }

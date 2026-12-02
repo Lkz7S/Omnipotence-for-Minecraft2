@@ -62,24 +62,38 @@ public final class BuracosNegros {
         }
         double a = alcance != null ? alcance : Math.min(r, BuracoNegro.RAIO_MAXIMO) * 8.0;
 
+        r = Math.max(0.5, Math.min(r, BuracoNegro.RAIO_MAXIMO));
+        // sem mira ("buraco negro agora"): na sua frente, fora do alcance da gravidade, como antes; com mira: você escolhe
+        if (d.tem(" sem mira", " agora", " direto", " now", " instant", " sin mira", " ahora")) {
+            criarEm(p, posicao(p, r, a), r, a);
+            return;
+        }
+        Mira.abrir(p, Mira.BURACO, r, a, 0, 1);
+    }
+
+    /** Cria no ponto escolhido. */
+    public static void criarEm(ServerPlayer p, Vec3 pos, double r, double a) {
+        ServerLevel nivel = p.serverLevel();
         BuracoNegro b = ModEntities.BURACO_NEGRO.get().create(nivel);
         if (b == null) return;
         b.definir(r, a);
         b.setDono(p.getUUID());
-        Vec3 pos = posicao(p, b.raio(), b.alcance());
         b.moveTo(pos.x, pos.y, pos.z, 0, 0);
         nivel.addFreshEntity(b);
         nivel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.AMBIENT, 6.0F, 0.4F);
         Desejos.ok(p, "buraco_criado", Desejos.formatar(b.raio()), Desejos.formatar(b.alcance()));
     }
 
-    /** Na frente de quem pediu, de preferência fora do alcance da gravidade (senão ele já te puxa na hora). */
+    /** Na frente de quem pediu, de preferência fora do alcance da gravidade (senão ele já te puxa na hora), e fora do chão. */
     private static Vec3 posicao(ServerPlayer p, double raio, double alcance) {
         double longe = Math.max(Math.max(16, raio * 3 + 8), Math.min(alcance + 12, 120));
         Vec3 olho = p.getEyePosition();
         Vec3 dir = p.getViewVector(1.0F);
         Vec3 ponto = olho.add(dir.scale(longe));
-        // fica acima do chão o suficiente para o disco aparecer
-        return ponto.add(0, Math.max(2, raio * 1.2), 0);
+        // nunca enterrado: acima do chão daquele ponto o suficiente para o disco aparecer
+        int chao = p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                (int) Math.floor(ponto.x), (int) Math.floor(ponto.z));
+        double y = Math.max(ponto.y, chao + raio * 1.3 + 2);
+        return new Vec3(ponto.x, y, ponto.z);
     }
 }
