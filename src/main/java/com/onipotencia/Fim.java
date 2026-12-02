@@ -399,9 +399,11 @@ public final class Fim {
         campoGerente = campoPorTipo(ServerLevel.class, PersistentEntitySectionManager.class);
         campoTiques = campoPorTipo(ServerLevel.class, EntityTickList.class);
         campoNavegando = campoPorNome(ServerLevel.class, "navigatingMobs");
+        if (campoNavegando == null) campoNavegando = campoPorTipo(ServerLevel.class, java.util.Set.class); // o único Set<…> declarado
         campoVisiveis = campoPorTipo(PersistentEntitySectionManager.class, EntityLookup.class);
         campoSecoes = campoPorTipo(PersistentEntitySectionManager.class, EntitySectionStorage.class);
         campoUuids = campoPorNome(PersistentEntitySectionManager.class, "knownUuids");
+        if (campoUuids == null) campoUuids = campoPorTipo(PersistentEntitySectionManager.class, java.util.Set.class); // o único Set<…> declarado
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
