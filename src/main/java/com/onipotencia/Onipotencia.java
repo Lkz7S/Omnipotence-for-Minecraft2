@@ -37,7 +37,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @Mod(Onipotencia.MODID)
 public class Onipotencia {
     public static final String MODID = "onipotencia";
-    public static final String VERSAO = "1.20";
+    public static final String VERSAO = "1.32";
 
     public Onipotencia(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.ITEMS.register(modEventBus);
@@ -50,40 +50,45 @@ public class Onipotencia {
         modEventBus.addListener(Onipotencia::registrarPacotes);
 
         // Eventos do jogo
-        NeoForge.EVENT_BUS.register(OnipotenciaEvents.class);
-        NeoForge.EVENT_BUS.register(TempoParado.class);
-        NeoForge.EVENT_BUS.register(Maldicoes.class);
-        NeoForge.EVENT_BUS.register(Existencia.class);
-        NeoForge.EVENT_BUS.register(Dimensoes.class);
-        NeoForge.EVENT_BUS.register(Comportamentos.class);
-        NeoForge.EVENT_BUS.register(Controle.class);
-        NeoForge.EVENT_BUS.register(Corpos.class);
-        NeoForge.EVENT_BUS.register(Portais.class);
-        NeoForge.EVENT_BUS.register(Encantos.class);
-        NeoForge.EVENT_BUS.register(Catastrofes.class);
-        NeoForge.EVENT_BUS.register(Apocalipse.class);
-        NeoForge.EVENT_BUS.register(Blindagem.class);
-        NeoForge.EVENT_BUS.register(Aniquilacao.class);
-        NeoForge.EVENT_BUS.register(Regeneracao.class);
-        NeoForge.EVENT_BUS.register(Meteoros.class);
-        NeoForge.EVENT_BUS.register(Telecinese.class);
-        NeoForge.EVENT_BUS.register(Transcendencia.class);
-        NeoForge.EVENT_BUS.register(Hiperespaco.class);
-        NeoForge.EVENT_BUS.register(Leis.class);
-        NeoForge.EVENT_BUS.register(Transmutacao.class);
-        NeoForge.EVENT_BUS.register(Axiomas.class);
-        NeoForge.EVENT_BUS.register(Onze.class);
-        NeoForge.EVENT_BUS.register(Versoes.class);
-        NeoForge.EVENT_BUS.register(Mundos.class);
-        NeoForge.EVENT_BUS.register(Planos.class);
-        NeoForge.EVENT_BUS.register(Azathoth.class);
-        NeoForge.EVENT_BUS.register(AzathothControle.class);
-        NeoForge.EVENT_BUS.register(Fim.class);
-        NeoForge.EVENT_BUS.register(Unico.class);
-        NeoForge.EVENT_BUS.register(Raios.class);
-        NeoForge.EVENT_BUS.register(Reconstrucao.class);
-        NeoForge.EVENT_BUS.register(RaioX.class);
-        NeoForge.EVENT_BUS.register(Metamorfose.class);
+        Vigia.registrar(OnipotenciaEvents.class);
+        Vigia.registrar(TempoParado.class);
+        Vigia.registrar(Maldicoes.class);
+        Vigia.registrar(Existencia.class);
+        Vigia.registrar(Dimensoes.class);
+        Vigia.registrar(Comportamentos.class);
+        Vigia.registrar(Controle.class);
+        Vigia.registrar(Corpos.class);
+        Vigia.registrar(Portais.class);
+        Vigia.registrar(Encantos.class);
+        Vigia.registrar(Catastrofes.class);
+        Vigia.registrar(Apocalipse.class);
+        Vigia.registrar(Blindagem.class);
+        Vigia.registrar(Aniquilacao.class);
+        Vigia.registrar(Regeneracao.class);
+        Vigia.registrar(Meteoros.class);
+        Vigia.registrar(Telecinese.class);
+        Vigia.registrar(Transcendencia.class);
+        Vigia.registrar(Hiperespaco.class);
+        Vigia.registrar(Leis.class);
+        Vigia.registrar(Transmutacao.class);
+        Vigia.registrar(Axiomas.class);
+        Vigia.registrar(Onze.class);
+        Vigia.registrar(Versoes.class);
+        Vigia.registrar(Mundos.class);
+        Vigia.registrar(Planos.class);
+        Vigia.registrar(Azathoth.class);
+        Vigia.registrar(AzathothControle.class);
+        Vigia.registrar(Fim.class);
+        Vigia.registrar(Unico.class);
+        Vigia.registrar(Raios.class);
+        Vigia.registrar(Reconstrucao.class);
+        Vigia.registrar(RaioX.class);
+        Vigia.registrar(Metamorfose.class);
+        Vigia.registrar(ServidorTranscendido.class);
+        Vigia.registrar(Desejos.ComandoProprio.class);
+        Vigia.registrar(MorteContinua.class);
+        Vigia.registrar(EventosCosmicos.class);
+        Vigia.registrar(Abismo.class);
 
         // Tira o limite de 2048 do dano (e de armadura)
         Limites.elevar();
@@ -95,7 +100,17 @@ public class Onipotencia {
     }
 
     private static void registrarPacotes(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("14");
+        PayloadRegistrar registrar = event.registrar("15");
+
+        // ---- Yog-Sothoth e o Ultimate Abyss ----
+        registrar.playToServer(com.onipotencia.network.TelaDeMortePayload.TYPE, com.onipotencia.network.TelaDeMortePayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) MorteContinua.telaForcada(sp, payload.quem());
+                }));
+        registrar.playToClient(com.onipotencia.network.AbismoPayload.TYPE, com.onipotencia.network.AbismoPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.AbismoCliente.receber(payload)));
+        registrar.playToClient(com.onipotencia.network.ApagadasPayload.TYPE, com.onipotencia.network.ApagadasPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.onipotencia.client.AbismoCliente.apagadas(payload.lista())));
 
         // ---- Cliente -> servidor ----
         registrar.playToServer(DesejoPayload.TYPE, DesejoPayload.STREAM_CODEC, (payload, ctx) ->

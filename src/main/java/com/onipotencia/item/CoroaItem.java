@@ -8,7 +8,7 @@ import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
 
-public class CoroaItem extends Item {
+public class CoroaItem extends ItemDaOnipotencia {
     public CoroaItem(Properties properties) {
         super(properties);
     }

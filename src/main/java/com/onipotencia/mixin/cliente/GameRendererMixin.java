@@ -16,6 +16,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+    /** A cada quadro (ver Vigia): os eventos do cliente também voltam se outro mod os tirou. */
+    @Inject(method = "render", at = @At("HEAD"), require = 0)
+    private void onipotencia$vigia(CallbackInfo ci) {
+        com.onipotencia.Vigia.conferir();
+    }
+
     @Inject(method = "renderLevel", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$ponto(CallbackInfo ci) {
         if (Cameras.ponto() || com.onipotencia.client.ControleCliente.cego()) ci.cancel(); // um ponto, ou cego (controlando Azathoth): nada a desenhar

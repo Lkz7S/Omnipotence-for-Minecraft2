@@ -31,7 +31,7 @@ import java.util.List;
  * Shift + clique direito: troca de poder.
  * Tecla V (com ele na mão): troca o jeito de mandar raios (relâmpago, tempestade, corrente, descarga). Ver Raios.
  */
-public class CetroItem extends Item {
+public class CetroItem extends ItemDaOnipotencia {
 
     public enum Poder {
         RAIO("raio", ChatFormatting.YELLOW),

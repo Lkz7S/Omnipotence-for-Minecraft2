@@ -99,8 +99,8 @@ public class TelaObservatorio extends Screen {
         PacketDistributor.sendToServer(new DesejoPayload("#onze " + diretiva, mc.getLanguageManager().getSelected()));
     }
 
-    private Button botao(String chave, int x, int y, int w, Runnable r) {
-        return addRenderableWidget(Button.builder(Component.translatable("onipotencia.onze." + chave), b -> r.run())
+    private Button botao(String chave, int x, int y, int w, com.onipotencia.Acao r) {
+        return addRenderableWidget(Button.builder(Component.translatable("onipotencia.onze." + chave), b -> r.fazer())
                 .bounds(x, y, w, 18).build());
     }
 

@@ -1,0 +1,13 @@
+{
+  "type": "onipotencia:abismo",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "onipotencia:ultimate_abyss",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

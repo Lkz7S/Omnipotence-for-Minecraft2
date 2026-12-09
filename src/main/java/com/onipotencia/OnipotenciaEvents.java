@@ -192,6 +192,11 @@ public final class OnipotenciaEvents {
         if (dano < 0) return;
         double r = Poderes.resistencia(alvo);
         double efetivo = r <= 1.0 ? dano : (Double.isInfinite(r) ? 0.0 : dano / r);
+        // os chefes cósmicos têm a vida de verdade fora do float do jogo (octilhões): compara com ela
+        if (alvo instanceof com.onipotencia.entity.ChefeCosmico cosmica) {
+            cosmica.danoOnipotente(efetivo);
+            return;
+        }
         if (efetivo <= 0 || efetivo < alvo.getHealth() + alvo.getAbsorptionAmount()) return;
         alvo.setAbsorptionAmount(0.0F);
         alvo.setHealth(0.0F);

@@ -21,6 +21,15 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CETRO.get());
                         output.accept(ModItems.COROA.get());
                         output.accept(ModItems.FRUTO_PROIBIDO.get());
+                        output.accept(ModItems.OVO_HEROBRINE.get());
+                        output.accept(ModItems.OVO_WARDEN.get());
+                        output.accept(ModItems.OVO_STEVE_COSMICO.get());
+                        output.accept(ModItems.OVO_NOTCH_COSMICO.get());
+                        output.accept(ModItems.OVO_GALINHA_COSMICA.get());
+                        output.accept(ModItems.OVO_GALINHA_CORROMPIDA.get());
+                        output.accept(ModItems.OVO_HEROBRINE_NORMAL.get());
+                        output.accept(ModItems.OVO_STEVE_NORMAL.get());
+                        output.accept(ModItems.OVO_COSMICO.get());
                     })
                     .build());
 

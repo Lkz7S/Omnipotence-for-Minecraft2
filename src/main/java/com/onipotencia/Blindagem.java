@@ -83,6 +83,12 @@ public final class Blindagem {
     /** Vida que pode ser escrita: imortal nunca fica abaixo do máximo (nem com NaN). */
     public static float vida(Object entidade, float pedida) {
         vVida = true;
+        // vida zerada direto por uma linha que o Yog-Sothoth apagou: não vale
+        if ((Float.isNaN(pedida) || pedida <= 0.0F) && entidade instanceof net.minecraft.server.level.ServerPlayer sp
+                && MorteContinua.vidaApagada(sp)) {
+            float agora = sp.getHealth();
+            return agora > 0.0F ? agora : sp.getMaxHealth();
+        }
         if (!(entidade instanceof LivingEntity v) || !protegido(v)) return pedida;
         float max = v.getMaxHealth();
         return Float.isNaN(pedida) || pedida < max ? max : pedida;
@@ -167,10 +173,10 @@ public final class Blindagem {
     private static int comandoTick = -1;
 
     /** Roda um movimento do próprio mod sem a blindagem atrapalhar. */
-    public static void liberar(Runnable r) {
+    public static void liberar(Acao r) {
         liberado++;
         try {
-            r.run();
+            r.fazer();
         } finally {
             liberado--;
         }

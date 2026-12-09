@@ -53,6 +53,8 @@ public final class Aniquilacao {
     public static final ResourceKey<DamageType> AZATHOTH = chave("azathoth");
     /** Deixou de existir quando Azathoth acordou (o Fim). */
     public static final ResourceKey<DamageType> DESPERTAR = chave("despertar");
+    /** Aniquilado pelo Steve Cósmico (passa pelo criativo, pela armadura e pelas resistências). */
+    public static final ResourceKey<DamageType> COSMICA = chave("aniquilacao_cosmica");
 
     private static ResourceKey<DamageType> chave(String nome) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Onipotencia.MODID, nome));
@@ -115,7 +117,24 @@ public final class Aniquilacao {
     public static boolean aniquilarPor(Entity atacante, Entity alvoBruto, int nivel) {
         if (aniquilando) return false;
         Entity alvo = alvoBruto instanceof PartEntity<?> parte && parte.getParent() != null ? parte.getParent() : alvoBruto;
-        if (alvo == null || alvo == atacante || alvo.isRemoved()) return false;
+        if (alvo == null || alvo == atacante) return false;
+        Object meta = Metapotencia.doCorpo(alvo);
+        if (meta != null) {
+            // o Metapotent Flashfur está além do infinito: só o Absoluto o alcança
+            if (nivel < Numeros.ABSOLUTO) {
+                if (atacante instanceof ServerPlayer p) {
+                    p.displayClientMessage(Desejos.msg("metapotencia_alem").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                }
+                return false;
+            }
+            efeito(alvo, nivel);
+            boolean foi = Metapotencia.apagar(meta);
+            if (foi && atacante instanceof ServerPlayer p) {
+                p.displayClientMessage(Desejos.msg("metapotencia_apagada").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            }
+            return foi;
+        }
+        if (alvo.isRemoved()) return false;
         // o imortal e quem transcendeu a vida não são apagados nem pelo Absoluto
         if (Blindagem.protegido(alvo) || Transcendencia.naoMorre(Transcendencia.leis(alvo))) {
             if (atacante instanceof ServerPlayer p) {
@@ -171,6 +190,8 @@ public final class Aniquilacao {
         if (!v.isDeadOrDying()) Blindagem.escreverVida(v, 0.0F);
         // se mesmo assim ela continua de pé (vida presa por outro mod), sai do mundo
         if (!(v instanceof Player) && v.isAlive()) v.remove(Entity.RemovalReason.KILLED);
+        // chefes que ignoram remove() (Omni-Mobs e outros): o Fim tira do mundo
+        if (!(v instanceof Player) && v.isAlive() && Fim.noMundo(v)) Fim.acabar(v, fonte);
     }
 
     static void apagar(Entity alvo, DamageSource fonte) {
@@ -189,6 +210,8 @@ public final class Aniquilacao {
             alvo.kill();
             if (!alvo.isRemoved()) alvo.remove(Entity.RemovalReason.KILLED);
         }
+        // chefes que ignoram remove() (Omni-Mobs e outros): o Fim tira do mundo
+        if (Fim.noMundo(alvo)) Fim.acabar(alvo, fonte);
     }
 
     /** Outro mod cancelou a morte de quem o transfinito/absoluto mandou morrer: não vale. */

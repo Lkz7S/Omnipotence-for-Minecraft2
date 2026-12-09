@@ -12,7 +12,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public class FrutoProibidoItem extends Item {
+public class FrutoProibidoItem extends ItemDaOnipotencia {
     private static final int DOIS_MINUTOS = 20 * 120;
 
     public FrutoProibidoItem(Properties properties) {

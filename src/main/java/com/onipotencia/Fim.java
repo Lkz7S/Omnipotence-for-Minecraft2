@@ -142,6 +142,9 @@ public final class Fim {
         dados = null;
         ECOS.clear();
         CACADA.clear();
+        synchronized (ADIADOS) {
+            ADIADOS.clear();
+        }
         Dados d = dados(event.getServer());
         if (!d.proibidos.isEmpty()) ALGUM = true;
     }
@@ -151,6 +154,9 @@ public final class Fim {
         dados = null;
         ECOS.clear();
         CACADA.clear();
+        synchronized (ADIADOS) {
+            ADIADOS.clear();
+        }
     }
 
     public static int era(ServerLevel nivel) {
@@ -191,6 +197,8 @@ public final class Fim {
     /** Faz a entidade deixar de existir. true = acabou agora. */
     public static boolean acabar(Entity bruto, DamageSource fonte) {
         Entity e = raiz(bruto);
+        Object meta = Metapotencia.doCorpo(e);
+        if (meta != null) return Metapotencia.apagar(meta); // o corpo do Metapotent Flashfur: acaba o dono
         if (e == null || !(e.level() instanceof ServerLevel nivel)) return false;
         if (acabou(e)) return false; // já acabou
         marcar(e);
@@ -212,6 +220,8 @@ public final class Fim {
      */
     public static boolean apagar(Entity bruto) {
         Entity e = raiz(bruto);
+        Object meta = Metapotencia.doCorpo(e);
+        if (meta != null) return Metapotencia.apagar(meta); // o corpo do Metapotent Flashfur: apaga o dono
         if (e == null || e instanceof Player || !(e.level() instanceof ServerLevel nivel)) return false;
         if (acabou(e)) return true;
         marcar(e);
@@ -228,6 +238,7 @@ public final class Fim {
                 // nada
             }
         }
+        Metapotencia.naoRenascer(e); // Omni-Mobs: o Flashfur comum se põe de volta no mundo sozinho
         sair(e, motivo);
         proibir(nivel, e, onde);
         cacar(nivel, e);
@@ -352,6 +363,7 @@ public final class Fim {
         } catch (Throwable ignored) {
             // nada
         }
+        if (nosTiques(nivel, e)) return true; // ainda age, mesmo que o mundo não a ache mais
         lerCampos();
         try {
             if (campoEndereco != null) {
@@ -409,6 +421,7 @@ public final class Fim {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void arrancar(ServerLevel nivel, Entity e) {
         lerInternos();
+        EntitySection<?> secaoDoEndereco = secaoDoEndereco(e);
         try {
             if (campoTiques != null) ((EntityTickList) campoTiques.get(nivel)).remove(e);
         } catch (Throwable ignored) {
@@ -437,10 +450,225 @@ public final class Fim {
         } catch (Throwable ignored) {
             // nada
         }
+        // Alguns mods (os chefes do Omni-Mobs) travam com mixins todos os métodos acima só para as criaturas deles.
+        // Então ela sai direto das listas por trás desses métodos: ninguém fica no meio para travar.
+        direto(nivel, e, secaoDoEndereco);
         try {
             if (campoEndereco != null) campoEndereco.set(e, EntityInLevelCallback.NULL);
         } catch (Throwable ignored) {
             // nada
+        }
+    }
+
+    // ---- Direto nas listas do mundo (sem passar pelos métodos que outros mods travam) ----
+
+    private static final String MAPA_POR_NUMERO = "it.unimi.dsi.fastutil.ints.Int2ObjectMap";
+    private static List<Field> camposDosTiques;
+    private static Field campoRastreio, campoPedacos, campoPorNumero, campoPorUuid, campoArmazem, campoPorClasse;
+    private static boolean diretosLidos;
+
+    /** As criaturas que não deu para tirar da lista de quem tica (o mundo estava passando por ela): saem no próximo tique. */
+    private static final java.util.Set<Entity> ADIADOS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    private static List<Field> camposPorNomeDeTipo(Class<?> dono, String tipo) {
+        List<Field> l = new ArrayList<>();
+        for (Field f : dono.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !f.getType().getName().equals(tipo)) continue;
+            try {
+                f.setAccessible(true);
+                l.add(f);
+            } catch (Throwable ignored) {
+                // nada
+            }
+        }
+        return l;
+    }
+
+    private static Field umCampo(List<Field> l) {
+        return l.size() == 1 ? l.get(0) : null;
+    }
+
+    private static void lerDiretos() {
+        if (diretosLidos) return;
+        diretosLidos = true;
+        camposDosTiques = camposPorNomeDeTipo(EntityTickList.class, MAPA_POR_NUMERO); // os que ticam agora e a cópia
+        campoRastreio = umCampo(camposPorNomeDeTipo(net.minecraft.server.level.ChunkMap.class, MAPA_POR_NUMERO)); // quem os jogadores veem
+        campoPedacos = umCampo(camposPorNomeDeTipo(ServerLevel.class, MAPA_POR_NUMERO)); // os pedaços de chefes grandes
+        campoPorNumero = umCampo(camposPorNomeDeTipo(EntityLookup.class, MAPA_POR_NUMERO));
+        campoPorUuid = campoPorTipo(EntityLookup.class, java.util.Map.class);
+        campoArmazem = campoPorTipo(EntitySection.class, net.minecraft.util.ClassInstanceMultiMap.class);
+        campoPorClasse = campoPorTipo(net.minecraft.util.ClassInstanceMultiMap.class, java.util.Map.class);
+    }
+
+    /** A seção do chunk em que o mundo guardou a criatura (o endereço dela sabe, mesmo que ela tenha se mexido sem avisar). */
+    private static EntitySection<?> secaoDoEndereco(Entity e) {
+        lerCampos();
+        try {
+            Object endereco = campoEndereco == null ? null : campoEndereco.get(e);
+            if (endereco == null || endereco == EntityInLevelCallback.NULL) return null;
+            for (Field f : endereco.getClass().getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType() != EntitySection.class) continue;
+                f.setAccessible(true);
+                return (EntitySection<?>) f.get(endereco);
+            }
+        } catch (Throwable ignored) {
+            // nada
+        }
+        return null;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void tirarDoMapa(Field campo, Object dono, Object chave, Entity e) {
+        if (campo == null || dono == null) return;
+        try {
+            java.util.Map m = (java.util.Map) campo.get(dono);
+            if (m == null) return;
+            Object v = m.get(chave);
+            // o rastreio guarda um "rastreador" da criatura, não ela mesma (e o número dela é só dela)
+            if (v == e || (campo == campoRastreio && v != null)) m.remove(chave);
+        } catch (Throwable ignored) {
+            // nada
+        }
+    }
+
+    /** Tira da lista de quem tica. false = o mundo está passando pela lista agora (fica para o próximo tique). */
+    @SuppressWarnings({"rawtypes"})
+    private static boolean tirarDosTiques(ServerLevel nivel, Entity e) {
+        if (campoTiques == null || camposDosTiques == null || camposDosTiques.isEmpty()) return true;
+        try {
+            Object lista = campoTiques.get(nivel);
+            List<java.util.Map> mapas = new ArrayList<>();
+            for (Field f : camposDosTiques) {
+                Object m = f.get(lista);
+                if (m == null) continue;
+                for (java.util.Map outro : mapas) if (outro == m) return false; // um deles é o que está sendo percorrido
+                mapas.add((java.util.Map) m);
+            }
+            Integer id = e.getId();
+            for (java.util.Map m : mapas) if (m.get(id) == e) m.remove(id);
+        } catch (Throwable ignored) {
+            // nada
+        }
+        return true;
+    }
+
+    /** Ainda está na lista de quem tica (vai continuar agindo)? */
+    @SuppressWarnings({"rawtypes"})
+    private static boolean nosTiques(ServerLevel nivel, Entity e) {
+        lerInternos();
+        lerDiretos();
+        if (campoTiques == null || camposDosTiques == null) return false;
+        try {
+            Object lista = campoTiques.get(nivel);
+            Integer id = e.getId();
+            for (Field f : camposDosTiques) {
+                Object m = f.get(lista);
+                if (m instanceof java.util.Map mapa && mapa.get(id) == e) return true;
+            }
+        } catch (Throwable ignored) {
+            // nada
+        }
+        return false;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void direto(ServerLevel nivel, Entity e, EntitySection<?> secaoDoEndereco) {
+        lerDiretos();
+        // 1) para de tickar (de agir)
+        if (!tirarDosTiques(nivel, e)) {
+            synchronized (ADIADOS) {
+                ADIADOS.add(e);
+            }
+        }
+        Integer id = e.getId();
+        // 2) os jogadores param de recebê-la
+        try {
+            tirarDoMapa(campoRastreio, nivel.getChunkSource().chunkMap, id, e);
+        } catch (Throwable ignored) {
+            // nada
+        }
+        // 3) os pedaços (chefes grandes)
+        try {
+            if (campoPedacos != null && e.isMultipartEntity() && e.getParts() != null) {
+                java.util.Map pedacos = (java.util.Map) campoPedacos.get(nivel);
+                for (PartEntity<?> parte : e.getParts()) if (pedacos.get(parte.getId()) == parte) pedacos.remove(parte.getId());
+            }
+        } catch (Throwable ignored) {
+            // nada
+        }
+        try {
+            Object gerente = campoGerente == null ? null : campoGerente.get(nivel);
+            if (gerente != null) {
+                // 4) o mundo não a acha mais, nem pelo número nem pelo UUID
+                Object visiveis = campoVisiveis == null ? null : campoVisiveis.get(gerente);
+                if (visiveis != null) {
+                    tirarDoMapa(campoPorNumero, visiveis, id, e);
+                    tirarDoMapa(campoPorUuid, visiveis, e.getUUID(), e);
+                }
+                // 5) sai da seção do chunk (não é mais salva com ele)
+                List<EntitySection<?>> secoes = new ArrayList<>();
+                if (secaoDoEndereco != null) secoes.add(secaoDoEndereco);
+                if (campoSecoes != null) {
+                    EntitySection<?> aqui = ((EntitySectionStorage) campoSecoes.get(gerente)).getSection(SectionPos.asLong(e.blockPosition()));
+                    if (aqui != null && aqui != secaoDoEndereco) secoes.add(aqui);
+                }
+                for (EntitySection<?> s : secoes) tirarDaSecao(s, e);
+                if (campoUuids != null) ((java.util.Set) campoUuids.get(gerente)).remove(e.getUUID());
+            }
+        } catch (Throwable ignored) {
+            // nada
+        }
+        try {
+            if (e instanceof Mob && campoNavegando != null) ((java.util.Set) campoNavegando.get(nivel)).remove(e);
+        } catch (Throwable ignored) {
+            // nada
+        }
+        try {
+            e.updateDynamicGameEventListener(net.minecraft.world.level.gameevent.DynamicGameEventListener::remove);
+        } catch (Throwable ignored) {
+            // nada
+        }
+        try {
+            e.onRemovedFromLevel();
+        } catch (Throwable ignored) {
+            // nada
+        }
+    }
+
+    @SuppressWarnings({"rawtypes"})
+    private static void tirarDaSecao(EntitySection<?> secao, Entity e) {
+        if (campoArmazem == null || campoPorClasse == null) return;
+        try {
+            Object armazem = campoArmazem.get(secao);
+            java.util.Map porClasse = armazem == null ? null : (java.util.Map) campoPorClasse.get(armazem);
+            if (porClasse == null) return;
+            for (Object l : porClasse.values()) {
+                if (l instanceof List lista) lista.removeIf(o -> o == e);
+            }
+        } catch (Throwable ignored) {
+            // nada
+        }
+    }
+
+    /** No começo de cada tique (nenhuma lista do mundo está sendo percorrida): quem ficou para depois sai agora. */
+    public static void comecoDoTique(MinecraftServer server) {
+        List<Entity> fila;
+        synchronized (ADIADOS) {
+            if (ADIADOS.isEmpty()) return;
+            fila = new ArrayList<>(ADIADOS);
+            ADIADOS.clear();
+        }
+        for (Entity e : fila) {
+            try {
+                Metapotencia.naoRenascer(e); // ela ainda ticou uma vez: pode ter se posto de novo na lista de quem renasce
+                if (e.level() instanceof ServerLevel nivel && !tirarDosTiques(nivel, e)) {
+                    synchronized (ADIADOS) {
+                        ADIADOS.add(e);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // nada
+            }
         }
     }
 
@@ -517,6 +745,7 @@ public final class Fim {
         for (Entity e : denovo) {
             marcar(e);
             if (e instanceof LivingEntity v) Blindagem.escreverVida(v, 0.0F);
+            Metapotencia.naoRenascer(e);
             sair(e, Entity.RemovalReason.KILLED);
         }
     }
@@ -579,6 +808,7 @@ public final class Fim {
     @SubscribeEvent
     public static void aoTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        comecoDoTique(server); // (o mixin do servidor já faz isto no começo do tique; aqui é a reserva)
         if (server.getTickCount() % 2 == 0) tickCacada(server);
         if (ECOS.isEmpty() || server.getTickCount() % 20 != 0) return;
         long agora = server.overworld().getGameTime();
@@ -640,7 +870,14 @@ public final class Fim {
     /** Usado no diagnóstico. */
     public static String estado() {
         lerCampos();
+        lerInternos();
+        lerDiretos();
+        // as listas do mundo que o Fim alcança direto (todas ✔ = nenhum mod consegue segurar uma criatura no mundo)
+        boolean direto = campoTiques != null && camposDosTiques != null && camposDosTiques.size() >= 2 && campoRastreio != null
+                && campoPorNumero != null && campoPorUuid != null && campoArmazem != null && campoPorClasse != null
+                && campoGerente != null && campoVisiveis != null && campoSecoes != null && campoUuids != null;
         return (campoMotivo != null ? "✔" : "…") + " motivo  " + (campoEndereco != null ? "✔" : "…") + " endereço  "
+                + (direto ? "✔" : "…") + " direto  "
                 + (dados == null ? 0 : dados.proibidos.size()) + " proibidos";
     }
 }

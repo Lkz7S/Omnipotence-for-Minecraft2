@@ -32,7 +32,7 @@ import java.util.List;
  * Onipotência: /give @s onipotencia:omnipotence
  * Ao usar, o jogador se transforma em Onipotente (para sempre) e recebe o Infinito.
  */
-public class OmnipotenceItem extends Item {
+public class OmnipotenceItem extends ItemDaOnipotencia {
     public OmnipotenceItem(Properties properties) {
         super(properties);
     }
