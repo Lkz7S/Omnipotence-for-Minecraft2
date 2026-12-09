@@ -21,7 +21,7 @@ import java.util.List;
  * Infinito: clique direito abre a tela de desejos (só para quem é Onipotente).
  * A tecla I (configurável) também abre a tela, mesmo sem o item na mão.
  */
-public class InfinitoItem extends Item {
+public class InfinitoItem extends ItemDaOnipotencia {
     public InfinitoItem(Properties properties) {
         super(properties);
     }

@@ -3,6 +3,7 @@ package com.onipotencia;
 import com.onipotencia.network.HitboxPayload;
 import com.onipotencia.network.SincPayload;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -154,8 +155,21 @@ public final class Poderes {
     // ---------------- Hitbox ----------------
 
     public static float hitboxSalva(Entity e) {
-        float m = e.getPersistentData().contains(TAG_HITBOX) ? e.getPersistentData().getFloat(TAG_HITBOX) : 1.0F;
+        CompoundTag t = dadosSeguros(e);
+        float m = t != null && t.contains(TAG_HITBOX) ? t.getFloat(TAG_HITBOX) : 1.0F;
         return m > 0 ? m : 1.0F;
+    }
+
+    /**
+     * Os dados extras da entidade, ou null. Alguns mods (os chefes do Omni-Mobs) devolvem null aqui enquanto a criatura
+     * ainda está sendo construída, e o jogo já pede o tamanho dela nessa hora.
+     */
+    static CompoundTag dadosSeguros(Entity e) {
+        try {
+            return e.getPersistentData();
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** Multiplica a hitbox (caixa de colisão) de uma entidade, sem mudar a aparência nem a câmera. */
@@ -183,7 +197,8 @@ public final class Poderes {
     public static final String TAG_ALTURA = "onipotencia_altura";
 
     public static float alturaSalva(Entity e) {
-        float a = e.getPersistentData().contains(TAG_ALTURA) ? e.getPersistentData().getFloat(TAG_ALTURA) : 1.0F;
+        CompoundTag t = dadosSeguros(e);
+        float a = t != null && t.contains(TAG_ALTURA) ? t.getFloat(TAG_ALTURA) : 1.0F;
         return a > 0 ? a : 1.0F;
     }
 

@@ -1125,6 +1125,18 @@ public final class Desejos {
                 "cria do azathoth", "praga de azathoth", "praga do azathoth", "son of azathoth", "azathoth s son", "azathoths son",
                 "spawn of azathoth", "child of azathoth", "hijo de azathoth", "hijos de azathoth", "cria de azatoth",
                 "filho de azatoth", "filho do azatoth", "son of azatoth", "hijo de azatoth");
+        // os chefes cósmicos (antes de "estrela", "meteoro", "buraco negro", "warden"...)
+        prioridade(def("herobrine_cosmico", true, HerobrineCosmicoComando::comando),
+                "herobrine cosmico", "herobrines cosmicos", "cosmic herobrine", "cosmic herobrines",
+                "entidade cosmica", "entidades cosmicas", "cosmic entity", "cosmic entities", "entidad cosmica");
+        prioridade(def("warden_cosmico", true, WardenCosmicoComando::comando),
+                "warden cosmico", "wardens cosmicos", "cosmic warden", "cosmic wardens");
+        prioridade(def("steve_cosmico", true, ChefeComando::steve),
+                "steve cosmico", "steves cosmicos", "cosmic steve", "cosmic steves");
+        prioridade(def("notch_cosmico", true, ChefeComando::notch),
+                "notch cosmico", "notchs cosmicos", "notches cosmicos", "cosmic notch", "cosmic notches");
+        prioridade(def("galinha_cosmica", true, ChefeComando::galinha),
+                "galinha cosmica", "galinhas cosmicas", "cosmic chicken", "cosmic chickens", "gallina cosmica", "gallinas cosmicas");
         // raio X antes de "raio" (o raio que cai do céu)
         prioridade(def("xray", true, RaioX::comando),
                 "xray", "x-ray", "raio-x", "raiox", "raio x", "raios x", "x ray", "rayos x", "rayo x", "rayos-x", "visao de raio x",
@@ -1385,6 +1397,11 @@ public final class Desejos {
             ajuda(p, null);
             return;
         }
+        if (Abismo.recusa(texto)) {
+            // o Yog-Sothoth não é invocado, nem apagado, nem nada: ele só aparece quando um laço precisa ser desfeito
+            responder(p, Component.translatable("onipotencia.yog.nao_invoca").withStyle(ChatFormatting.DARK_PURPLE));
+            return;
+        }
 
         String primeira = texto.split("\\s+")[0].toLowerCase(Locale.ROOT);
         MinecraftServer server = p.getServer();
@@ -1449,14 +1466,41 @@ public final class Desejos {
     static void comando(ServerPlayer p, String cmd) {
         MinecraftServer server = p.getServer();
         if (server == null) return;
-        CommandSource captor = new CommandSource() {
-            @Override public void sendSystemMessage(Component c) { responder(p, c); }
-            @Override public boolean acceptsSuccess() { return true; }
-            @Override public boolean acceptsFailure() { return true; }
-            @Override public boolean shouldInformAdmins() { return false; }
-        };
-        CommandSourceStack fonte = p.createCommandSourceStack().withSource(captor).withPermission(4);
+        CommandSourceStack fonte = p.createCommandSourceStack().withSource(new Captor(p)).withPermission(4);
         server.getCommands().performPrefixedCommand(fonte, cmd);
+    }
+
+    /** Quem ouve a resposta de um comando de desejo (ela aparece na tela do Infinito). É também a marca de "comando nosso". */
+    static final class Captor implements CommandSource {
+        private final ServerPlayer p;
+
+        Captor(ServerPlayer p) {
+            this.p = p;
+        }
+
+        @Override public void sendSystemMessage(Component c) { responder(p, c); }
+        @Override public boolean acceptsSuccess() { return true; }
+        @Override public boolean acceptsFailure() { return true; }
+        @Override public boolean shouldInformAdmins() { return false; }
+    }
+
+    /**
+     * Um desejo que vira comando não é barrado por outro mod. O pig2mod (Pig2) cancela todo comando que vem do código de
+     * outro mod, e todos os comandos quando um tique do servidor passa de 100 ms; aqui, por último, o comando do desejo
+     * volta a valer. Os comandos dos outros (e os seus digitados) ficam como os outros mods deixaram.
+     */
+    public static final class ComandoProprio {
+        private ComandoProprio() {}
+
+        @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST, receiveCanceled = true)
+        public static void aoComando(net.neoforged.neoforge.event.CommandEvent event) {
+            if (!event.isCanceled()) return;
+            try {
+                if (event.getParseResults().getContext().getSource().source instanceof Captor) event.setCanceled(false);
+            } catch (Throwable ignored) {
+                // nada
+            }
+        }
     }
 
     // =====================================================================
@@ -1784,6 +1828,24 @@ public final class Desejos {
             }
             return;
         }
+        // o Metapotent Flashfur (mod Omni-Mobs) pelo nome: ele não é uma criatura comum, mora fora do mundo
+        if (Metapotencia.presente() && Metapotencia.citado(d.texto())) {
+            if (Metapotencia.todos().isEmpty()) {
+                erro(p, "metapotencia_nenhum");
+                return;
+            }
+            for (Object ser : Metapotencia.todos()) {
+                Vec3 onde = Metapotencia.posicao(ser);
+                if (onde != null && Metapotencia.nivel(ser) instanceof ServerLevel nl) {
+                    nl.sendParticles(ParticleTypes.REVERSE_PORTAL, onde.x, onde.y + 6, onde.z, 300, 3, 5, 3, 0.2);
+                }
+            }
+            int n = 0;
+            for (Object ser : Metapotencia.todos()) if (Metapotencia.apagar(ser)) n++;
+            if (n > 0) ok(p, "metapotencia_apagada");
+            else erro(p, "apagar_resistiu", Component.literal("Metapotent Flashfur"));
+            return;
+        }
         // 2) um tipo de criatura pelo nome: "apague os slimes", "apague os zumbis ao meu redor", "apague esse porco"
         Alvos.Citado citado = Alvos.tipoCitado(d.texto(), d.idioma());
         if (citado != null) {
@@ -1815,6 +1877,16 @@ public final class Desejos {
         // 5) o que você está olhando: criatura ou bloco
         boolean querBloco = !querMob && d.tem(" bloco ", " block ", " bloque ");
         Entity alvo = querBloco ? null : (querMob ? Alvos.entidadeNaMira(p, 128.0) : Alvos.entidadeMirada(p, 128.0));
+        // o Metapotent Flashfur na mira (a caixa dele é bem maior que o corpo que ele deixa no mundo)
+        Object meta = querBloco ? null : Metapotencia.mirado(p, 128.0);
+        if (meta != null && (alvo == null || Metapotencia.doCorpo(alvo) == meta
+                || Metapotencia.distanciaNaMira(p, meta) <= p.getEyePosition().distanceTo(alvo.getBoundingBox().getCenter()))) {
+            Vec3 onde = Metapotencia.posicao(meta);
+            if (onde != null) level.sendParticles(ParticleTypes.REVERSE_PORTAL, onde.x, onde.y + 6, onde.z, 300, 3, 5, 3, 0.2);
+            if (Metapotencia.apagar(meta)) ok(p, "metapotencia_apagada");
+            else erro(p, "apagar_resistiu", Component.literal("Metapotent Flashfur"));
+            return;
+        }
         if (alvo != null) {
             if (protegido(p, alvo)) return;
             if (alvo instanceof ServerPlayer outro) {
@@ -1823,8 +1895,8 @@ public final class Desejos {
                 return;
             }
             Component nome = alvo.getDisplayName();
-            Existencia.apagarEntidade(alvo);
-            ok(p, "entidade_apagada", nome);
+            if (Existencia.apagarEntidade(alvo)) ok(p, "entidade_apagada", nome);
+            else erro(p, "apagar_resistiu", nome);
             return;
         }
         if (querMob) {
@@ -2482,7 +2554,7 @@ public final class Desejos {
     private static final String[] TOPICOS_AJUDA = {
             "poderes", "numeros", "corpo", "efeitos", "itens", "mao", "criaturas", "matar", "alma", "existencia",
             "elementos", "tempo", "mundo", "regras", "destruicao", "viagem", "dimensoes", "quarta", "comportamento", "clones",
-            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "planos", "hiperespaco", "axiomas", "observatorio", "azathoth", "filho", "visao_raiox", "metamorfose", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
+            "controle", "golpe", "niveis", "velocidades", "telecinese", "transcendencia", "transmutacao", "leis", "planos", "hiperespaco", "axiomas", "observatorio", "azathoth", "filho", "herobrine", "warden_cosmico", "steve_cosmico", "notch_cosmico", "galinha_cosmica", "visao_raiox", "metamorfose", "portais", "estruturas", "catastrofes", "espaco", "fim", "comandos", "varios", "outros"};
 
     private static void ajuda(ServerPlayer p, Pedido d) {
         responder(p, Component.translatable("onipotencia.ajuda.titulo").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2719,18 +2791,20 @@ public final class Desejos {
         Entity alvo = Alvos.umDoTipo(p, tipo.get(), 128.0);
         if (alvo == null) { erro(p, "nenhum_perto", tipo.get().getDescription()); return; }
         Component nome = alvo.getDisplayName();
-        Existencia.apagarEntidade(alvo);
-        ok(p, "entidade_apagada", nome);
+        if (Existencia.apagarEntidade(alvo)) ok(p, "entidade_apagada", nome);
+        else erro(p, "apagar_resistiu", nome);
     }
 
     private static void apagarPerto(ServerPlayer p, String[] a) {
         Optional<EntityType<?>> tipo = a.length > 1 ? EntityType.byString(a[1]) : Optional.empty();
         if (tipo.isEmpty() || tipo.get() == EntityType.PLAYER) { erro(p, "criatura_desconhecida"); return; }
         double raio = Math.max(1, Math.min(inteiro(a, 2, 32), 256));
-        List<Entity> perto = p.serverLevel().getEntities((Entity) null, p.getBoundingBox().inflate(raio), x -> x.getType() == tipo.get());
-        for (Entity e : perto) Existencia.apagarEntidade(e);
+        List<Entity> perto = p.serverLevel().getEntities((Entity) null, p.getBoundingBox().inflate(raio),
+                x -> x.getType() == tipo.get() && !(x instanceof net.neoforged.neoforge.entity.PartEntity<?>));
+        int n = 0;
+        for (Entity e : perto) if (Existencia.apagarEntidade(e)) n++;
         if (perto.isEmpty()) erro(p, "nenhum_perto", tipo.get().getDescription());
-        else ok(p, "apagados_perto", perto.size(), tipo.get().getDescription());
+        else ok(p, "apagados_perto", n, tipo.get().getDescription());
     }
 
     private static void apagarTipoBloco(ServerPlayer p, String[] a) {

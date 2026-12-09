@@ -23,14 +23,19 @@ public abstract class CameraMixin {
     protected abstract void setPosition(double x, double y, double z);
 
     @Shadow
-    protected abstract void setRotation(float yRot, float xRot, float roll);
+    protected abstract void setRotation(float yRot, float xRot);
 
     @Inject(method = "setup", at = @At("TAIL"), require = 0)
     private void onipotencia$dimensao(BlockGetter nivel, Entity foco, boolean destacada, boolean invertida, float parcial, CallbackInfo ci) {
         Cameras.Pose p = Cameras.pose(foco, parcial, destacada);
-        if (p == null) return;
+        if (p == null) {
+            Cameras.rollPose = 0.0F;
+            return;
+        }
         this.detached = p.destacada();
-        this.setRotation(p.yaw(), p.pitch(), p.roll());
+        this.setRotation(p.yaw(), p.pitch());
+        // no 1.20.1 a câmera não tem "roll": ele entra no evento de ângulos da câmera (Cameras#angulos)
+        Cameras.rollPose = p.roll();
         this.setPosition(p.x(), p.y(), p.z());
     }
 }

@@ -2,6 +2,7 @@
   "required": false,
   "minVersion": "0.8",
   "package": "com.onipotencia.mixin",
+  "plugin": "com.onipotencia.mixinplugin.GanchosIntactos",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "EntityMixin",
@@ -15,7 +16,13 @@
     "BaseFireBlockMixin",
     "ServerLevelMixin",
     "LevelMixin",
-    "MinecraftServerMixin"
+    "MinecraftServerMixin",
+    "ConnectionMixin",
+    "PlayerListMixin",
+    "StoredUserListMixin",
+    "StoredUserEntryAcesso",
+    "EntitySelectorMixin",
+    "ServerCommonPacketListenerImplMixin"
   ],
   "injectors": {
     "defaultRequire": 0

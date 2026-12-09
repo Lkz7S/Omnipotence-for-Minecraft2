@@ -78,18 +78,19 @@ public final class Transcendencia {
     public static final int INDESTRUTIVEL = 1 << 13; // estado: a vida é "INDESTRUTÍVEL" (sempre cheia, nada a fere)
     public static final int INCLASSIFICAVEL = 1 << 14; // estado: a vida não é um número (getHealth() = NaN)
     public static final int ANIQUILADOR = 1 << 15; // estado de ataque: todo golpe é o Infinito Absoluto
+    public static final int SERVIDOR = 1 << 16;    // acima do servidor: kick, ban, ban-ip, whitelist e comandos de outros não a alcançam
 
     /** "Transcender tudo": tudo menos o ataque (aniquilador), a gravidade e a dimensão (esses se pedem à parte). */
     public static final int TODAS = DANO | REFLEXO | ADAPTACAO | MORTE | EVENTOS | COLISAO | TEMPO | FOGO | EFEITOS | EMPURRAO
-            | INVISIVEL | INCLASSIFICAVEL;
+            | INVISIVEL | INCLASSIFICAVEL | SERVIDOR;
 
     /** As regras que os decretos ligam. */
     public static final int DECRETOS = DANO | REFLEXO | GRAVIDADE | FOGO | EFEITOS | EMPURRAO | INVISIVEL;
 
     private static final int[] BITS = {DANO, REFLEXO, ADAPTACAO, MORTE, EVENTOS, COLISAO, TEMPO, DIMENSAO, GRAVIDADE, FOGO,
-            EFEITOS, EMPURRAO, INVISIVEL, INDESTRUTIVEL, INCLASSIFICAVEL, ANIQUILADOR};
+            EFEITOS, EMPURRAO, INVISIVEL, INDESTRUTIVEL, INCLASSIFICAVEL, ANIQUILADOR, SERVIDOR};
     private static final String[] CHAVES = {"dano", "reflexo", "adaptacao", "morte", "eventos", "colisao", "tempo", "dimensao",
-            "gravidade", "fogo", "efeitos", "empurrao", "invisivel", "indestrutivel", "inclassificavel", "aniquilador"};
+            "gravidade", "fogo", "efeitos", "empurrao", "invisivel", "indestrutivel", "inclassificavel", "aniquilador", "servidor"};
 
     /** A dimensão nativa do Onipotente (vazia, o tempo não passa). */
     public static final ResourceKey<Level> ALEM = ResourceKey.create(Registries.DIMENSION,
@@ -142,7 +143,10 @@ public final class Transcendencia {
         }
         if (!e.level().isClientSide()) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new TranscendenciaPayload(e.getId(), leis));
-            if (e instanceof ServerPlayer sp) Poderes.sincronizarCliente(sp);
+            if (e instanceof ServerPlayer sp) {
+                Poderes.sincronizarCliente(sp);
+                ServidorTranscendido.atualizar(sp, tem(leis, SERVIDOR));
+            }
         }
     }
 
@@ -445,6 +449,7 @@ public final class Transcendencia {
         if (d.tem(" fora do tempo", " outside time", " fuera del tiempo", " atemporal", " timeless")
                 || (contexto && d.tem(" tempo", " time ", " tiempo"))) b |= TEMPO;
         if (contexto && d.tem(" dimens")) b |= DIMENSAO;
+        if (contexto && d.tem(" servidor", " server", " kick", " ban ", " bans", " banir", " banimento", " ban-ip", " banip", " whitelist", " expuls")) b |= SERVIDOR;
         if (d.tem(" sem gravidade", " no gravity", " sin gravedad", " flutua", " float")
                 || (contexto && d.tem(" gravidade", " gravity", " gravedad"))) b |= GRAVIDADE;
         if (contexto && d.tem(" fogo", " fire", " fuego", " queim", " burn")) b |= FOGO;

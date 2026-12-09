@@ -51,6 +51,12 @@ public abstract class LivingEntityMixin implements Transcendivel {
         else if (onipotencia$leis != 0 && Transcendencia.bloquearMorte((LivingEntity) (Object) this)) ci.cancel();
     }
 
+    /** Vida escrita direto nos dados (sem setHealth): se foi uma linha que o Yog-Sothoth apagou, volta na hora. */
+    @Inject(method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V", at = @At("HEAD"), require = 0)
+    private void onipotencia$dadoMudou(net.minecraft.network.syncher.EntityDataAccessor<?> chave, CallbackInfo ci) {
+        com.onipotencia.MorteContinua.dadoMudou((LivingEntity) (Object) this, chave);
+    }
+
     @Inject(method = "remove(Lnet/minecraft/world/entity/Entity$RemovalReason;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$remover(Entity.RemovalReason motivo, CallbackInfo ci) {
         if (Blindagem.bloquearRemocao(this, motivo)) ci.cancel();

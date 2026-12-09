@@ -39,10 +39,14 @@ public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
 
     @Override
     public void render(BuracoNegro e, float yaw, float pt, PoseStack ps, MultiBufferSource buf, int luz) {
-        float r = e.raio();
-        float disco = e.disco();
+        desenhar(this.entityRenderDispatcher, e, e.raio(), e.disco(), pt, ps, buf);
+    }
+
+    /** A sombra, o disco de acreção, o anel de fótons e os arcos (também usado pelos chefes cósmicos). */
+    public static void desenhar(net.minecraft.client.renderer.entity.EntityRenderDispatcher d, net.minecraft.world.entity.Entity e,
+                                float r, float disco, float pt, PoseStack ps, MultiBufferSource buf) {
         float tempo = (e.tickCount + pt) / 20.0F;
-        Vec3 camera = this.entityRenderDispatcher.camera.getPosition();
+        Vec3 camera = d.camera.getPosition();
         double ex = Mth.lerp(pt, e.xo, e.getX()), ey = Mth.lerp(pt, e.yo, e.getY()), ez = Mth.lerp(pt, e.zo, e.getZ());
         float cx = (float) (camera.x - ex), cy = (float) (camera.y - ey), cz = (float) (camera.z - ez);
         Matrix4f m = ps.last().pose();
@@ -53,7 +57,7 @@ public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
         // 2) Sem a lente de verdade: um halo escuro em volta (a luz sendo engolida)
         if (!Lente.ativa) {
             ps.pushPose();
-            ps.mulPose(this.entityRenderDispatcher.cameraOrientation());
+            ps.mulPose(d.cameraOrientation());
             halo(ps.last().pose(), buf.getBuffer(TiposDesenho.ESCURO), r);
             ps.popPose();
         }
@@ -72,7 +76,7 @@ public class BuracoNegroRenderer extends EntityRenderer<BuracoNegro> {
 
         // 4) Anel de fótons + (sem shader) a imagem do disco de trás curvada pela gravidade
         ps.pushPose();
-        ps.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        ps.mulPose(d.cameraOrientation());
         Matrix4f b = ps.last().pose();
         float distCam = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
         float deLado = distCam < 1.0E-3F ? 1.0F : 1.0F - Math.abs(cy / distCam);

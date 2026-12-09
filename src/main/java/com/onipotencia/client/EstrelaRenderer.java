@@ -90,12 +90,12 @@ public class EstrelaRenderer extends EntityRenderer<Estrela> {
         ps.popPose();
     }
 
-    private static int[] mistura(int[] a, int[] b, float t) {
+    static int[] mistura(int[] a, int[] b, float t) {
         return new int[]{(int) Mth.lerp(t, a[0], b[0]), (int) Mth.lerp(t, a[1], b[1]), (int) Mth.lerp(t, a[2], b[2])};
     }
 
     /** Esfera com granulação animada e escurecimento de borda. */
-    private static void superficie(Matrix4f m, VertexConsumer vc, float r, float tempo, Vector3f cam, int[] centro, int[] borda) {
+    static void superficie(Matrix4f m, VertexConsumer vc, float r, float tempo, Vector3f cam, int[] centro, int[] borda) {
         int lat = 28, lon = 52;
         for (int i = 0; i < lat; i++) {
             float t0 = (float) Math.PI * i / lat, t1 = (float) Math.PI * (i + 1) / lat;
@@ -125,7 +125,7 @@ public class EstrelaRenderer extends EntityRenderer<Estrela> {
     }
 
     /** Coroa: brilho em volta, com raios irregulares que mexem. */
-    private static void coroa(Matrix4f m, VertexConsumer vc, float r, float tempo, int[] cor, float forca) {
+    static void coroa(Matrix4f m, VertexConsumer vc, float r, float tempo, int[] cor, float forca) {
         int fatias = 120;
         for (int j = 0; j < fatias; j++) {
             float f0 = (float) (2 * Math.PI) * j / fatias, f1 = (float) (2 * Math.PI) * (j + 1) / fatias;
@@ -142,7 +142,7 @@ public class EstrelaRenderer extends EntityRenderer<Estrela> {
         return Math.max(0, s);
     }
 
-    private static void quadAnel(Matrix4f m, VertexConsumer vc, float r0, float e0, float e1, float f0, float f1, int[] dentro, int[] fora) {
+    static void quadAnel(Matrix4f m, VertexConsumer vc, float r0, float e0, float e1, float f0, float f1, int[] dentro, int[] fora) {
         vc.addVertex(m, r0 * Mth.cos(f0), r0 * Mth.sin(f0), 0).setColor(dentro[0], dentro[1], dentro[2], dentro[3]);
         vc.addVertex(m, e0 * Mth.cos(f0), e0 * Mth.sin(f0), 0).setColor(fora[0], fora[1], fora[2], fora[3]);
         vc.addVertex(m, e1 * Mth.cos(f1), e1 * Mth.sin(f1), 0).setColor(fora[0], fora[1], fora[2], fora[3]);
@@ -193,7 +193,7 @@ public class EstrelaRenderer extends EntityRenderer<Estrela> {
         feixe(m, brilho, new Vector3f(eixo).negate(), nucleo, r * 4.0F, cam);
     }
 
-    private static void casca(Matrix4f m, VertexConsumer vc, float raio, int[] cor, int alfa, Vector3f cam) {
+    static void casca(Matrix4f m, VertexConsumer vc, float raio, int[] cor, int alfa, Vector3f cam) {
         if (alfa <= 0 || raio <= 0.1F) return;
         int lat = 24, lon = 48;
         for (int i = 0; i < lat; i++) {
@@ -218,7 +218,7 @@ public class EstrelaRenderer extends EntityRenderer<Estrela> {
         vc.addVertex(m, x, y, z).setColor(cor[0], cor[1], cor[2], a);
     }
 
-    private static void feixe(Matrix4f m, VertexConsumer vc, Vector3f eixo, float base, float comprimento, Vector3f cam) {
+    static void feixe(Matrix4f m, VertexConsumer vc, Vector3f eixo, float base, float comprimento, Vector3f cam) {
         Vector3f lado = new Vector3f(eixo).cross(cam).normalize().mul(base);
         Vector3f ponta = new Vector3f(eixo).mul(comprimento);
         vc.addVertex(m, -lado.x, -lado.y, -lado.z).setColor(200, 225, 255, 230);

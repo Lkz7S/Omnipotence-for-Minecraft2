@@ -14,6 +14,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerPlayerMixin {
     @Inject(method = "die(Lnet/minecraft/world/damagesource/DamageSource;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void onipotencia$morrer(DamageSource fonte, CallbackInfo ci) {
-        if (Blindagem.bloquearMorte(this) || Transcendencia.bloquearMorte((ServerPlayer) (Object) this)) ci.cancel();
+        if (Blindagem.bloquearMorte(this) || Transcendencia.bloquearMorte((ServerPlayer) (Object) this)) {
+            ci.cancel();
+            return;
+        }
+        // o que o Yog-Sothoth apagou (ou o próprio domínio dele) não mata o onipotente
+        ServerPlayer eu = (ServerPlayer) (Object) this;
+        if (com.onipotencia.Abismo.noDominio(eu.level()) || com.onipotencia.MorteContinua.morteApagada(eu, fonte)) {
+            ci.cancel();
+            com.onipotencia.MorteContinua.salvar(eu);
+        }
     }
 }

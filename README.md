@@ -119,11 +119,90 @@ A vítima perde o controle do corpo (não anda, não ataca, não usa nada) e tom
 
 ### 🕳 Apagamento existencial
 - **Jogador:** "apagar Steve". Ele some e vira um espírito preso no Limbo (Vazio Absoluto), sem poder renascer nem interagir, mesmo se sair e voltar, até você dizer "restaurar Steve".
-- **Uma criatura:** "apague esse mob" (o que você olha) ou "apague o zumbi" (o mais perto). Some sem morrer nem dropar nada.
+- **Uma criatura:** "apague esse mob" (o que você olha) ou "apague o zumbi" (o mais perto). Some sem morrer nem dropar nada, e não volta. Vale para chefes de outros mods: o apagamento não usa o `discard()` (que eles reescrevem para não sumir), e sim o mesmo caminho do Fim de Azathoth. Desde a 1.22 vale também para os chefes que travam a saída do mundo com mixins (como os do Omni-Mobs, que ficavam invisíveis mas continuavam agindo): eles saem direto das listas do mundo (quem age, quem é visto, a seção do chunk), por trás dos métodos que esses mods travam, e não renascem sozinhos. Mirar num pedaço de um chefe grande apaga o chefe inteiro.
 - **Os de perto:** "apague os slimes ao meu redor", "apague os zumbis num raio de 10". Só os de perto somem; a espécie continua nascendo.
 - **Espécie inteira:** "apagar os zumbis" / "apagar todos os zumbis". Todos somem e **nunca mais nascem** (nem natural, nem ovo, nem spawner, nem comando). "restaurar zumbis" traz de volta.
 - **Blocos:** "apagar esse bloco", "apagar pedra" (toda pedra num raio de 16), "apagar tudo num raio de 10".
 - "restaurar tudo" desfaz todos os apagamentos.
+
+### 🛡 Transcender o servidor
+"transcender servidor" (ou "transcender kick/ban") é uma transcendência como as outras ("transcender tudo" também a inclui; "destranscender servidor" tira). Com ela o servidor deixa de mandar em você:
+- **Kick:** nenhum desconectar forçado passa (/kick, kick de outros mods ou chefes, kick por voar ou por ficar parado). Sair por conta própria, a conexão cair e o servidor desligar continuam funcionando.
+- **Ban e ban-ip:** não entram na lista. Se você já estava banido, fora da whitelist ou o servidor estiver cheio, entra mesmo assim.
+- **Deop e whitelist remove:** não te tiram.
+- **Comandos dos outros:** nos comandos de outros jogadores, do console, de blocos de comando e de mods, @a, @p, @e e o seu nome não te acham (por exemplo o `kill @a` de um chefe). Os seus próprios comandos continuam valendo para você.
+
+### ♾ Onipotência contra Metapotência (Omni-Mobs)
+O **Metapotent Flashfur** do mod Omni-Mobs não é uma criatura comum: ele mora numa lista protegida do próprio Omni-Mobs, fora do mundo, e deixa no mundo só um "corpo" para os outros mirarem. Enquanto ele existe, o Omni-Mobs também troca o barramento de eventos por um que engole os tiques (por isso Azathoth e outras coisas do mod paravam perto dele). Desde a 1.21 a Onipotência alcança o Flashfur de verdade (com código próprio, nada copiado do Omni-Mobs; sem o Omni-Mobs instalado nada disso faz efeito):
+- **Apagamento existencial:** "apague o Metapotent Flashfur" / "apague o flashfur" (pelo nome) ou "apague isso" olhando para ele.
+- **Golpe Absoluto:** bater nele com dano absoluto o apaga. Infinito e transfinito não bastam: ele está além do infinito.
+- **Azathoth:** se o Flashfur encostar no corpo ou nos tentáculos de Azathoth, é devorado; e o despertar de Azathoth o apaga quando a onda passa por ele. Isso roda direto no tique do servidor, por fora do barramento que o Flashfur sequestra.
+- Quando ele some, o Omni-Mobs devolve o barramento normal e tudo do mod volta a andar.
+
+### 🐷 Contra mods que desligam os outros (Pig2 / pig2mod)
+O **pig2mod** (Pig2) mexe em todos os outros mods quando o jogo abre e durante o jogo. Desde a 1.24 a Onipotência resiste:
+- **Os eventos voltam:** o Pig2 desliga os eventos de todos os outros mods quando sobra um "pedaço da tela" escondido sem o aviso de fim. A Onipotência esconde os corações quando você está inclassificável (o "transcender tudo"), e era isso que fazia ele desligar a tecla I, o dano das armas pedidas e o resto. Agora a Onipotência manda o aviso de fim junto (as contas dele fecham), e um vigia confere 10 vezes por segundo se os eventos dela continuam lá; se outro mod tirar, eles voltam na hora.
+- **Os ganchos voltam:** na abertura do jogo o Pig2 apaga os ganchos (@Inject) dos mixins dos outros mods. A Onipotência confere os dela logo depois e devolve o que sumiu (vida e morte, transcendência, atravessar paredes, câmeras...).
+- **Os desejos que viram comando não são barrados**, mesmo quando o Pig2 cancela comandos de outros mods ou com o servidor pesado.
+- Os itens e as telas da Onipotência não usam mais o que o Pig2 esvazia (métodos com Runnable, itens filhos diretos de Item).
+- Quando algo assim acontece, aparece um aviso no chat (uma vez por mundo).
+
+### 🐙 Yog-Sothoth e o Ultimate Abyss
+O **Yog-Sothoth** não pode ser invocado, nem apagado, nem nada (pedir isso ao Infinito só recebe uma recusa). Ele aparece sozinho quando o onipotente cai numa **morte contínua**:
+- **Quando:** 3 mortes seguidas, cada uma até 20 s depois de voltar à vida, **ou** a mesma causa matando 3 vezes em 3 minutos. Conta morte de verdade, vida zerada direto por outro mod e tela de morte aberta à força por outro mod (presa na tela conta de novo a cada 8 s).
+- **O que acontece:** a tela de morte para, e você aparece no **Ultimate Abyss**, o domínio dele: chão invisível, tudo escuro, centenas de universos no céu (em aglomerados, como uma espuma de multiverso), e no centro o Yog-Sothoth, gigante (uns 1100 blocos de largura, a uns 800 blocos de você) e imóvel, **olhando para você**: o rosto dele é a esfera de vidro (o olho), e ele fica virado para quem está no domínio (se você andar, ele te acompanha devagar com o olhar). O corpo é um **modelo 3D de verdade** (60 mil triângulos reduzidos sem estragar a textura, textura 2048×2048 com mipmaps, sem o pedaço de céu que vinha no modelo), com mais 16 tentáculos com ventosas em volta. O núcleo e a esfera ficam parados; os tentáculos do modelo e os extras ondulam devagar. Lá nada te machuca.
+- **Ele fala com você no chat** (com falas já escritas): quantas vezes você morreu, o que te matava e qual era a linha de código de outro mod que fazia isso.
+- **Depois de uns 50 segundos** você volta para onde estava, e aquela morte contínua foi **apagada do código** para você: o tipo de dano + quem causou, a classe do outro mod que matava e **o mod inteiro dela** (um mod costuma matar por vários caminhos, como o Flashfur do Omni-Mobs). Dano, morte, vida zerada (até escrita direto nos dados, sem setHealth) e tela de morte forçada vindas dali deixam de valer. Isso fica guardado no jogador para sempre (sobrevive à morte e a sair do mundo).
+- **Tela de morte presa:** se a tela de morte ficar aberta com você vivo (o "Renascer" não funciona), ela fecha sozinha; se o cliente achar que você morreu e o servidor não, o servidor manda a vida certa e a tela fecha.
+- **Cada visita é diferente e te deixa mais forte (Resistência do Abismo).** Ele tem falas próprias para a 2ª, 3ª, 4ª e 5ª visita em diante (conta as mortes desta vez e o total desde a primeira), e cada visita é um nível a mais:
+  - **Nível 2:** só **50%** da dor passa, e nenhum outro mod zera a sua vida por fora (sem dano), mesmo um mod que ainda não te prendeu.
+  - **Nível 3:** só **25%** da dor passa, e nenhuma morte vinda do código de outro mod vale.
+  - **Nível 4:** só **12,5%** da dor passa, e telas de morte abertas à força por outro mod nem aparecem.
+  - **Nível 5 em diante:** a dor cai pela metade a cada visita (6,25%, 3,125%...) e **nenhum dano vindo do código de outro mod** te toca.
+  - O nível fica guardado no jogador para sempre e aparece no fim da conversa. A onipotência em si não muda: os níveis só se somam a ela.
+
+### 🌌 Os Cósmicos (regras de todos)
+- **Hostis com tudo:** caçam jogadores **e mobs** (animais, monstros, aldeões...) para matar; só não atacam os outros cósmicos nem os servos deles.
+- **O dano de cada ataque é a própria vida do chefe** (87 octilhões o Herobrine, 55 o Warden, 585 o Steve, 1 a Galinha): finito, mas mata qualquer coisa normal de uma vez. O Onipotente continua imortal.
+- **Buraco negro (todos):** cada um cria um buraco negro com disco de acreção que puxa tudo por **10 segundos**, corrói quem chega no centro (com o dano finito do chefe) e colapsa no fim.
+- **Invocações:** o Warden Cósmico chama **Wardens normais** (saem do chão já com raiva do alvo), o Herobrine Cósmico invoca o **Herobrine normal** (o Steve de olhos brancos acesos, rápido, que some e aparece atrás de você) e o Steve Cósmico invoca **dois Steves do tamanho de um jogador a cada dois minutos**. Os servos não atacam os cósmicos.
+
+### ✦ Herobrine Cósmico (chefe de 87 octilhões de vida)
+"invocar o herobrine cósmico" (ou "2 herobrines cósmicos", ou o **ovo** no inventário criativo, ou `/summon onipotencia:herobrine_cosmico`) abre um portal na sua frente e ele sai flutuando: o dobro do tamanho de um jogador, sempre aceso, com poeira de estrelas e um anel girando na cintura.
+- **A skin é a da imagem, em alta e em 3D:** a skin tem 512×512 (8× a normal), com a frente e as costas tiradas direto da imagem (a galáxia no peito, os olhos acesos, as estrelas, os punhos claros), e **cada pixel é um cubinho saltado** (como as camadas 3D das skins): o que brilha mais (estrelas, galáxia) salta mais e brilha por cima.
+- **87 octilhões de vida** (87 × 10²⁷). Todo dano tira o valor exato. O golpe de um Onipotente só o derruba de uma vez se o dano da arma passar de toda a vida que ele ainda tem ("dano 1e29" ou "dano infinito" derrubam; "dano 1e20" tira só um pedaço).
+- **Super agressivo:** quase não descansa entre um poder e outro, **repete o mesmo poder em sequência** (dois ou três buracos de minhoca seguidos, várias chuvas de meteoros...) e, na última fase, solta uma leva de meteoros junto com cada poder. Dano alto (300 por golpe, e os poderes passam disso).
+- **Poderes de verdade no mundo** (nenhum quebra blocos): ✦ **Punho Estelar** · ☄ **Chuva de Meteoros** (rochas em brasa com cauda de fogo, mirando onde você vai estar, explodindo no chão) · ⚫ **Singularidade** (um buraco negro com disco de acreção e anel de fótons, puxando tudo por 5 s e colapsando) · ✷ **Supernova** (uma estrela cresce na frente dele, fica vermelha e explode numa casca de luz) · ✧ **Constelação** (sete estrelas ligadas por linhas que acendem e prendem quem está dentro; duas de uma vez nas fases finais) · ⚡ **Raio de Quasar** (um feixe de luz de verdade que varre o chão; dois feixes cruzando nas fases finais) · ⇅ **Colapso Gravitacional** · ◎ **Buraco de Minhoca** (portais de verdade; ele some e aparece atrás de você, várias vezes seguidas) · ☁ **Nebulosa** (uma nuvem colorida que cega e corrói) · ✺ **Big Bang** (abaixo da metade: tudo escurece, a estrela encolhe até um ponto e uma casca de luz varre 70 blocos).
+
+### ◉ Warden Cósmico (chefe de 55 octilhões de vida, uns 140 blocos de altura)
+"invocar o warden cósmico" (ou o **ovo**, ou `/summon onipotencia:warden_cosmico`): o chão treme e ele **sai da terra** uns 90 blocos à sua frente, com a animação do Warden emergindo, em tamanho gigante (o corpo do Warden em 48×: **uns 140 blocos de altura**).
+- **A pele é de espaço:** feita na hora a partir das texturas do próprio Warden do jogo (azul-noite, violeta, nebulosas e estrelas), com as veias acesas em ciano e violeta, as pintas pulsando e o coração batendo.
+- **55 octilhões de vida**, com a mesma regra do dano exato e do golpe onipotente.
+- **Anda por cima de tudo** (passa pelos morros e pelas construções sem quebrar nada) e **cada passo treme o chão** e joga para cima quem estiver perto do pé.
+- **Os golpes do Warden, gigantes:** ◉ **Esmagar** (os braços descem e o chão explode em volta do alvo) · ◉ **Estrondo Sônico** (carrega no peito e solta um feixe de anéis que atravessa até 240 blocos, ignorando armadura; **três de uma vez** nas fases finais) · ◉ **Rugido** (ondas que derrubam e escurecem tudo).
+- **E os novos:** ◉ **Pisão** (a onda corre 60 blocos pelo chão e joga tudo para cima) · ◉ **Chuva de Almas** (rochas de fogo de alma caindo do céu) · ◉ **Espinhos de Sculk** (saem do chão em fila até cada jogador e um enorme embaixo dele) · ◉ **Fome do Vazio** (as costelas se abrem e um buraco negro no peito puxa tudo num raio de 90 blocos, depois explode) · ◉ **Agarrar** (pega você na mão, aperta e arremessa longe) · e, da metade da vida para baixo, **o coração bate**: cada batida escurece o mundo e uma onda fere em volta.
+- Ao morrer, cai e deixa 16 estrelas do Nether, fragmentos de eco e catalisadores de sculk. "matar o warden cósmico" o manda de volta ao vazio.
+
+### ⚡ Steve Cósmico (chefe de 585 octilhões de vida, 50 blocos de altura)
+"invocar o steve cósmico" (ou o **ovo**, ou `/summon onipotencia:steve_cosmico`): um raio cai e ele se ergue, o Steve com **50 blocos de altura**, feito de espaço (a pele do Steve virada em cosmos na hora, **em alta, 512x512**: camisa de nebulosa ciano, calça de galáxia índigo, rosto de nebulosa magenta-violeta, cabelo de vazio estrelado, uma **galáxia em espiral no peito**, estrelas com brilho em cruz e olhos acesos) e **em 3D** (cada pixel um cubinho).
+- **585 octilhões de vida** e o dano de cada golpe é essa vida inteira. **O golpe dele passa até pelo modo criativo** (mata no criativo sem precisar de /kill), e ele **resiste ao /kill**.
+- ⚡ **Soco** · ⚡ **Investida** (três avanços seguidos, rapidíssimos, atropelando tudo) · ⚡ **Chuva de Raios** (dezenas de raios caindo em quem estiver em volta, sem pôr fogo no mundo) · ⚡ **Feixes de Luz** (dos olhos; dos olhos e das mãos nas fases finais) · ⚡ **Explosões Cósmicas** (estrelas que nascem no ar e explodem em cascas de luz) · ⚡ **Buraco Negro** · ⚡ **Invocar Steves** (dois a cada dois minutos).
+
+### ▣ Notch Cósmico (chefe de vida infinita)
+"invocar o notch cósmico" (ou o **ovo**, ou `/summon onipotencia:notch_cosmico`): linhas de código descem do céu e ele é compilado, o dobro do tamanho de um jogador, flutuando, com uma **pele original de espaço e código** (vazio com nebulosa verde, linhas de código descendo pelo corpo, "{ }" aceso no peito, olhos verdes) em 3D e um **anel de código** girando em volta.
+- **Vida infinita (∞):** nada finito tira dela, e nem um golpe só infinito (∞ − ∞ continua ∞). Só o que está **além do infinito** (o golpe **ℵ transfinito** ou **Ω absoluto** do Onipotente) o derruba. Resiste ao /kill.
+- **Todo ataque dele é dano infinito** (o ∞ do mod: passa pelo criativo, armadura, encantamentos, efeitos e totem).
+- **Ritmo:** cada coisa que ele faz leva **no máximo 1 segundo**, e passado esse segundo ele já pode fazer de novo.
+- ▣ **Golpe Infinito** (o "M1" dele, uma vez por segundo) · ▣ **/tp** (some e aparece atrás do alvo, e já emenda o golpe) · ▣ **Chuva de Código** (colunas de caracteres caindo em volta do alvo por 4 s; quem fica dentro é apagado) · ▣ **Jaula de Código** (barras de código prendem o alvo; em 2 s ela "compila") · ▣ **delete()** (escreve "delete(alvo);" em cima do alvo, e meio segundo depois ele deixa de existir) · ▣ **Feixe de Dados** · ▣ **Zona de Glitch** (5 s jogando quem está dentro de um lado para o outro, cego e tonto; quando trava, apaga quem ficou) · ▣ **void** (buraco negro de 10 s).
+- A barra dele é verde de terminal, com zeros e uns correndo dentro e a vida "∞ / ∞". Ao cair, deixa maçãs douradas encantadas, estrelas do Nether e um bloco de comando.
+
+### 🥚 Galinha Cósmica (chefe de 1 octilhão de vida)
+"invocar a galinha cósmica" (ou "2 galinhas cósmicas", ou o **ovo**): uma galinha de uns 4 blocos feita de nebulosa e estrelas, com a crista magenta e o bico dourado acesos.
+- **Taca ovos cósmicos:** se o ovo **acerta**, o dano é a vida dela inteira (1 octilhão); se **erra** (cai no chão), nasce ali uma **Galinha Corrompida** (vermelho-escuro e preto, olhos vermelhos acesos, 60 de vida) que sai **bicando o jogador**.
+- 🥚 **Bicada** · 🥚 **Ovos Cósmicos** (rajadas de três; mais nas fases finais) · 🥚 **Chuva de Ovos** (ovos jogados para o alto caindo em volta do alvo) · 🥚 **Ovo-Buraco-Negro** (vira um buraco negro de 10 s onde cair).
+
+### 📊 Barras de vida dos chefes
+As barras do Herobrine Cósmico, do Warden Cósmico, do Steve Cósmico, do Notch Cósmico e da Galinha Cósmica são desenhadas do nosso jeito (a barra normal some só para eles): raios de luz girando atrás, o nome em negrito com as cores correndo letra por letra, a barra larga com moldura, degradê, estrelas e um brilho que passa, o **rastro branco do dano** (o pedaço que acabou de ser tirado some devagar), a vida exata em cima ("86,99 octilhões / 87,00 octilhões") e a fase embaixo. A do Herobrine é violeta e azul, a do Warden ciano (pulsando no ritmo do coração), a do Steve azul e dourada, a do Notch verde de terminal ("∞ / ∞") e a da Galinha rosa e violeta.
 
 ### 🌌 Manipulação de dimensões
 - **Viajar:** "vazio" (Vazio Absoluto), "reino celestial" (ilhas flutuantes), além de nether, end e mundo normal.
@@ -236,8 +315,10 @@ O Fim foi escrito do zero para este mod. Não é dano, é deixar de existir, em 
 - **Vida 0** escrita direto no dado sincronizado.
 - **Jogador:** morte de verdade; se outro mod cancelar a morte, ela é descancelada; se o `die()` for barrado antes de tudo, a tela de morte vai assim mesmo.
 - **Criatura:** sai do mundo **sem passar** por `remove()`, `discard()` ou `kill()` (que outros mods podem reescrever): o motivo da remoção é escrito direto no campo e o lugar dela no mundo é desfeito na hora. Sem restos: nada cai e slime não se divide.
-- **Não volta:** o UUID fica proibido de entrar em qualquer mundo de novo (salvo no mundo), e cópias do mesmo tipo que aparecem no mesmo lugar logo depois também não entram.
-- O que ele devora (sem querer, ou ao acaso) também passa pelo Fim.
+- **Conferido:** depois da saída o mod confere se ela saiu mesmo. Se outro mod travou a saída no meio, ela é arrancada à força das listas do mundo, os jogadores recebem o "sumiu" e as barras de chefe dela somem da tela. Quem ficou preso no meio continua sendo alvo (antes, um chefe nesse estado nunca mais era atingido).
+- **Caçada:** por 30 segundos quem acabou é procurado; se aparecer de novo no mundo (do mesmo jeito ou com o mesmo UUID), sai de novo.
+- **Não volta:** o UUID fica proibido de entrar em qualquer mundo de novo (salvo no mundo). Cópias do mesmo tipo que nascem perto (até 128 blocos) não entram por 1 minuto, e criaturas novas do mesmo mod ali perto (a "segunda fase" de um chefe, os pedaços dele) por 10 segundos.
+- O que ele devora (sem querer, ou ao acaso) também passa pelo Fim. Nos tentáculos "ao acaso", **os chefes vêm primeiro** (a etiqueta de chefe que os mods usam, ou 150 de vida ou mais), e o que ele pegou não escapa correndo. Quando ele caça, se houver um chefe por perto, vai atrás do chefe.
 
 Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive()` sem chamar o do jogo ainda responde o que quiser para quem perguntar a ela; mesmo assim ela é tirada do mundo e não volta.
 
@@ -316,6 +397,7 @@ Limite honesto: um mod cuja criatura reescreve o próprio `getHealth()`/`isAlive
 - **Tamanho e destruição:** "meteoro tamanho 60" (até 200 blocos), "meteoro com raio de destruição 80" / "cratera 120" (até 200 blocos de raio). Os meteoros grandes caem de mais alto.
 - Ao bater: explosão, cratera (com magma, basalto e obsidiana), o núcleo do meteoro enterrado no fundo (pedra-negra, magma, ferro bruto e às vezes detrito ancestral), onda de choque e um **incêndio que se espalha em anel por 200 blocos**.
 - "meteoro 500" (área do fogo, até 1000), "meteoro tamanho 30", "meteoro de 30 blocos com área de 400", "chuva de meteoros 20" (a chuva também é mirada: cai em volta do ponto).
+- O meteoro nasce longe e alto; os chunks por onde ele passa ficam ativos enquanto ele cai (antes, se ele nascesse longe dos jogadores, ficava parado no céu e caía depois, em outro lugar).
 - A antiga chuva de TNT continua: "chuva de tnt" / "bombardeio".
 
 ### ⚫ Buraco negro
@@ -431,7 +513,7 @@ Todos os itens também aparecem numa aba própria do modo criativo.
    - ⚠️ A pasta `.github` começa com ponto e pode ficar oculta no Mac/Linux. Confira se ela subiu. Se não tiver subido, use **Add file → Create new file**, digite o caminho `.github/workflows/build.yml` e cole o conteúdo do arquivo.
 3. Clique em **Commit changes**.
 4. Abra a aba **Actions**. A compilação começa sozinha e leva uns 3 a 5 minutos.
-5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.10.0.jar`.
+5. Quando ficar verde ✅, clique na execução e baixe **onipotencia-mod** em *Artifacts*. Dentro do zip está o `onipotencia-1.32.jar`.
 6. Coloque o `.jar` na pasta `mods` de uma instalação do Minecraft 1.21.1 com NeoForge.
 
 Toda vez que você alterar algum arquivo no GitHub, ele compila de novo automaticamente.

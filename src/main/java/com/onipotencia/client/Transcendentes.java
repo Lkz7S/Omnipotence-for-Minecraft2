@@ -158,7 +158,7 @@ public final class Transcendentes {
         boolean inclassificavel = Transcendencia.tem(l, Transcendencia.INCLASSIFICAVEL);
         boolean semVidaVivo = Transcendencia.tem(l, Transcendencia.MORTE) && !(p.getHealth() > 0.0F);
         if (!indestrutivel && !inclassificavel && !semVidaVivo) return;
-        event.setCanceled(true);
+        Hud.esconder(event); // cancela os corações e manda o Post (ver Hud)
         GuiGraphics g = event.getGuiGraphics();
         int x = g.guiWidth() / 2 - 91;
         int y = g.guiHeight() - 39;

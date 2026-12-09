@@ -108,7 +108,10 @@ public final class Apocalipse {
         ServerLevel planeta = server.overworld();
         List<Entity> sumir = new ArrayList<>();
         for (Entity e : planeta.getAllEntities()) if (!(e instanceof Player)) sumir.add(e);
-        for (Entity e : sumir) e.discard();
+        for (Entity e : sumir) {
+            e.discard();
+            if (Fim.noMundo(e)) Fim.apagar(e); // um chefe que não aceita sair: sai pelo caminho do Fim
+        }
         for (ServerPlayer todos : server.getPlayerList().getPlayers()) {
             todos.serverLevel().playSound(null, todos.getX(), todos.getY(), todos.getZ(), SoundEvents.WITHER_DEATH,
                     SoundSource.MASTER, 1.0F, 0.4F);

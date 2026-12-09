@@ -400,7 +400,7 @@ public final class Azathoth {
 
     /** Quem ele nunca devora nem enlouquece. */
     static boolean poupado(Entity e) {
-        if (e.isRemoved() || e.isSpectator()) return true;
+        if ((e.isRemoved() && !Fim.noMundo(e)) || e.isSpectator()) return true;
         if (Fim.intocavel(e)) return true; // o Onipotente e os corpos dele
         if (e instanceof com.onipotencia.entity.AzathothCoracao) return true; // o coração dele mesmo
         if (e instanceof com.onipotencia.entity.FilhoAzathoth) return true; // nem o filho dele
